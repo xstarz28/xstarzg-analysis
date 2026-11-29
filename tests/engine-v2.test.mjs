@@ -429,17 +429,21 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('event mendatang tetap bias pra-event (f 3.1 < p 3.4 => USD lemah)', cpi && cpi.dirCcy === -1 && !cpi.actual);
 }
 
-/* v2026.65 SNIPER masa hidup horison: EXPIRED jujur, bukan gantung selamanya */
+/* v2027.33 SEMUA timeframe dipantau PENUH 24 jam: EXPIRED jujur setelah 24 jam */
 {
-  // Lock H1 berjangkar 20 jam lalu; candle tetap di area entry (tanpa TP/SL)
-  const t0 = Math.floor(Date.now() / 1000) - 20 * 3600;
-  const candles = [];
-  for (let i = 0; i < 20; i++) candles.push({ time: t0 + i * 3600, open: 100, high: 100.9, low: 99.5, close: 100.4, volume: 100 });
-  const lock = { v: 2, symbol: 'X/USDT', tf: 'H1', direction: 'LONG', entry: 100.4, sl: 99.0, tp1: 102.5, tp2: 103.2, tp3: 104.5, anchorClosedTime: candles[2].time, issuedAt: t0 * 1000, status: 'ACTIVE' };
-  const v = SE.validateSignalLock(lock, candles, null);
-  chk('H1 lock > 14 candle tanpa TP/SL => EXPIRED (masa hidup horison)', v.status === 'EXPIRED');
+  const mkCandles = (n, startSec) => {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push({ time: startSec + i * 3600, open: 100, high: 100.9, low: 99.5, close: 100.4, volume: 100 });
+    return out;
+  };
+  const t0 = Math.floor(Date.now() / 1000) - 30 * 3600;
+  const lock = { v: 2, symbol: 'X/USDT', tf: 'H1', direction: 'LONG', entry: 100.4, sl: 99.0, tp1: 102.5, tp2: 103.2, tp3: 104.5, anchorClosedTime: t0 + 2 * 3600, issuedAt: t0 * 1000, status: 'ACTIVE' };
+  const vFresh = SE.validateSignalLock(lock, mkCandles(22, t0), null);
+  chk('H1 lock ~20 jam tanpa TP/SL masih ACTIVE (pantauan penuh 24 jam)', vFresh.status === 'ACTIVE');
+  const v = SE.validateSignalLock(lock, mkCandles(30, t0), null);
+  chk('H1 lock > 24 candle tanpa TP/SL => EXPIRED (masa hidup 24 jam)', v.status === 'EXPIRED');
   // TP tetap menang melawan usia: candle menyentuh tp1 duluan => TP_HIT
-  const c2 = candles.map(function(c){return Object.assign({},c);}); c2[3].high = 102.6;
+  const c2 = mkCandles(30, t0); c2[3].high = 102.6;
   const v2 = SE.validateSignalLock(lock, c2, null);
   chk('TP tersentuh lebih dulu => TP_HIT (usia setup tidak membatalkan win)', v2.status === 'TP_HIT');
 }

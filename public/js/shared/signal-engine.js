@@ -2167,15 +2167,13 @@ export function validateSignalLock(lock, closedCandles, fresh) {
         if (c.low <= lock.tp1) return { status: 'TP_HIT', reason: (lock.brain === 'SCALP' ? 'Target 1:2 R:R tersentuh — setup selesai' : 'TP tersentuh — setup selesai'), at: c.time, exitPrice: lock.tp1 };
       }
     }
-    // v2026.65: setup punya MASA HIDUP sesuai horison — horison lewat tanpa TP/SL
-    // => EXPIRED (dicatat jujur), BUKAN mengapung tanpa keputusan selamanya.
-    const tfLifeBars = (tf) => {
-      const t = String(tf || 'H1');
-      if (t === 'M1' || t === 'M5' || t === 'M15') return 12;   // scalping: ±12 candle
-      if (t === 'M30' || t === 'H1') return 14;                 // intraday: ±14 candle (H1 ~14 jam)
-      return 10;                                                // swing H4+ : ±10 candle
-    };
-    if (newBars > 0 && newBars >= tfLifeBars(lock.tf)) {
+    // Masa hidup setup = 24 JAM PENUH untuk SEMUA timeframe, dihitung dari waktu
+    // (bukan jumlah candle), agar analisa teliti tidak ada yang terlewat/delay:
+    // M5 dulu mati setelah 12 candle (~1 jam) dan D1 mengapung 10 hari, padahal
+    // jurnal cloud + sentinel memantau 24 jam. Semua jalur kini seragam.
+    const lifeTfSec = Number(lock.tfSeconds) || TF_SECS[String(lock.tf || '')] || 3600;
+    const lifeBars = Math.max(1, Math.ceil((24 * 3600) / lifeTfSec));
+    if (newBars > 0 && newBars >= lifeBars) {
       const lastBar = closedCandles[closedCandles.length - 1];
       return { status: 'EXPIRED', reason: 'Horison setup berakhir tanpa TP/SL (' + newBars + ' candle berlalu)', at: lastBar ? lastBar.time : Date.now(), beProtected: bePlusActive, slPlus: lock.slPlus };
     }

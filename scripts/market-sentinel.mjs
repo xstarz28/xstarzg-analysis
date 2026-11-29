@@ -107,7 +107,8 @@ export async function syncActiveLocksFromCloud(cache) {
         // pre-migration payloads may omit timestamps, so treat those as just received.
         const lockTime = Number(lock && (lock.created || lock.issuedAt)) || now;
         const ageMs = Math.max(0, now - lockTime);
-        const maxMs = (lock && (lock.tf === 'M5' || lock.tf === 'M15')) ? (2 * 3600 * 1000) : (24 * 3600 * 1000);
+        // Pantauan seragam 24 jam untuk semua timeframe (tanpa pengecualian M5/M15).
+        const maxMs = 24 * 3600 * 1000;
         if (!lock || !lock.symbol || !lock.tf || ageMs > maxMs) continue;
         current[lock.id || lock.symbol] = {
           ...lock,
@@ -1069,13 +1070,13 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
   if (!activeLock.filled) {
     const lockTime = activeLock.created || activeLock.issuedAt || activeLock.anchorClosedTime || 0;
     const ageMs = lockTime ? (Date.now() - lockTime) : 0;
-    const maxPendingMs = (activeLock.tf === 'M5') ? (60 * 60 * 1000)
-      : (activeLock.tf === 'M15') ? (2 * 3600 * 1000)
-      : (12 * 3600 * 1000);
+    // Semua timeframe dipantau penuh 24 jam (M5/M15 tidak lagi dibuang setelah
+    // 1-2 jam) agar antrian limit yang terjemput belakangan tidak terlewat.
+    const maxPendingMs = 24 * 3600 * 1000;
 
-    // 1. Batalkan order jika kedaluwarsa (>12 bar belum terjemput)
+    // 1. Batalkan order jika kedaluwarsa (24 jam belum terjemput)
     if (ageMs > maxPendingMs) {
-      console.log(`  [${sym} ${tf}] ⏳ Setup kedaluwarsa (>12 bar belum terjemput) — ditutup senyap di jurnal.`);
+      console.log(`  [${sym} ${tf}] ⏳ Setup kedaluwarsa (24 jam belum terjemput) — ditutup senyap di jurnal.`);
       /* Sniper: setup yang tidak terjemput TIDAK memicu pesan "cancel limit order".
          Tidak ada order menggantung yang perlu dibatalkan, jadi ping seperti itu
          hanya noise yang membingungkan (user menerima alert expired tanpa konteks). */
