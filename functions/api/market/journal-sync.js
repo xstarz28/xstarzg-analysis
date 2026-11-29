@@ -155,7 +155,11 @@ export async function onRequestGet(context) {
     const outcomes = (outcomeRes.results || []).map(row => ({
       id: row.id, symbol: row.symbol, tf: row.tf, direction: row.direction,
       status: row.outcome_status || row.status, reason: row.outcome_reason || '',
-      at: row.outcome_at || row.issued_at, entry: row.entry, score: row.score
+      at: row.outcome_at || row.issued_at, entry: row.entry, score: row.score,
+      /* Level risiko wajib ikut: tanpa ini baris terminal di jurnal tampil
+         "SL -- • TP1 --" walau lock aslinya punya level lengkap. */
+      sl: row.sl, tp1: row.tp1, tp2: row.tp2, slPlus: row.sl_plus,
+      bePlusActive: !!row.be_plus_active, filled: !!row.filled
     }));
     return response({ ok: true, activeLocks, recentOutcomes: outcomes, outcomes });
   } catch (err) {

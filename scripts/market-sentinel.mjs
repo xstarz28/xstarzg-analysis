@@ -1045,6 +1045,26 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     }
   }
 
+  // 2a-2. Masa hidup lock = 24 jam, sama dengan sweep jurnal cloud. Setup yang
+  // sudah kedaluwarsa di jurnal DILARANG masih memicu alert SL+/TP/SL.
+  const lockIssuedAt = Number(activeLock.issuedAt || activeLock.created || 0);
+  if (lockIssuedAt > 0 && (Date.now() - lockIssuedAt) > 24 * 3600 * 1000) {
+    console.log(`  [${sym} ${tf}] ⏳ Lock melewati masa hidup 24 jam — ditutup senyap di jurnal.`);
+    await syncJournalToCloud({
+      action: 'record_outcome',
+      outcome: {
+        id: activeLock.id,
+        symbol: sym,
+        tf: activeLock.tf,
+        status: 'EXPIRED',
+        reason: 'Stale lock auto-expired (>24h)',
+        at: Date.now()
+      }
+    });
+    delete cache.slPlusLocks[lockKey];
+    return;
+  }
+
   // 2b. Verifikasi Keterisian Limit Order (hanya jika belum terisi)
   if (!activeLock.filled) {
     const lockTime = activeLock.created || activeLock.issuedAt || activeLock.anchorClosedTime || 0;

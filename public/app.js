@@ -90,7 +90,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.31';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.32';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -142,7 +142,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.31';
+    bootScript.src = '/js/engine-boot.js?v=2027.32';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1078,6 +1078,16 @@ function signalLockStore() {
 function signalLockId(symbol, tf) {
   return (symbol || '').toUpperCase() + '|' + (state.mode || 'trader') + '|' + (state.mode === 'investor' ? 'spot' : (state.subMode || 'futures')) + '|' + String(tf || state.tf || '');
 }
+/* Masa hidup lock aktif = 24 jam, SAMA dengan sweep jurnal cloud dan pemantau
+   SL+ bot. Dulu perangkat memakai horison per-candle (D1 = 10 candle), sehingga
+   lock yang sudah EXPIRED di cloud masih dipantau dan tiba-tiba memicu ping
+   "SL+ TRIGGERED" untuk setup yang sudah mati. */
+var SIGNAL_LOCK_MAX_AGE_MS = 24 * 3600 * 1000;
+function isSignalLockStale(lock) {
+  if (!lock) return false;
+  var at = Number(lock.issuedAt || lock.created || 0);
+  return at > 0 && (Date.now() - at) > SIGNAL_LOCK_MAX_AGE_MS;
+}
 function getSignalLock(symbol, tf) {
   var id = signalLockId(symbol, tf);
   var l = signalLockStore()[id];
@@ -1182,15 +1192,12 @@ function syncCloudSignalJournal() {
           }
         });
       }
-      if (changed) {
-        localStorage.setItem(journalStorageKey(SIGNAL_LOCK_KEY), JSON.stringify(all));
-        try { renderSignalJournal(); } catch (e) {}
-      }
       /* Hasil akhir (TP/SL/invalid/expired) dari cloud wajib ikut turun ke
          perangkat. Tanpa ini jurnal hanya menampilkan lock aktif sementara rekap
          dan halaman performance kehilangan riwayat yang sudah diputuskan server. */
       var cloudOutcomes = Array.isArray(d.recentOutcomes) ? d.recentOutcomes
         : (Array.isArray(d.outcomes) ? d.outcomes : []);
+      var cloudTerminal = { TP_HIT: 1, SL_HIT: 1, EXPIRED: 1, STRUCTURE_INVALID: 1, MISSED: 1, CANCELLED: 1, BE_SAVED: 1 };
       if (cloudOutcomes.length) {
         var localOuts = signalOutcomeStore();
         var outsChanged = false;
@@ -1205,7 +1212,7 @@ function syncCloudSignalJournal() {
             lock: {
               symbol: String(o.symbol).toUpperCase(), tf: o.tf,
               direction: o.direction || o.dir || null,
-              sl: o.sl, tp1: o.tp1, tp2: o.tp2
+              sl: o.sl, tp1: o.tp1, tp2: o.tp2, slPlus: o.slPlus, filled: !!o.filled
             },
             dir: o.direction || o.dir || null,
             status: String(o.status).toUpperCase(),
@@ -1213,10 +1220,34 @@ function syncCloudSignalJournal() {
           };
           outsChanged = true;
         });
+        /* Rekonsiliasi: putusan akhir cloud adalah otoritas. Lock lokal untuk
+           setup yang SAMA tidak boleh terus berjalan setelah server menyatakan
+           EXPIRED/TP/SL — itu sumber baris kembar (FILLED + EXPIRED) sekaligus
+           sumber ping SL+ untuk posisi yang sudah ditutup. */
+        cloudOutcomes.forEach(function (o) {
+          if (!o || !o.symbol || !o.tf || !o.status) return;
+          if (!cloudTerminal[String(o.status).toUpperCase()]) return;
+          var lid = signalLockId(o.symbol, o.tf);
+          var lk = all[lid];
+          if (!lk) return;
+          var at = Number(o.at) || 0;
+          var lkAt = Number(lk.issuedAt || lk.created || 0);
+          if (lkAt > at) return; // lock lokal lebih baru dari putusan cloud
+          var sameEntry = !o.entry || !lk.entry ||
+            Math.abs(Number(o.entry) - Number(lk.entry)) <= Math.max(1e-9, Math.abs(Number(o.entry)) * 1e-6);
+          if (!sameEntry) return;
+          delete all[lid];
+          changed = true;
+        });
         if (outsChanged) {
           try { localStorage.setItem(journalStorageKey(SIGNAL_OUTCOME_KEY), JSON.stringify(localOuts)); } catch (e) {}
-          try { renderSignalJournal(); } catch (e) {}
         }
+      }
+      if (changed) {
+        try { localStorage.setItem(journalStorageKey(SIGNAL_LOCK_KEY), JSON.stringify(all)); } catch (e) {}
+      }
+      if (changed || outsChanged) {
+        try { renderSignalJournal(); } catch (e) {}
       }
     });
 }
@@ -1780,6 +1811,16 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 lock.feedUnverified = false;
                 saveSignalLock(symbol, tfA, lock);
               }
+            }
+            if (lock && lock.tf === tfA && isSignalLockStale(lock)) {
+              // Lock melewati masa hidup 24 jam: tutup senyap, jangan dipantau atau
+              // dipasang ulang sebagai posisi berjalan.
+              recordSignalOutcome(symbol, tfA, {
+                status: 'EXPIRED', reason: 'Stale lock auto-expired (>24h)', at: Date.now(),
+                beProtected: !!lock.bePlusActive, slPlus: lock.slPlus
+              }, lock);
+              saveSignalLock(symbol, tfA, null);
+              lock = null;
             }
             if (lock && lock.tf === tfA) {
               var verdict = SE.validateSignalLock(lock, closedBars0, a);
@@ -3239,6 +3280,21 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
     return;
   }
 
+  // Lock yang melewati masa hidup 24 jam sudah EXPIRED di jurnal cloud.
+  // DILARANG memantau atau mengirim alert SL+/TP untuknya (penyebab ping
+  // "SL+ TRIGGERED" tiba-tiba pada setup yang sudah kedaluwarsa).
+  if (isSignalLockStale(lock)) {
+    var staleVerdict = {
+      status: 'EXPIRED', reason: 'Stale lock auto-expired (>24h)', at: Date.now(),
+      beProtected: !!lock.bePlusActive, slPlus: lock.slPlus
+    };
+    if (state.lastAnalysis && state.lastAnalysis.symbol === symbol) state.lastAnalysis.lockCleared = staleVerdict;
+    recordSignalOutcome(symbol, tf, staleVerdict, lock);
+    saveSignalLock(symbol, tf, null);
+    try { renderSignalJournal(); } catch (e) {}
+    return;
+  }
+
   // Verifikasi keterisian order limit:
   // DILARANG memakai low/high lampau dari candle yang sama saat sinyal dipasang!
   // Pada candle yang sama saat sinyal terbit, order limit HANYA terisi bila harga live saat ini
@@ -3575,7 +3631,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.31) ====================
+/* ==================== MORNING DESK NOTE (v2027.32) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -4298,6 +4354,27 @@ function renderSignalJournal() {
     if (seenTraderRows[rk]) return false;
     seenTraderRows[rk] = 1;
     return true;
+  });
+  /* Satu setup tidak boleh tampil sebagai dua baris berlawanan (mis. FILLED
+     berjalan + EXPIRED lama dari cloud). Baris terminal untuk setup yang MASIH
+     berjalan dibuang; level SL/TP-nya diwarisi dari baris berjalan agar tidak
+     tampil "SL -- • TP1 --". */
+  var runningSetupRows = {};
+  traderRows.forEach(function (r) {
+    if (r.st !== 'ACTIVE' && r.st !== 'PENDING_FILL' && r.st !== 'FILLED') return;
+    runningSetupRows[[String(r.sym || '').toUpperCase(), String(r.tf || '').toUpperCase(), String(r.dir || '').toUpperCase()].join('|')] = r;
+  });
+  traderRows = traderRows.filter(function (r) {
+    var setupKey = [String(r.sym || '').toUpperCase(), String(r.tf || '').toUpperCase(), String(r.dir || '').toUpperCase()].join('|');
+    var live = runningSetupRows[setupKey];
+    if (!live || live === r) return true;
+    var sameEntry = !r.entry || !live.entry ||
+      Math.abs(Number(r.entry) - Number(live.entry)) <= Math.max(1e-9, Math.abs(Number(live.entry)) * 1e-6);
+    if (!sameEntry) return true;
+    if (!r.sl && live.sl) r.sl = live.sl;
+    if (!r.tp1 && live.tp1) r.tp1 = live.tp1;
+    if (!r.tp2 && live.tp2) r.tp2 = live.tp2;
+    return false;
   });
 
   var invItems = investorJournalStore();
@@ -6384,8 +6461,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.31',
-        badge: '/assets/favicon.svg?v=2027.31',
+        icon: '/assets/favicon.svg?v=2027.32',
+        badge: '/assets/favicon.svg?v=2027.32',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -6767,6 +6844,7 @@ function notifySlPlusTriggered(symbol, tf, lock) {
   if (!slPlusNotifyState.enabled) return;
   if (!symbol || !lock) return;
   if (!lock.filled) return; // Order limit belum terisi di exchange — dilarang kirim alarm geser SL!
+  if (isSignalLockStale(lock)) return; // Setup >24 jam sudah EXPIRED di jurnal — dilarang kirim alarm baru
   if (lock.feedUnverified || (typeof feedIsEstimate === 'function' && feedIsEstimate(lock.source || state.feedSource)) || (typeof feedIsReal === 'function' && !feedIsReal(lock.source || state.feedSource))) return;
 
   // STRICT GUARD: Jika setup ini sudah pernah tercatat selesai (TP_HIT / SL_HIT / MISSED / EXPIRED / BE_SAVED / CANCELLED), DILARANG KERAS kirim SL+!
