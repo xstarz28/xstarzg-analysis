@@ -56,10 +56,13 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     assert.ok(!appJs.includes('if (typeof window !== \'undefined\' && typeof window.generateSeedCandles === \'function\') {\n    return window.generateSeedCandles'), 'generateSeedCandles tidak boleh memanggil dirinya sendiri melalui window');
   });
 
-  await t.test('8. loginGateScreen menyediakan tombol jalur langsung Owner (btnGateOwnerDirect)', () => {
+  await t.test('8. login gate memakai Google Sign-In asli dan menyembunyikan jalur Owner', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf8');
-    assert.ok(indexHtml.includes('id="btnGateOwnerDirect"'), 'index.html memiliki tombol btnGateOwnerDirect');
-    assert.ok(appJs.includes("bind('btnGateOwnerDirect'"), 'app.js mengikat event listener btnGateOwnerDirect');
+    assert.ok(indexHtml.includes('id="googleGsiMount"'), 'index.html punya mount Google Identity Services');
+    assert.ok(!indexHtml.includes('id="btnGateOwnerDirect"'), 'tombol Owner Path tidak lagi tampil di UI publik');
+    assert.ok(indexHtml.includes('id="ownerPathWrap" class="hidden"'), 'blok owner disembunyikan di balik wrapper');
+    assert.ok(appJs.includes("accounts.google.com/gsi/client"), 'app.js memuat skrip GIS resmi');
+    assert.ok(appJs.includes("fetch('/api/auth/google'"), 'kredensial Google dikirim ke server untuk diverifikasi');
   });
 
   await t.test('9. drawCanvasFallbackChart memiliki penjaga anti-rekursi', () => {
@@ -70,7 +73,7 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     assert.ok(appJs.includes('window.__isPwaLaunch = true'), 'app.js mendeteksi launch PWA/APK di baris awal');
     assert.ok(appJs.includes('btnHeroPreview'), 'delegated click listener menangani btnHeroPreview');
     assert.ok(appJs.includes('btnHeroLoginGate'), 'delegated click listener menangani btnHeroLoginGate');
-    assert.ok(appJs.includes('btnGateOwnerDirect'), 'delegated click listener menangani btnGateOwnerDirect');
+    assert.ok(appJs.includes('ownerPathWrap'), 'jalur owner dibuka lewat wrapper tersembunyi, bukan tombol publik');
   });
 
   await t.test('11. sw.js memakai batas navigasi 1200ms dan cache: reload saat instalasi', () => {
@@ -178,8 +181,10 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     assert.doesNotMatch(appJs, /renderMemePicks|startMemeLiveTicker|fetchMemeCatalogLive/);
   });
 
-  await t.test('29b. tombol Jalur Owner hanya di-toggle satu handler (tidak dobel-toggle)', () => {
-    assert.ok(appJs.includes("id === 'btnToggleOwnerLogin'"), 'delegated guard menangani tombol owner');
+  await t.test('29b. jalur Owner hanya di-toggle satu handler (tidak dobel-toggle)', () => {
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf8');
+    assert.ok(!indexHtml.includes('id="btnToggleOwnerLogin"'), 'tombol toggle owner dihapus dari UI publik');
+    assert.ok(appJs.includes("id === 'btnToggleOwnerLogin'"), 'delegated guard tetap aman bila elemen tidak ada');
     const toggles = appJs.match(/blk\.classList\.toggle\('hidden'\)/g) || [];
     assert.equal(toggles.length, 1, 'ownerLoginBlock hanya di-toggle sekali agar satu tap benar-benar membukanya');
   });

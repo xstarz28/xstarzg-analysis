@@ -1,24 +1,23 @@
-import { OWNER_EMAILS, signJwt } from '../../lib/auth.js';
-// Login email publik: menerbitkan sesi JWT bertanda tangan server yang mengikat
-// email pengguna. Verifikasi pembayaran VIP MENOLAK permintaan tanpa token ini —
-// tidak ada lagi aktivasi tanpa identitas. Tier OWNER_VIP tidak pernah diberikan
-// di jalur publik (khusus /api/auth/owner dengan kode rahasia).
-// Jika D1 (env.DB) terpasang, entitlement VIP yang masih berlaku ikut dipulihkan
-// sehingga pelanggan berpindah perangkat tidak kehilangan lisensinya.
-async function d1VipUntil(env, email) {
-  try {
-    if (!env || !env.DB) return 0;
-    const row = await env.DB.prepare('SELECT vip_until FROM vip_entitlements WHERE email = ?1').bind(email).first();
-    return row && row.vip_until ? Number(row.vip_until) : 0;
-  } catch (e) { return 0; }
-}
+import { OWNER_EMAILS, signJwt, authSecret, d1VipUntil, sessionCookie } from '../../lib/auth.js';
+// Login email publik hanya berlaku saat deployment BELUM punya GOOGLE_CLIENT_ID.
+// Begitu Google Sign-In dikonfigurasi, jalur ini menolak (401) supaya tidak ada
+// lagi sesi yang dibuat hanya dari teks email tanpa bukti identitas (spam kuota).
+// Tier OWNER_VIP tidak pernah diberikan di jalur publik.
 export async function onRequestPost(context) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
   try {
+    const googleClientId = String((context.env && context.env.GOOGLE_CLIENT_ID) || '').trim();
+    if (googleClientId) {
+      return Response.json(
+        { ok: false, code: 'google_required', error: 'Gunakan "Lanjutkan dengan Akun Google" — login email tanpa verifikasi sudah dinonaktifkan.' },
+        { status: 401, headers }
+      );
+    }
     const body = await context.request.json();
     const email = String((body && body.email) || '').trim().toLowerCase();
     const nameRaw = String((body && body.name) || '').trim();
     if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
-      return Response.json({ ok: false, error: 'Invalid email address.' }, { status: 400 });
+      return Response.json({ ok: false, error: 'Invalid email address.' }, { status: 400, headers });
     }
     const name = (nameRaw || email.split('@')[0]).slice(0, 60) || email.split('@')[0];
     // Jalur publik selalu FREE (kecuali entitlement VIP aktif di D1) — email owner
@@ -31,9 +30,12 @@ export async function onRequestPost(context) {
     }
     const user = { email, name, tier };
     if (vipUntil) user.vipUntil = vipUntil;
-    const token = await signJwt(user, context.env?.JWT_SECRET || 'xstarzg-2026-quant-secret');
-    return Response.json({ ok: true, token, user });
+    const token = await signJwt(user, authSecret(context.env) || 'xstarzg-2026-quant-secret');
+    return new Response(JSON.stringify({ ok: true, token, user }), {
+      status: 200,
+      headers: { ...headers, 'Set-Cookie': sessionCookie(token) }
+    });
   } catch (e) {
-    return Response.json({ ok: false, error: e.message || 'Auth error' }, { status: 500 });
+    return Response.json({ ok: false, error: e.message || 'Auth error' }, { status: 500, headers });
   }
 }

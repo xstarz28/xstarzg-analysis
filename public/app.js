@@ -213,7 +213,8 @@ if (typeof document !== 'undefined') {
         if (blk2) blk2.classList.remove('hidden');
         var einp = document.getElementById('ownerEmailInput');
         var cinp = document.getElementById('ownerCodeInput');
-        if (einp && !einp.value) einp.value = 'sevenfoldarmy2822@gmail.com';
+        // Tidak ada prefill email owner: daftar email owner tidak boleh ada di JS publik.
+        if (einp && !einp.value) einp.value = '';
         if (cinp) setTimeout(function () { try { cinp.focus(); } catch (e) {} }, 80);
       }
     } catch (eClk) {}
@@ -8253,6 +8254,9 @@ function bindUiEvents() {
   var doLogout = function () {
     state.user = null;
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { localStorage.removeItem('xstarzg_jwt'); } catch (e) {}
+    // Hapus cookie sesi HttpOnly agar halaman terproteksi (/instrument/) ikut terkunci.
+    try { fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
     updateUserUi();
     showScreen('front');
   };
@@ -10004,4 +10008,112 @@ if (document.readyState === 'loading') {
   } else {
     bootPostDom();
   }
+})();
+
+/* ==================== LOGIN GOOGLE ASLI (GIS) + JALUR OWNER TERSEMBUNYI ====================
+   Sebelumnya tombol "Lanjutkan dengan Akun Google" membuka modal yang hanya meminta
+   teks email, lalu memanggil /api/auth/register — identitas tidak pernah dibuktikan.
+   Sekarang tombol itu diganti widget Google Identity Services: kredensial (ID token)
+   diverifikasi server (aud/iss/email_verified). Jalur login email hanya tersedia bila
+   GOOGLE_CLIENT_ID memang belum dipasang. */
+(function () {
+  var byId = function (id) { try { return document.getElementById(id); } catch (e) { return null; } };
+
+  function revealOwnerPath() {
+    var wrap = byId('ownerPathWrap'), blk = byId('ownerLoginBlock'), gm = byId('googleAuthModal');
+    if (!wrap) return false;
+    wrap.classList.remove('hidden'); wrap.style.display = '';
+    if (blk) blk.classList.remove('hidden');
+    if (gm) gm.classList.remove('hidden');
+    return true;
+  }
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.get('owner') === '1') setTimeout(revealOwnerPath, 80);
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'O' || e.key === 'o')) { e.preventDefault(); revealOwnerPath(); }
+    });
+  } catch (e) {}
+
+  function showNote(msg) {
+    var n = byId('googleGsiNote');
+    if (n) { n.textContent = msg; n.classList.remove('hidden'); }
+  }
+
+  function acceptSession(d) {
+    if (!d || !d.ok || !d.user) return;
+    state.user = {
+      email: d.user.email,
+      name: d.user.name || String(d.user.email || '').split('@')[0],
+      tier: d.user.tier || 'FREE',
+      vipUntil: d.user.vipUntil || null,
+      authToken: d.token || null
+    };
+    if (d.user.tier === 'OWNER_VIP') state.user.ownerToken = d.token || null;
+    try { if (d.token) localStorage.setItem('xstarzg_jwt', d.token); } catch (e) {}
+    try { saveSession(); } catch (e) {}
+    var gm = byId('googleAuthModal'); if (gm) gm.classList.add('hidden');
+    try { updateUserUi(); } catch (e) {}
+    try { enterWorkspace(); } catch (e) {}
+  }
+
+  function loadGis() {
+    return new Promise(function (resolve, reject) {
+      if (window.google && window.google.accounts && window.google.accounts.id) return resolve();
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true; s.defer = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('gsi_load_failed')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function startGoogleSignIn() {
+    if (window.__xsGsiStarted) return;
+    window.__xsGsiStarted = true;
+    fetch('/api/auth/config', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) {
+        var mount = byId('googleGsiMount');
+        var legacy = byId('btnTriggerGooglePopup');
+        if (!cfg || !cfg.googleClientId) {
+          if (legacy) legacy.classList.add('hidden');
+          showNote('Sign in with Google belum dikonfigurasi di server (GOOGLE_CLIENT_ID kosong). Login dinonaktifkan; Owner tetap bisa masuk lewat jalur khusus.');
+          revealOwnerPath();
+          return;
+        }
+        if (legacy) legacy.classList.add('hidden');
+        loadGis().then(function () {
+          window.google.accounts.id.initialize({
+            client_id: cfg.googleClientId,
+            auto_select: false,
+            callback: function (resp) {
+              if (!resp || !resp.credential) return;
+              fetch('/api/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ credential: resp.credential })
+              }).then(function (r) { return r.json(); }).then(function (d) {
+                if (!d || !d.ok) { showNote((d && d.error) || 'Login Google ditolak server.'); return; }
+                acceptSession(d);
+              }).catch(function () { showNote('Koneksi ke server otentikasi gagal. Coba lagi.'); });
+            }
+          });
+          if (mount) {
+            window.google.accounts.id.renderButton(mount, {
+              theme: 'filled_black', size: 'large', text: 'continue_with',
+              shape: 'pill', width: 320, logo_alignment: 'center'
+            });
+          }
+        }).catch(function () {
+          showNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
+        });
+      })
+      .catch(function () {});
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startGoogleSignIn);
+  else startGoogleSignIn();
 })();

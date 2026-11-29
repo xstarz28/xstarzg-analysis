@@ -1,6 +1,6 @@
 // Endpoint login OWNER — daftar email owner & kode rahasia HANYA hidup di server
 // (tidak ada di bundle JS publik, sehingga tidak bisa di-intip dari DevTools/View-Source).
-import { OWNER_EMAILS, signJwt } from '../../lib/auth.js';
+import { OWNER_EMAILS, signJwt, authSecret, sessionCookie } from '../../lib/auth.js';
 
 // Rate-limit lembut per-IP per-isolate edge (menaikkan biaya brute-force kode).
 const attempts = new Map();
@@ -55,7 +55,12 @@ export async function onRequestPost(context) {
   if (!expectedCode) {
     return new Response(JSON.stringify({ ok: false, error: 'Owner login is not configured on the server (OWNER_ACCESS_CODE is empty).' }), { status: 503, headers });
   }
-  const secret = (context.env && context.env.JWT_SECRET) || 'xstarzg-2026-quant-secret';
+  // Fail-closed: tanpa JWT_SECRET, sesi owner akan ditandatangani dengan nilai
+  // default yang terbaca publik di repo ini — siapa pun bisa memalsukannya.
+  const secret = authSecret(context.env);
+  if (!secret) {
+    return new Response(JSON.stringify({ ok: false, error: 'Server belum mengonfigurasi JWT_SECRET.' }), { status: 503, headers });
+  }
 
   const emailOk = OWNER_EMAILS.includes(email);
   const codeOk = await safeEqual(code, expectedCode);
@@ -64,12 +69,12 @@ export async function onRequestPost(context) {
     // -> anti enumeration dari luar.
     return new Response(JSON.stringify({ ok: false, error: 'Invalid credentials.' }), { status: 401, headers });
   }
-  const token = await signJwt({ email, tier: 'OWNER_VIP', role: 'owner' }, secret);
+  const token = await signJwt({ email, name, tier: 'OWNER_VIP', role: 'owner' }, secret);
   return new Response(JSON.stringify({
     ok: true,
     user: { email, name, tier: 'OWNER_VIP' },
     token
-  }), { status: 200, headers });
+  }), { status: 200, headers: { ...headers, 'Set-Cookie': sessionCookie(token) } });
 }
 
 export function onRequestGet() {

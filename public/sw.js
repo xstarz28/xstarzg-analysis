@@ -75,6 +75,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Halaman & data terproteksi (khusus VIP/Owner) TIDAK pernah masuk cache:
+  // setelah logout atau lisensi kedaluwarsa, cache bisa menyajikan isi terkunci.
+  if (url.pathname.startsWith('/instrument') || url.pathname === '/data/screener.json' || url.pathname === '/data/catalog.json') {
+    return;
+  }
+
   const isNavigation = event.request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html';
 
   if (isNavigation) {
