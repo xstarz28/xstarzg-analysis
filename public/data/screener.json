@@ -2,7 +2,7 @@
   "ok": true,
   "product": "XSTARZG Instrument Screener — TradFi snapshot",
   "scope": "Saham, forex, logam & komoditas (feed Yahoo tidak bisa diakses browser).",
-  "generatedAt": "2026-11-29T05:56:47.179Z",
+  "generatedAt": "2026-11-29T06:35:15.079Z",
   "timeframe": "H4",
   "thresholds": {
     "elite": 84,
@@ -45,7 +45,7 @@
     "catalog": "functions/lib/quant-core.js#INSTRUMENTS",
     "feed": "functions/lib/quant-core.js#fetchMarketCandles"
   },
-  "buildMs": 1259,
+  "buildMs": 1264,
   "instruments": [
     {
       "rank": 1,
