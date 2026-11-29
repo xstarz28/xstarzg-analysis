@@ -1,0 +1,767 @@
+/* ============================================================================
+   XSTARZG INSTRUMENT SCREENER — pemindai live di browser
+   ----------------------------------------------------------------------------
+   Semua angka dihitung dengan engine yang SAMA dengan XStarZG Analysis
+   (/js/shared/signal-engine.js → runFullAnalysis, 28 pilar + veto + tier).
+
+   Sumber data (semua CORS-terbuka, jadi tidak perlu backend):
+     • Crypto CEX  : data-api.binance.vision  (klines H1)
+     • Meme DEX    : api.geckoterminal.com    (trending pools + OHLCV per pool)
+     • TradFi      : /data/screener.json      (snapshot dari scripts/build-screener.mjs)
+
+   Konsekuensi: tidak ada satu pun panggilan /api/*, jadi pemindaian berulang
+   tidak memakai kuota Functions Cloudflare (100.000 request/hari).
+   ========================================================================== */
+
+const ENGINE_VERSION = '2027.33';
+const CFG = {
+  cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
+  dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
+  cexConcurrency: 4,
+  candleLimit: 300,
+  dailyLimit: 160,
+  dexCandleTtlMs: 300000,   // candle pool dipakai ulang 5 menit
+  minScore: 62,             // PRO_MIN_SCORE engine
+  minAgreement: 50,         // konsensus tangga TF minimal 50%
+  dexPerCycle: 4,           // pool yang dianalisis penuh per siklus (rotasi)
+  dexNets: ['solana', 'base', 'bsc'],
+  dexGate: { minLiquidityUsd: 50000, minVolume24hUsd: 100000, minAgeHours: 24, minBuySellRatio: 0.85 },
+  newBadgeMs: 90000
+};
+
+const state = {
+  engine: null,
+  core: null,
+  catalog: [],
+  cexRows: new Map(),     // symbol -> row
+  dexRows: new Map(),     // pool address -> row
+  tradfi: null,
+  seenEligible: new Set(),
+  firstSeen: new Map(),
+  lastCexAt: 0,
+  lastDexAt: 0,
+  cexScanning: false,
+  dexScanning: false,
+  dexCursor: 0,
+  dexEnriched: 0,
+  dexCandleCache: new Map(),   // pool address -> { at, feed }
+  dexRateLimited: false,
+  errors: { cex: 0, dex: 0 }
+};
+
+const CLASS_LABEL = {
+  CRYPTO: 'Crypto', STOCKS: 'Saham', FOREX: 'Forex', METALS: 'Logam', COMMODITIES: 'Komoditas'
+};
+const TIER_CLASS = { ELITE: 'tier-elite', PRO: 'tier-pro' };
+
+/* ------------------------------- utilitas -------------------------------- */
+
+const el = id => document.getElementById(id);
+
+function fmtNum(value, digits) {
+  if (value === null || value === undefined || !isFinite(value)) return '—';
+  return Number(value).toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function fmtPrice(value) {
+  if (value === null || value === undefined || !isFinite(value)) return '—';
+  const abs = Math.abs(value);
+  const digits = abs >= 1000 ? 2 : abs >= 10 ? 2 : abs >= 1 ? 3 : abs >= 0.01 ? 5 : 8;
+  return fmtNum(value, digits);
+}
+
+function fmtSigned(value) {
+  if (value === null || value === undefined || !isFinite(value)) return '—';
+  return (value > 0 ? '+' : '') + value.toFixed(2) + '%';
+}
+
+function fmtUsdShort(value) {
+  if (!isFinite(value) || value === null) return '—';
+  if (value >= 1e9) return '$' + (value / 1e9).toFixed(2) + 'B';
+  if (value >= 1e6) return '$' + (value / 1e6).toFixed(2) + 'M';
+  if (value >= 1e3) return '$' + (value / 1e3).toFixed(1) + 'K';
+  return '$' + value.toFixed(0);
+}
+
+function fmtAge(ms) {
+  if (!isFinite(ms) || ms <= 0) return '—';
+  const hours = ms / 36e5;
+  if (hours < 48) return Math.round(hours) + 'j';
+  const days = hours / 24;
+  if (days < 60) return Math.round(days) + 'h';
+  return Math.round(days / 30) + 'bl';
+}
+
+function wibTime(ts) {
+  return new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
+}
+
+function ago(ts) {
+  if (!ts) return '—';
+  const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  return sec < 60 ? sec + ' dtk lalu' : Math.round(sec / 60) + ' mnt lalu';
+}
+
+function tierOf(score, engineTier) {
+  if (engineTier === 'ELITE' || engineTier === 'PRO') return engineTier;
+  return score >= 84 ? 'ELITE' : 'PRO';
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      try { out[i] = { ok: true, value: await fn(items[i]) }; }
+      catch (error) { out[i] = { ok: false, item: items[i], error }; }
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/* ------------------------------- data feed -------------------------------- */
+
+function binanceKlines(binanceSymbol, interval = '1h', limit = CFG.candleLimit) {
+  const url = `https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(binanceSymbol)}&interval=${interval}&limit=${limit}`;
+  return fetch(url, { cache: 'no-store' }).then(res => {
+    if (!res.ok) throw new Error('binance ' + res.status);
+    return res.json();
+  }).then(rows => rows.map(k => ({
+    time: Math.floor(k[0] / 1000),
+    open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5]
+  })));
+}
+
+function geckoOhlcv(network, poolAddress, path, retry = 1) {
+  const url = `https://api.geckoterminal.com/api/v2/networks/${encodeURIComponent(network)}/pools/${encodeURIComponent(poolAddress)}/ohlcv/${path}`;
+  return fetch(url, { cache: 'no-store' }).then(res => {
+    if (!res.ok) throw new Error('geckoterminal ' + res.status);
+    return res.json();
+  }).catch(error => {
+    // Gangguan jaringan/rate-limit sesaat: coba sekali lagi sebelum menyerah.
+    if (retry > 0) {
+      return new Promise(done => setTimeout(done, 900))
+        .then(() => geckoOhlcv(network, poolAddress, path, retry - 1));
+    }
+    throw error;
+  }).then(d => {
+    const list = d && d.data && d.data.attributes ? d.data.attributes.ohlcv_list : null;
+    if (!Array.isArray(list)) return [];
+    return list.slice().reverse().map(row => ({
+      time: +row[0], open: +row[1], high: +row[2], low: +row[3], close: +row[4], volume: +row[5]
+    })).filter(c => isFinite(c.close) && c.close > 0);
+  });
+}
+
+/* Pool meme sering baru berumur beberapa hari, jadi candle per jam belum
+   mencapai 60 bar. Kalau begitu, pakai candle 15 menit (masih TF yang sah
+   untuk engine) supaya pool muda tetap bisa diskor, bukan langsung dibuang. */
+function geckoPoolCandles(network, poolAddress) {
+  return geckoOhlcv(network, poolAddress, 'hour?limit=250').then(candles => {
+    if (candles.length >= 40) return { candles, timeframe: 'H1' };
+    return geckoOhlcv(network, poolAddress, 'minute?aggregate=15&limit=250')
+      .then(fine => ({ candles: fine, timeframe: 'M15' }));
+  });
+}
+
+function geckoTrending(network) {
+  return fetch(`https://api.geckoterminal.com/api/v2/networks/${encodeURIComponent(network)}/trending_pools?page=1`, { cache: 'no-store' })
+    .then(res => (res.ok ? res.json() : { data: [] }))
+    .then(d => (Array.isArray(d.data) ? d.data : []).map(item => ({
+      network,
+      pool: item.attributes || {},
+      dex: (item.relationships && item.relationships.dex && item.relationships.dex.data && item.relationships.dex.data.id) || null
+    })))
+    .catch(() => []);
+}
+
+/* ------------------------------ analisis ---------------------------------- */
+
+function analyze(symbol, timeframe, candles, candlesMap) {
+  const SE = state.engine;
+  if (!SE || !Array.isArray(candles) || candles.length < 60) return null;
+  let a;
+  try {
+    a = SE.runFullAnalysis({ symbol, timeframe, mode: 'trader', candles, candlesMap: candlesMap || null });
+  } catch (error) {
+    return null;
+  }
+  if (!a || a.error || !isFinite(a.confluenceScore)) return null;
+  const agreement = a.topDown && isFinite(a.topDown.agreementPct) ? a.topDown.agreementPct : null;
+  const tfRows = (a.timeframes && Array.isArray(a.timeframes.rows) ? a.timeframes.rows : [])
+    .filter(r => r.available).map(r => ({ id: r.id, bias: r.bias }));
+  return { analysis: a, agreement, tfRows };
+}
+
+function cexEligible(row) {
+  return row.eligible === true && row.score >= CFG.minScore &&
+    (row.agreement === null || row.agreement >= CFG.minAgreement);
+}
+
+function scanCryptoOnce() {
+  if (state.cexScanning) return Promise.resolve();
+  state.cexScanning = true;
+  setLive('Crypto CEX: memindai…', 'busy');
+
+  const crypto = state.catalog.filter(i => i.assetClass === 'CRYPTO' && i.binanceSymbol);
+  return mapLimit(crypto, CFG.cexConcurrency, inst => Promise.all([
+    binanceKlines(inst.binanceSymbol, '1h', CFG.candleLimit),
+    // D1 native supaya tier makro (1D-4H) benar-benar terbaca, bukan hasil resample
+    // dari H1 yang hanya menyisakan ~12 bar.
+    binanceKlines(inst.binanceSymbol, '1d', CFG.dailyLimit).catch(() => null)
+  ]).then(([candles, daily]) => {
+    const parsed = analyze(inst.symbol, 'H1', candles, daily && daily.length >= 40 ? { D1: daily } : null);
+    if (!parsed) throw new Error('engine tanpa skor');
+    const a = parsed.analysis;
+    const row = {
+      symbol: inst.symbol,
+      name: inst.name,
+      assetClass: 'CRYPTO',
+      price: a.lastPrice,
+      changePct: a.changePct,
+      score: a.confluenceScore,
+      tier: tierOf(a.confluenceScore, a.signalTier),
+      eligible: a.signalEligible === true,
+      direction: a.direction,
+      action: a.action,
+      agreement: parsed.agreement,
+      tfRows: parsed.tfRows,
+      winRate: a.gating && isFinite(a.gating.winRate) ? a.gating.winRate : null,
+      levels: a.levels || {},
+      vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
+      source: 'Binance Vision H1',
+      at: Date.now()
+    };
+    row.pass = cexEligible(row);
+    return row;
+  })).then(results => {
+    const rows = new Map();
+    let failed = 0;
+    results.forEach(r => {
+      if (r.ok) rows.set(r.value.symbol, r.value);
+      else failed++;
+    });
+    state.errors.cex = failed;
+    state.cexRows = rows;
+    state.lastCexAt = Date.now();
+    state.cexScanning = false;
+    renderCex();
+    setLive('Live', 'on');
+  }).catch(() => {
+    state.cexScanning = false;
+    setLive('Gagal scan crypto', 'off');
+    renderCex();
+  });
+}
+
+function dexGate(pool) {
+  const liq = Number(pool.reserve_in_usd) || 0;
+  const vol24 = Number(pool.volume_usd && pool.volume_usd.h24) || 0;
+  const created = Date.parse(pool.pool_created_at || '');
+  const ageMs = isFinite(created) ? Date.now() - created : 0;
+  const tx = pool.transactions && pool.transactions.h24 ? pool.transactions.h24 : null;
+  const buys = tx ? Number(tx.buys) || 0 : 0;
+  const sells = tx ? Number(tx.sells) || 0 : 0;
+  const ratio = sells > 0 ? buys / sells : (buys > 0 ? 2 : 0);
+  const reasons = [];
+  if (liq < CFG.dexGate.minLiquidityUsd) reasons.push('likuiditas < $50K');
+  if (vol24 < CFG.dexGate.minVolume24hUsd) reasons.push('volume 24j < $100K');
+  if (ageMs < CFG.dexGate.minAgeHours * 36e5) reasons.push('pool < 24 jam');
+  if (ratio < CFG.dexGate.minBuySellRatio) reasons.push('tekanan jual dominan');
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    liq, vol24, buys, sells, ratio, ageMs,
+    priceChangeH1: Number(pool.price_change_percentage && pool.price_change_percentage.h1) || 0
+  };
+}
+
+function dexMetricScore(gate, pool) {
+  const liqScore = Math.min(100, Math.max(0, (Math.log10(Math.max(gate.liq, 1)) / 7) * 100));
+  const turnover = gate.liq > 0 ? gate.vol24 / gate.liq : 0;
+  const turnScore = Math.min(100, (turnover / 3) * 100);
+  const pressure = Math.min(100, Math.max(0, ((gate.ratio - 0.85) / (1.6 - 0.85)) * 100));
+  const chg = (pool && pool.price_change_percentage) || {};
+  const momentum = Math.min(100, Math.max(0,
+    50 + (Number(chg.h1) || 0) * 1.5 + (Number(chg.h6) || 0) * 0.3));
+  const ageScore = Math.min(100, (gate.ageMs / 36e5 / 168) * 100);
+  return Math.round(0.22 * liqScore + 0.28 * turnScore + 0.25 * pressure + 0.15 * momentum + 0.10 * ageScore);
+}
+
+function dexBaseRow(entry) {
+  const pool = entry.pool;
+  const baseSymbol = String(pool.name || 'DEX/PAIR').split('/')[0].trim()
+    .replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10) || 'DEX';
+  return {
+    symbol: baseSymbol + '/USDT',
+    pair: pool.name,
+    network: entry.network,
+    dex: entry.dex || guessDex(entry.network),
+    address: pool.address,
+    price: Number(pool.base_token_price_usd) || null,
+    priceChangeH1: entry.gate.priceChangeH1,
+    score: dexMetricScore(entry.gate, pool),
+    scoreKind: 'LIQ',
+    tier: null,
+    engineScore: null,
+    timeframe: null,
+    direction: null,
+    agreement: null,
+    gate: entry.gate,
+    fdv: Number(pool.fdv_usd) || null,
+    at: Date.now(),
+    pass: true
+  };
+}
+
+function scanDexOnce() {
+  if (state.dexScanning) return Promise.resolve();
+  state.dexScanning = true;
+  setLive('Meme DEX: memindai…', 'busy');
+
+  return Promise.all(CFG.dexNets.map(net => geckoTrending(net))).then(groups => {
+    const gated = [];
+    groups.forEach(list => list.forEach(entry => {
+      const gate = dexGate(entry.pool);
+      if (gate.ok) gated.push({ ...entry, gate });
+    }));
+
+    // 1. Semua pool yang lolos gate langsung masuk daftar dengan skor
+    //    likuiditas/volume/tekanan beli — panel tidak pernah kosong hanya karena
+    //    feed candle pool sedang dibatasi.
+    const rows = new Map(state.dexRows);
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    [...rows.entries()].forEach(([key, row]) => { if (row.at < cutoff) rows.delete(key); });
+    gated.forEach(entry => {
+      const existing = rows.get(entry.pool.address);
+      const base = dexBaseRow(entry);
+      rows.set(entry.pool.address, (existing && existing.scoreKind === 'ENGINE')
+        ? { ...base, score: existing.score, scoreKind: 'ENGINE', tier: existing.tier, engineScore: existing.engineScore, timeframe: existing.timeframe, direction: existing.direction }
+        : base);
+    });
+
+    // 2. Enrichment opsional: skor engine 28 pilar untuk beberapa pool bergiliran.
+    //    Gagal (rate limit / riwayat pool pendek) bukan error: baris tetap tampil
+    //    dengan skor likuiditas.
+    gated.sort((a, b) => (b.gate.vol24 - a.gate.vol24));
+    const picks = [];
+    for (let i = 0; i < Math.min(CFG.dexPerCycle, gated.length); i++) {
+      picks.push(gated[(state.dexCursor + i) % gated.length]);
+    }
+    state.dexCursor = (state.dexCursor + CFG.dexPerCycle) % Math.max(1, gated.length);
+
+    return mapLimit(picks, 1, entry => {
+      const cached = state.dexCandleCache.get(entry.pool.address);
+      const fresh = cached && (Date.now() - cached.at) < CFG.dexCandleTtlMs;
+      const feedPromise = fresh
+        ? Promise.resolve(cached.feed)
+        : geckoPoolCandles(entry.network, entry.pool.address).then(feed => {
+            state.dexCandleCache.set(entry.pool.address, { at: Date.now(), feed });
+            return feed;
+          });
+      return feedPromise.then(feed => {
+        const candles = feed && feed.candles ? feed.candles : [];
+        if (candles.length < 40) throw new Error('candle pool kurang (' + candles.length + ')');
+        const symbol = dexBaseRow(entry).symbol;
+        if (state.core && state.core.registerDynamicInstrument) {
+          state.core.registerDynamicInstrument({
+            symbol, name: entry.pool.name || symbol, assetClass: 'crypto',
+            provider: 'geckoterminal', providerSymbol: entry.pool.address,
+            isRealtime: true, delayMinutes: 0,
+            basePrice: Number(entry.pool.base_token_price_usd) || 1, cotCategory: 'DEX'
+          });
+        }
+        const parsed = analyze(symbol, feed.timeframe, candles);
+        if (!parsed) throw new Error('engine tanpa skor');
+        const a = parsed.analysis;
+        return {
+          address: entry.pool.address,
+          engineScore: a.confluenceScore,
+          scoreKind: 'ENGINE',
+          tier: tierOf(a.confluenceScore, a.signalTier),
+          timeframe: feed.timeframe,
+          direction: a.direction,
+          agreement: parsed.agreement
+        };
+      });
+    }).then(results => {
+      let enriched = 0;
+      results.forEach(r => {
+        if (!r.ok) return;
+        const row = rows.get(r.value.address);
+        if (!row) return;
+        enriched++;
+        rows.set(r.value.address, { ...row, ...r.value, score: r.value.engineScore, at: Date.now() });
+      });
+      state.errors.dex = results.filter(r => !r.ok).length;
+      state.dexRateLimited = false;
+      state.dexRows = rows;
+      state.lastDexAt = Date.now();
+      state.dexScanning = false;
+      state.dexEnriched = enriched;
+      renderDex();
+      setLive('Live', 'on');
+    });
+  }).catch(() => {
+    state.dexScanning = false;
+    setLive('Gagal scan DEX', 'off');
+    renderDex();
+  });
+}
+
+function guessDex(network) {
+  if (network === 'bsc') return 'pancakeswap';
+  if (network === 'solana') return 'raydium';
+  if (network === 'base') return 'uniswap';
+  return network;
+}
+
+/* ------------------------------- render ----------------------------------- */
+
+function cell(text, className, label) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  if (className) td.className = className;
+  if (label) td.setAttribute('data-l', label);
+  return td;
+}
+
+function scoreCell(row) {
+  const td = document.createElement('td');
+  td.setAttribute('data-l', 'Skor');
+  const wrap = document.createElement('div');
+  wrap.className = 'score';
+  const n = document.createElement('span');
+  n.className = 'n';
+  n.textContent = String(row.score);
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  const fill = document.createElement('span');
+  fill.style.width = Math.max(6, Math.min(100, row.score)) + '%';
+  if (row.tier === 'ELITE') fill.className = 'fill-elite';
+  bar.appendChild(fill);
+  wrap.appendChild(n);
+  wrap.appendChild(bar);
+  td.appendChild(wrap);
+  const tag = document.createElement('span');
+  if (row.scoreKind === 'LIQ') {
+    tag.className = 'tag tier-liq';
+    tag.textContent = 'LIQ';
+    tag.title = 'Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)';
+  } else {
+    tag.className = 'tag ' + (TIER_CLASS[row.tier] || '');
+    tag.textContent = row.tier || '';
+  }
+  td.appendChild(tag);
+  return td;
+}
+
+function dirCell(row) {
+  const td = document.createElement('td');
+  td.setAttribute('data-l', 'Arah');
+  const span = document.createElement('span');
+  span.className = row.direction === 'LONG' ? 'bias-long' : (row.direction === 'SHORT' ? 'bias-short' : 'bias-flat');
+  span.textContent = row.direction || '—';
+  td.appendChild(span);
+  if (row.action && row.action !== row.direction) {
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = row.action;
+    td.appendChild(sub);
+  }
+  return td;
+}
+
+function tfCell(row) {
+  const td = document.createElement('td');
+  td.setAttribute('data-l', 'Tangga TF');
+  const span = document.createElement('span');
+  span.className = 'tf';
+  if (!row.tfRows || !row.tfRows.length) {
+    span.textContent = '—';
+  } else {
+    span.innerHTML = row.tfRows.map(r => {
+      const mark = r.bias === 'BULLISH' ? '▲' : r.bias === 'BEARISH' ? '▼' : '◆';
+      const cls = r.bias === 'BULLISH' ? 'up' : r.bias === 'BEARISH' ? 'down' : 'flat';
+      return '<b>' + r.id + '</b><span class="' + cls + '">' + mark + '</span>';
+    }).join(' ') + (row.agreement !== null ? ' · ' + Math.round(row.agreement) + '%' : '');
+  }
+  td.appendChild(span);
+  return td;
+}
+
+function isNew(row) {
+  const first = state.firstSeen.get(row.symbol);
+  return first && Date.now() - first < CFG.newBadgeMs;
+}
+
+function markSeen(row) {
+  if (!row.pass) return;
+  if (!state.seenEligible.has(row.symbol)) {
+    state.seenEligible.add(row.symbol);
+    state.firstSeen.set(row.symbol, Date.now());
+  }
+}
+
+function renderCex() {
+  const all = [...state.cexRows.values()];
+  const rows = all.filter(r => r.pass).sort((a, b) => (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
+  rows.forEach(markSeen);
+
+  const body = el('rowsCex');
+  body.innerHTML = '';
+  el('cexMeta').textContent = all.length
+    ? `${all.length} dipindai • ${rows.length} lolos • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
+    : 'menunggu scan pertama…';
+  el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> lolos / ${all.length}`;
+
+  if (!rows.length) {
+    el('tableCex').hidden = true;
+    el('stateCex').hidden = false;
+    el('stateCex').className = 'empty';
+    el('stateCex').textContent = all.length
+      ? `Belum ada crypto yang lolos gate: skor ≥ ${CFG.minScore}, tanpa veto, konsensus TF ≥ ${CFG.minAgreement}%.`
+      : 'Menunggu scan crypto…';
+    return;
+  }
+  el('stateCex').hidden = true;
+  el('tableCex').hidden = false;
+
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell(String(i + 1), 'num rank', '#'));
+
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', 'Instrumen');
+    const wrap = document.createElement('div');
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = row.symbol;
+    wrap.appendChild(sym);
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = row.name + (row.winRate ? ' • WR ' + row.winRate + '%' : '');
+    wrap.appendChild(sub);
+    if (isNew(row)) {
+      const badge = document.createElement('span');
+      badge.className = 'new';
+      badge.textContent = 'BARU';
+      wrap.appendChild(badge);
+    }
+    tdSym.appendChild(wrap);
+    tr.appendChild(tdSym);
+
+    tr.appendChild(dirCell(row));
+    tr.appendChild(scoreCell(row));
+    tr.appendChild(tfCell(row));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
+    tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
+
+    const tdPlan = document.createElement('td');
+    tdPlan.className = 'plan';
+    tdPlan.setAttribute('data-l', 'Rencana');
+    tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels.entry) +
+      ' → <em>TP1</em> ' + fmtPrice(row.levels.tp1) +
+      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels.sl) + '</span>';
+    tr.appendChild(tdPlan);
+
+    body.appendChild(tr);
+  });
+}
+
+function renderDex() {
+  const all = [...state.dexRows.values()];
+  const ranked = all.filter(r => r.pass)
+    .sort((a, b) => (b.score - a.score) || (b.gate.vol24 - a.gate.vol24));
+  const rows = ranked.slice(0, 8);
+
+  const body = el('rowsDex');
+  body.innerHTML = '';
+  el('dexMeta').textContent = all.length
+    ? `${all.length} pool lolos gate • ${state.dexEnriched || 0} sudah diskor engine 28 pilar • ${ago(state.lastDexAt)}` +
+      (state.errors.dex ? ` • ${state.errors.dex} skor engine ditunda` : '')
+    : 'menunggu scan pertama…';
+  el('pillDex').innerHTML = `Meme DEX: <b>${rows.length}</b> lolos / ${all.length}`;
+
+  if (!rows.length) {
+    el('tableDex').hidden = true;
+    el('stateDex').hidden = false;
+    el('stateDex').className = 'empty';
+    el('stateDex').textContent = all.length
+      ? 'Tidak ada pool DEX yang lolos gate likuiditas/volume/umur/tekanan beli pada siklus terakhir.'
+      : (state.errors.dex
+        ? `${state.errors.dex} pool gagal dianalisis (rate limit GeckoTerminal atau data pool kurang) — dicoba lagi siklus berikutnya.`
+        : 'Menunggu scan DEX…');
+    return;
+  }
+  el('stateDex').hidden = true;
+  el('tableDex').hidden = false;
+
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell(String(i + 1), 'num rank', '#'));
+
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', 'Token');
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = row.symbol;
+    tdSym.appendChild(sym);
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = (row.pair || '') + ' • ' + row.network + ' / ' + row.dex;
+    tdSym.appendChild(sub);
+    tr.appendChild(tdSym);
+
+    tr.appendChild(scoreCell(row));
+    tr.appendChild(cell(fmtUsdShort(row.gate.liq), 'num', 'Likuiditas'));
+    tr.appendChild(cell(fmtUsdShort(row.gate.vol24), 'num', 'Vol 24j'));
+
+    const tdBs = document.createElement('td');
+    tdBs.className = 'num';
+    tdBs.setAttribute('data-l', 'Beli/Jual');
+    tdBs.textContent = row.gate.buys + ' / ' + row.gate.sells;
+    const ratio = document.createElement('span');
+    ratio.className = 'sub';
+    ratio.textContent = 'rasio ' + row.gate.ratio.toFixed(2);
+    tdBs.appendChild(ratio);
+    tr.appendChild(tdBs);
+
+    tr.appendChild(cell(fmtAge(row.gate.ageMs), 'num', 'Umur'));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
+    tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', 'Δ 1j'));
+    body.appendChild(tr);
+  });
+}
+
+function renderTradFi() {
+  const snap = state.tradfi;
+  const body = el('rowsTradfi');
+  body.innerHTML = '';
+  if (!snap) {
+    el('tableTradfi').hidden = true;
+    el('stateTradfi').hidden = false;
+    el('stateTradfi').textContent = 'Snapshot TradFi belum tersedia. Jalankan `node scripts/build-screener.mjs` lalu deploy ulang.';
+    return;
+  }
+  el('tradfiMeta').textContent = `${snap.universeSize} dipindai • TF ${snap.timeframe} • ${snap.passed} lolos • snapshot ${wibTime(Date.parse(snap.generatedAt))} WIB`;
+  el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> lolos`;
+
+  const rows = Array.isArray(snap.instruments) ? snap.instruments : [];
+  if (!rows.length) {
+    el('tableTradfi').hidden = true;
+    el('stateTradfi').hidden = false;
+    el('stateTradfi').textContent = `Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`;
+    return;
+  }
+  el('stateTradfi').hidden = true;
+  el('tableTradfi').hidden = false;
+
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell(String(i + 1), 'num rank', '#'));
+
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', 'Instrumen');
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = row.symbol;
+    tdSym.appendChild(sym);
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = row.name + ' • ' + (CLASS_LABEL[row.assetClass] || row.assetClass);
+    tdSym.appendChild(sub);
+    tr.appendChild(tdSym);
+
+    tr.appendChild(dirCell({ direction: row.direction, action: row.action }));
+    tr.appendChild(scoreCell({ score: row.score, tier: row.tier }));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
+    tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
+
+    const tdPlan = document.createElement('td');
+    tdPlan.className = 'plan';
+    tdPlan.setAttribute('data-l', 'Rencana');
+    tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels && row.levels.entry) +
+      ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
+      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + '</span>';
+    tr.appendChild(tdPlan);
+
+    body.appendChild(tr);
+  });
+}
+
+function setLive(label, mode) {
+  const dot = el('liveDot');
+  const text = el('liveLabel');
+  if (!dot || !text) return;
+  dot.className = 'dot' + (mode === 'busy' ? ' busy' : mode === 'off' ? ' off' : '');
+  text.textContent = label === 'Live'
+    ? 'Live — siklus ' + Math.round(CFG.cexCycleMs / 1000) + ' dtk'
+    : label;
+}
+
+function tickClock() {
+  const pill = el('pillClock');
+  if (!pill) return;
+  const nextCex = state.lastCexAt ? Math.max(0, CFG.cexCycleMs - (Date.now() - state.lastCexAt)) : 0;
+  const nextDex = state.lastDexAt ? Math.max(0, CFG.dexCycleMs - (Date.now() - state.lastDexAt)) : 0;
+  pill.innerHTML = `CEX dalam <b>${Math.ceil(nextCex / 1000)}s</b> • DEX dalam <b>${Math.ceil(nextDex / 1000)}s</b>`;
+}
+
+/* ------------------------------- bootstrap -------------------------------- */
+
+function loadJson(url) {
+  return fetch(url, { cache: 'no-store' }).then(res => {
+    if (!res.ok) throw new Error(url + ' ' + res.status);
+    return res.json();
+  });
+}
+
+async function boot() {
+  // Engine yang sama dengan aplikasi utama. Gagal impor = halaman kosong;
+  // tampilkan pesan, jangan menebak angka.
+  try {
+    const [SE, QC] = await Promise.all([
+      import('/js/shared/signal-engine.js?v=' + ENGINE_VERSION),
+      import('/js/shared/quant-core.js?v=' + ENGINE_VERSION)
+    ]);
+    state.engine = SE;
+    state.core = QC;
+  } catch (error) {
+    setLive('Engine gagal dimuat', 'off');
+    el('stateCex').textContent = 'Engine analisis gagal dimuat, jadi tidak ada skor yang bisa ditampilkan.';
+    return;
+  }
+
+  loadJson('/data/catalog.json')
+    .then(data => { state.catalog = Array.isArray(data.instruments) ? data.instruments : []; })
+    .catch(() => { state.catalog = []; })
+    .then(() => {
+      scanCryptoOnce();
+      setInterval(() => { if (!document.hidden) scanCryptoOnce(); }, CFG.cexCycleMs);
+    });
+
+  loadJson('/data/screener.json')
+    .then(snap => { state.tradfi = snap && snap.ok ? snap : null; })
+    .catch(() => { state.tradfi = null; })
+    .then(renderTradFi);
+
+  scanDexOnce();
+  setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
+
+  setInterval(tickClock, 1000);
+  tickClock();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (!state.cexScanning) scanCryptoOnce();
+    if (!state.dexScanning) scanDexOnce();
+  });
+}
+
+boot();

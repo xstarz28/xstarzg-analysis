@@ -1,4 +1,4 @@
-# robots.txt for XStarZG Analysis (https://xstarzg-analysis.pages.dev)
+# robots.txt for XStarZG Analysis (https://xstarzganalysis.pages.dev)
 User-agent: *
 Allow: /
 Disallow: /api/admin/
@@ -42,5 +42,4 @@ User-agent: Google-Extended
 Allow: /
 
 # XML Sitemaps
-Sitemap: https://xstarzg-analysis.pages.dev/sitemap.xml
 Sitemap: https://xstarzganalysis.pages.dev/sitemap.xml

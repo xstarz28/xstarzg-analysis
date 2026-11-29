@@ -1,9 +1,13 @@
 # 🌐 Panduan Domain XSTARZG Analysis (Cloudflare)
 
-Status sekarang: project Cloudflare Pages bernama **`xstarzg-analysis`** → URL default
-`https://xstarzg-analysis.pages.dev` (URL `*.pages.dev` mengikuti **nama project** dan
-nama project Pages **tidak bisa di-rename** — jadi "anti" solusinya adalah membuat
-project baru dengan nama yang diinginkan).
+Status sekarang (Nov 2026): project Cloudflare Pages bernama **`xstarzganalysis`** → URL default
+**`https://xstarzganalysis.pages.dev`** (live). Domain lama `xstarzg-analysis.pages.dev`
+**sudah tidak resolve** (project lama dihapus/diganti), dan seluruh rujukan di repo
+(`wrangler.toml`, canonical/OG/JSON-LD `index.html`, `sitemap.xml`, `robots.txt`, tes SEO,
+workflow sentinel) sudah disamakan ke `xstarzganalysis.pages.dev`.
+
+Catatan: URL `*.pages.dev` mengikuti **nama project**, dan nama project Pages **tidak bisa
+di-rename** — jadi kalau ingin nama lain, buat project baru dengan nama tersebut.
 
 ---
 

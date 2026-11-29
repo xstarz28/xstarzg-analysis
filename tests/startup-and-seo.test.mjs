@@ -75,18 +75,20 @@ test('MOBILE STARTUP & ZERO-DELAY CHART RENDERING', async (t) => {
 });
 
 test('GOOGLE SEARCH CONSOLE & SEO DISCOVERY CONFIGURATION', async (t) => {
-  await t.test('1. index.html memuat rel="canonical" mengarah ke domain aktif xstarzg-analysis.pages.dev', () => {
-    assert.ok(html.includes('<link rel="canonical" href="https://xstarzg-analysis.pages.dev/" />'), 'Canonical URL harus cocok dengan domain aktif');
-    assert.ok(html.includes('<meta property="og:url" content="https://xstarzg-analysis.pages.dev/" />'), 'OG URL harus cocok dengan domain aktif');
+  await t.test('1. index.html memuat rel="canonical" mengarah ke domain aktif xstarzganalysis.pages.dev', () => {
+    assert.ok(html.includes('<link rel="canonical" href="https://xstarzganalysis.pages.dev/" />'), 'Canonical URL harus cocok dengan domain aktif');
+    assert.ok(html.includes('<meta property="og:url" content="https://xstarzganalysis.pages.dev/" />'), 'OG URL harus cocok dengan domain aktif');
+    assert.ok(!html.includes('xstarzg-analysis.pages.dev'), 'Tidak boleh ada rujukan ke domain lama yang sudah mati');
   });
 
   await t.test('2. index.html memuat tag verifikasi Google Search Console', () => {
     assert.ok(html.includes('<meta name="google-site-verification" content="QK9_DVUmbva2pfdj4DWK_qWRlyWfKnrXWvYizARwA-o" />'), 'Google site verification meta tag harus ada');
   });
 
-  await t.test('3. sitemap.xml dan robots.txt memprioritaskan xstarzg-analysis.pages.dev', () => {
-    assert.ok(sitemap.includes('<loc>https://xstarzg-analysis.pages.dev/</loc>'), 'sitemap.xml memuat domain aktif');
-    assert.ok(robots.includes('Sitemap: https://xstarzg-analysis.pages.dev/sitemap.xml'), 'robots.txt mereferensikan sitemap domain aktif');
+  await t.test('3. sitemap.xml dan robots.txt memprioritaskan xstarzganalysis.pages.dev', () => {
+    assert.ok(sitemap.includes('<loc>https://xstarzganalysis.pages.dev/</loc>'), 'sitemap.xml memuat domain aktif');
+    assert.ok(!sitemap.includes('xstarzg-analysis.pages.dev'), 'sitemap.xml tidak memuat domain lama');
+    assert.ok(robots.includes('Sitemap: https://xstarzganalysis.pages.dev/sitemap.xml'), 'robots.txt mereferensikan sitemap domain aktif');
   });
 
   await t.test('6. app.js dan engine-boot memuat chart/quant setelah workspace', () => {

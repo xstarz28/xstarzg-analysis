@@ -1,0 +1,203 @@
+{
+  "ok": true,
+  "product": "XSTARZG Instrument Screener — TradFi snapshot",
+  "scope": "Saham, forex, logam & komoditas (feed Yahoo tidak bisa diakses browser).",
+  "generatedAt": "2026-11-29T05:56:47.179Z",
+  "timeframe": "H4",
+  "thresholds": {
+    "elite": 84,
+    "pro": 62,
+    "applied": 62
+  },
+  "universeSize": 43,
+  "catalogSize": 65,
+  "scanned": 43,
+  "passed": 4,
+  "failed": 0,
+  "failures": [],
+  "skippedSyntheticFeed": [
+    {
+      "symbol": "XAU/IDR",
+      "feed": "REALTIME_GOLD_IDR"
+    },
+    {
+      "symbol": "NI/USD",
+      "feed": "CALIBRATED_MARKET_FEED"
+    },
+    {
+      "symbol": "CPO",
+      "feed": "CALIBRATED_MARKET_FEED"
+    },
+    {
+      "symbol": "COAL",
+      "feed": "CALIBRATED_MARKET_FEED"
+    }
+  ],
+  "countsByClass": {
+    "STOCKS": 3,
+    "FOREX": 1
+  },
+  "countsByTier": {
+    "PRO": 4
+  },
+  "engines": {
+    "analysis": "public/js/shared/signal-engine.js#runFullAnalysis",
+    "catalog": "functions/lib/quant-core.js#INSTRUMENTS",
+    "feed": "functions/lib/quant-core.js#fetchMarketCandles"
+  },
+  "buildMs": 1259,
+  "instruments": [
+    {
+      "rank": 1,
+      "symbol": "BBNI.JK",
+      "name": "[ID] Bank Negara Indonesia Tbk (Rp)",
+      "assetClass": "STOCKS",
+      "region": "ID",
+      "timeframe": "H4",
+      "score": 77,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 3610,
+      "changePct": 0.28,
+      "winRate": 69.2,
+      "expectancyR": 0.08,
+      "sampleSize": 13,
+      "vetoes": [],
+      "levels": {
+        "entry": 3580,
+        "stopLoss": 3327.142857,
+        "tp1": 3888.142857,
+        "tp2": 4191.571429,
+        "tp3": 4495,
+        "rrRatio": 2.42
+      },
+      "indicators": {
+        "rsi": 62.9,
+        "atrPct": 1.98,
+        "structure": "HIGHER HIGH / HIGHER LOW (Bullish Orderflow)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 77 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1795752000,
+      "staleFeed": false
+    },
+    {
+      "rank": 2,
+      "symbol": "TSLA",
+      "name": "[US] Tesla Inc.",
+      "assetClass": "STOCKS",
+      "region": "US",
+      "timeframe": "H4",
+      "score": 74,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 400,
+      "changePct": 0.2,
+      "winRate": 52.6,
+      "expectancyR": -0.25,
+      "sampleSize": 19,
+      "vetoes": [],
+      "levels": {
+        "entry": 371.464584,
+        "stopLoss": 347.356723,
+        "tp1": 404.399994,
+        "tp2": 453.037295,
+        "tp3": 484.377515,
+        "rrRatio": 3.38
+      },
+      "indicators": {
+        "rsi": 57.1,
+        "atrPct": 4.28,
+        "structure": "BULLISH BOS (Break of Structure ▲)"
+      },
+      "regime": "HIGH VOLATILITY (Lebarkan Stop)",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 74 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1795802400,
+      "staleFeed": false
+    },
+    {
+      "rank": 3,
+      "symbol": "USD/JPY",
+      "name": "US Dollar / Japanese Yen",
+      "assetClass": "FOREX",
+      "region": "GLOBAL",
+      "timeframe": "H4",
+      "score": 73,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 0,
+      "price": 159.518,
+      "changePct": 0,
+      "winRate": 82.4,
+      "expectancyR": 0.32,
+      "sampleSize": 34,
+      "vetoes": [],
+      "levels": {
+        "entry": 159.433502,
+        "stopLoss": 159.025194,
+        "tp1": 159.970001,
+        "tp2": 160.459972,
+        "tp3": 160.94708,
+        "rrRatio": 2.51
+      },
+      "indicators": {
+        "rsi": 59.1,
+        "atrPct": 0.11,
+        "structure": "BULLISH CHoCH (Change of Character ▲)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 73 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_FX_FEED",
+      "lastBarAt": 1795823940,
+      "staleFeed": false
+    },
+    {
+      "rank": 4,
+      "symbol": "ADRO.JK",
+      "name": "[ID] Alamtri Resources / Adaro Energy (Rp)",
+      "assetClass": "STOCKS",
+      "region": "ID",
+      "timeframe": "H4",
+      "score": 65,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 2430,
+      "changePct": 0.41,
+      "winRate": 72.7,
+      "expectancyR": 0.31,
+      "sampleSize": 22,
+      "vetoes": [],
+      "levels": {
+        "entry": 2396.4,
+        "stopLoss": 2292.142857,
+        "tp1": 2520,
+        "tp2": 2730,
+        "tp3": 2828.333333,
+        "rrRatio": 3.2
+      },
+      "indicators": {
+        "rsi": 57.6,
+        "atrPct": 1.91,
+        "structure": "HIGHER HIGH / HIGHER LOW (Bullish Orderflow)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 65 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1795752000,
+      "staleFeed": false
+    }
+  ]
+}

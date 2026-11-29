@@ -1,0 +1,657 @@
+{
+  "ok": true,
+  "source": "functions/lib/quant-core.js#INSTRUMENTS",
+  "count": 65,
+  "instruments": [
+    {
+      "symbol": "BTC/USDT",
+      "name": "Bitcoin",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "BTCUSDT",
+      "yahooSymbol": "BTC-USD",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "ETH/USDT",
+      "name": "Ethereum",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "ETHUSDT",
+      "yahooSymbol": "ETH-USD",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "SOL/USDT",
+      "name": "Solana",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "SOLUSDT",
+      "yahooSymbol": "SOL-USD",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "BNB/USDT",
+      "name": "BNB Chain",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "BNBUSDT",
+      "yahooSymbol": "BNB-USD",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "XRP/USDT",
+      "name": "Ripple XRP",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "XRPUSDT",
+      "yahooSymbol": "XRP-USD",
+      "decimals": 4,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "ADA/USDT",
+      "name": "Cardano",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "ADAUSDT",
+      "yahooSymbol": "ADA-USD",
+      "decimals": 4,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "DOGE/USDT",
+      "name": "Dogecoin",
+      "assetClass": "CRYPTO",
+      "subGroup": "MEME",
+      "binanceSymbol": "DOGEUSDT",
+      "yahooSymbol": "DOGE-USD",
+      "decimals": 5,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "AVAX/USDT",
+      "name": "Avalanche",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "AVAXUSDT",
+      "yahooSymbol": "AVAX-USD",
+      "decimals": 2,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "LINK/USDT",
+      "name": "Chainlink",
+      "assetClass": "CRYPTO",
+      "subGroup": "INFRA",
+      "binanceSymbol": "LINKUSDT",
+      "yahooSymbol": "LINK-USD",
+      "decimals": 3,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "SUI/USDT",
+      "name": "Sui Network",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "SUIUSDT",
+      "yahooSymbol": null,
+      "decimals": 4,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "TON/USDT",
+      "name": "Toncoin",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "TONUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "DOT/USDT",
+      "name": "Polkadot",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "DOTUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "TRX/USDT",
+      "name": "TRON",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "TRXUSDT",
+      "yahooSymbol": null,
+      "decimals": 4,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "LTC/USDT",
+      "name": "Litecoin",
+      "assetClass": "CRYPTO",
+      "subGroup": "MAJOR",
+      "binanceSymbol": "LTCUSDT",
+      "yahooSymbol": null,
+      "decimals": 2,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "NEAR/USDT",
+      "name": "NEAR Protocol",
+      "assetClass": "CRYPTO",
+      "subGroup": "AI_L1",
+      "binanceSymbol": "NEARUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "APT/USDT",
+      "name": "Aptos",
+      "assetClass": "CRYPTO",
+      "subGroup": "LAYER1",
+      "binanceSymbol": "APTUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "UNI/USDT",
+      "name": "Uniswap",
+      "assetClass": "CRYPTO",
+      "subGroup": "DEFI",
+      "binanceSymbol": "UNIUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "AAVE/USDT",
+      "name": "Aave Protocol",
+      "assetClass": "CRYPTO",
+      "subGroup": "DEFI",
+      "binanceSymbol": "AAVEUSDT",
+      "yahooSymbol": null,
+      "decimals": 2,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "INJ/USDT",
+      "name": "Injective",
+      "assetClass": "CRYPTO",
+      "subGroup": "DEFI",
+      "binanceSymbol": "INJUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "RENDER/USDT",
+      "name": "Render AI",
+      "assetClass": "CRYPTO",
+      "subGroup": "AI",
+      "binanceSymbol": "RENDERUSDT",
+      "yahooSymbol": null,
+      "decimals": 3,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "TAO/USDT",
+      "name": "Bittensor AI",
+      "assetClass": "CRYPTO",
+      "subGroup": "AI",
+      "binanceSymbol": "TAOUSDT",
+      "yahooSymbol": null,
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "PEPE/USDT",
+      "name": "Pepe Meme",
+      "assetClass": "CRYPTO",
+      "subGroup": "MEME",
+      "binanceSymbol": "PEPEUSDT",
+      "yahooSymbol": null,
+      "decimals": 8,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "EUR/USD",
+      "name": "Euro / US Dollar",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "EURUSD=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "GBP/USD",
+      "name": "British Pound / USD",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "GBPUSD=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "USD/JPY",
+      "name": "US Dollar / Japanese Yen",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "JPY=X",
+      "decimals": 3,
+      "investorCategory": null
+    },
+    {
+      "symbol": "USD/CHF",
+      "name": "US Dollar / Swiss Franc",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "CHF=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "AUD/USD",
+      "name": "Australian Dollar / USD",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "AUDUSD=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "USD/CAD",
+      "name": "US Dollar / Canadian Dollar",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "CAD=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "NZD/USD",
+      "name": "New Zealand Dollar / USD",
+      "assetClass": "FOREX",
+      "subGroup": "MAJOR",
+      "binanceSymbol": null,
+      "yahooSymbol": "NZDUSD=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "EUR/GBP",
+      "name": "Euro / British Pound",
+      "assetClass": "FOREX",
+      "subGroup": "CROSS",
+      "binanceSymbol": null,
+      "yahooSymbol": "EURGBP=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "EUR/JPY",
+      "name": "Euro / Japanese Yen",
+      "assetClass": "FOREX",
+      "subGroup": "CROSS",
+      "binanceSymbol": null,
+      "yahooSymbol": "EURJPY=X",
+      "decimals": 3,
+      "investorCategory": null
+    },
+    {
+      "symbol": "GBP/JPY",
+      "name": "British Pound / Yen",
+      "assetClass": "FOREX",
+      "subGroup": "CROSS",
+      "binanceSymbol": null,
+      "yahooSymbol": "GBPJPY=X",
+      "decimals": 3,
+      "investorCategory": null
+    },
+    {
+      "symbol": "AUD/JPY",
+      "name": "Australian Dollar / Yen",
+      "assetClass": "FOREX",
+      "subGroup": "CROSS",
+      "binanceSymbol": null,
+      "yahooSymbol": "AUDJPY=X",
+      "decimals": 3,
+      "investorCategory": null
+    },
+    {
+      "symbol": "EUR/CHF",
+      "name": "Euro / Swiss Franc",
+      "assetClass": "FOREX",
+      "subGroup": "CROSS",
+      "binanceSymbol": null,
+      "yahooSymbol": "EURCHF=X",
+      "decimals": 5,
+      "investorCategory": null
+    },
+    {
+      "symbol": "USD/IDR",
+      "name": "US Dollar / Rupiah Indonesia",
+      "assetClass": "FOREX",
+      "subGroup": "ASIA",
+      "binanceSymbol": null,
+      "yahooSymbol": "IDR=X",
+      "decimals": 0,
+      "investorCategory": null
+    },
+    {
+      "symbol": "USD/SGD",
+      "name": "US Dollar / Singapore Dollar",
+      "assetClass": "FOREX",
+      "subGroup": "ASIA",
+      "binanceSymbol": null,
+      "yahooSymbol": "SGD=X",
+      "decimals": 4,
+      "investorCategory": null
+    },
+    {
+      "symbol": "XAU/USD",
+      "name": "Gold Spot / US Dollar",
+      "assetClass": "METALS",
+      "subGroup": "PRECIOUS",
+      "binanceSymbol": "PAXGUSDT",
+      "yahooSymbol": "GC=F",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "XAU/IDR",
+      "name": "Emas Spot / Rupiah (Gram)",
+      "assetClass": "METALS",
+      "subGroup": "PRECIOUS",
+      "binanceSymbol": null,
+      "yahooSymbol": null,
+      "decimals": 0,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "XAG/USD",
+      "name": "Silver Spot / US Dollar",
+      "assetClass": "METALS",
+      "subGroup": "PRECIOUS",
+      "binanceSymbol": null,
+      "yahooSymbol": "SI=F",
+      "decimals": 3,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "XPT/USD",
+      "name": "Platinum Spot / USD",
+      "assetClass": "METALS",
+      "subGroup": "PRECIOUS",
+      "binanceSymbol": null,
+      "yahooSymbol": "PL=F",
+      "decimals": 2,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "HG/USD",
+      "name": "Copper (Tembaga) High Grade",
+      "assetClass": "METALS",
+      "subGroup": "INDUSTRIAL",
+      "binanceSymbol": null,
+      "yahooSymbol": "HG=F",
+      "decimals": 4,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "NI/USD",
+      "name": "Nickel LME (Nikel Global)",
+      "assetClass": "METALS",
+      "subGroup": "INDUSTRIAL",
+      "binanceSymbol": null,
+      "yahooSymbol": null,
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "WTI",
+      "name": "Crude Oil WTI (Minyak Mentah)",
+      "assetClass": "COMMODITIES",
+      "subGroup": "ENERGY",
+      "binanceSymbol": null,
+      "yahooSymbol": "CL=F",
+      "decimals": 2,
+      "investorCategory": null
+    },
+    {
+      "symbol": "BRENT",
+      "name": "Brent Crude Oil (Minyak Brent)",
+      "assetClass": "COMMODITIES",
+      "subGroup": "ENERGY",
+      "binanceSymbol": null,
+      "yahooSymbol": "BZ=F",
+      "decimals": 2,
+      "investorCategory": null
+    },
+    {
+      "symbol": "NATGAS",
+      "name": "Natural Gas (Gas Alam Henry Hub)",
+      "assetClass": "COMMODITIES",
+      "subGroup": "ENERGY",
+      "binanceSymbol": null,
+      "yahooSymbol": "NG=F",
+      "decimals": 3,
+      "investorCategory": null
+    },
+    {
+      "symbol": "CPO",
+      "name": "Crude Palm Oil (Sawit)",
+      "assetClass": "COMMODITIES",
+      "subGroup": "PLANTATION",
+      "binanceSymbol": null,
+      "yahooSymbol": null,
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "COAL",
+      "name": "Newcastle Thermal Coal (Batubara)",
+      "assetClass": "COMMODITIES",
+      "subGroup": "ENERGY",
+      "binanceSymbol": null,
+      "yahooSymbol": null,
+      "decimals": 2,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "IHSG",
+      "name": "Indeks Harga Saham Gabungan (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "^JKSE",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "BBCA.JK",
+      "name": "Bank Central Asia Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "BBCA.JK",
+      "decimals": 0,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "BBRI.JK",
+      "name": "Bank Rakyat Indonesia Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "BBRI.JK",
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "BMRI.JK",
+      "name": "Bank Mandiri (Persero) Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "BMRI.JK",
+      "decimals": 0,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "BBNI.JK",
+      "name": "Bank Negara Indonesia Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "BBNI.JK",
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "TLKM.JK",
+      "name": "Telkom Indonesia Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "TLKM.JK",
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "ASII.JK",
+      "name": "Astra International Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "ASII.JK",
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "AMMN.JK",
+      "name": "Amman Mineral Internasional (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "AMMN.JK",
+      "decimals": 0,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "ADRO.JK",
+      "name": "Alamtri Resources Indonesia (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "ADRO.JK",
+      "decimals": 0,
+      "investorCategory": "VALUE"
+    },
+    {
+      "symbol": "ANTM.JK",
+      "name": "Aneka Tambang Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "ANTM.JK",
+      "decimals": 0,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "UNTR.JK",
+      "name": "United Tractors Tbk (IDX)",
+      "assetClass": "STOCKS",
+      "subGroup": "IDX",
+      "binanceSymbol": null,
+      "yahooSymbol": "UNTR.JK",
+      "decimals": 0,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "NVDA",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc. (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "AAPL",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft Corp. (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "MSFT",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon.com Inc. (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "AMZN",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms Inc. (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "META",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla Inc. (NASDAQ)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "TSLA",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "SPY",
+      "name": "S&P 500 ETF Trust (US Index)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "SPY",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    }
+  ]
+}

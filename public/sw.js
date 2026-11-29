@@ -85,10 +85,18 @@ self.addEventListener('fetch', (event) => {
           (await caches.match('/', { ignoreSearch: true }).catch(() => null)) ||
           (await caches.match('/index.html', { ignoreSearch: true }).catch(() => null));
 
+        // Hanya dokumen akar yang boleh menimpa cache shell aplikasi.
+        // Navigasi ke halaman lain (mis. /instrument/) disimpan pada URL-nya sendiri,
+        // supaya offline root tidak pernah menyajikan halaman yang salah.
+        const isRootDoc = url.pathname === '/' || url.pathname === '/index.html';
         const networkFetch = fetch(event.request).then((res) => {
           if (res && res.status === 200 && cache) {
-            cache.put('/', res.clone()).catch(() => {});
-            cache.put('/index.html', res.clone()).catch(() => {});
+            if (isRootDoc) {
+              cache.put('/', res.clone()).catch(() => {});
+              cache.put('/index.html', res.clone()).catch(() => {});
+            } else {
+              cache.put(event.request, res.clone()).catch(() => {});
+            }
           }
           return res;
         });
