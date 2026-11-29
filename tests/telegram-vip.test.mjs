@@ -854,21 +854,23 @@ await test('app.js Investor and DEX Micin journal items have clickable cards and
   assert.ok(appJs.includes("setMode('meme')"));
 });
 
-await test('app.js recordSignalOutcome dispatches telegram alerts when signals expire or hit TP/SL', async () => {
+await test('app.js recordSignalOutcome dispatches telegram alerts on TP/SL and silences unfilled expiry', async () => {
   const fs = await import('fs');
   const appJs = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
   // Verify function definition and outcome notifications
   assert.ok(appJs.includes('function notifySignalOutcomeTelegram('));
   assert.ok(appJs.includes('notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock)'));
-  assert.ok(appJs.includes('SINYAL KADALUWARSA — BATALKAN ORDER'));
-  assert.ok(appJs.includes('BATALKAN (CANCEL) antrian Limit Order'));
+  // Sniper: expiry tanpa fill TIDAK dikirim ke Telegram (tidak ada limit order menggantung).
+  assert.ok(!appJs.includes('SIGNAL EXPIRED — CANCEL LIMIT ORDER'));
+  assert.ok(!appJs.includes('SINYAL KADALUWARSA — BATALKAN ORDER'));
+  assert.ok(appJs.includes("var hzLabel = '🎯 SNIPER';"));
   assert.ok(appJs.includes('TAKE PROFIT TERCAPAI (TP1 HIT)!'));
   assert.ok(appJs.includes('STOP LOSS TERSENTUH (CUT LOSS)'));
   assert.ok(appJs.includes('MODAL AMAN 100% (BE+ EXIT)'));
 });
 
-await test('market-sentinel covers top crypto pairs and alerts on expired, missed, or SL hit orders', async () => {
+await test('market-sentinel covers top crypto pairs and alerts on missed/SL hit orders without expired spam', async () => {
   const fs = await import('fs');
   const sentinelJs = fs.readFileSync(new URL('../scripts/market-sentinel.mjs', import.meta.url), 'utf8');
   const { WATCHLIST } = await import('../scripts/market-sentinel.mjs');
@@ -885,9 +887,9 @@ await test('market-sentinel covers top crypto pairs and alerts on expired, misse
   assert.ok(symbols.has('BTC/USDT:M5'));
   assert.ok(symbols.has('SOL/USDT:M5'));
 
-  // Contains alert messages on outcome transitions
+  // Contains alert messages on outcome transitions (expiry unfilled = senyap)
   assert.ok(sentinelJs.includes('ORDER TERLEWAT / BATALKAN'));
-  assert.ok(sentinelJs.includes('ORDER KADALUWARSA / BATALKAN'));
+  assert.ok(!sentinelJs.includes('ORDER KADALUWARSA / BATALKAN'));
   assert.ok(sentinelJs.includes('HARGA MENJAUH / BATALKAN ORDER'));
   assert.ok(sentinelJs.includes('STOP LOSS TERSENTUH'));
 });
@@ -930,7 +932,8 @@ await test('telegram-subscribers maps language preference and sentinel dispatche
   const sentinelJs = fs.readFileSync(new URL('../scripts/market-sentinel.mjs', import.meta.url), 'utf8');
   assert.ok(sentinelJs.includes('alertMsgEn'));
   assert.ok(sentinelJs.includes('cancelMsgEn'));
-  assert.ok(sentinelJs.includes('expMsgEn'));
+  // Sniper: pesan expired/cancel untuk setup unfilled sudah dihapus dari bot.
+  assert.ok(!sentinelJs.includes('expMsgEn'));
   assert.ok(sentinelJs.includes('slMsgEn'));
   assert.ok(sentinelJs.includes('tpMsgEn'));
   assert.ok(sentinelJs.includes('NEW HIGH-SCORE OPPORTUNITY'));

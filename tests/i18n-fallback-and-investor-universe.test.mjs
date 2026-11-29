@@ -57,9 +57,12 @@ test('pemilih instrumen menandai sesi pasar yang sedang tutup', () => {
   assert.ok(typeof enFlat['ui.eMktClosedSuffix'] === 'string');
 });
 
-test('bot cloud mengirim notifikasi Telegram saat setup batal/kadaluarsa', () => {
+test('bot cloud mengirim notifikasi Telegram saat setup batal, dan menutup senyap setup kedaluwarsa', () => {
   assert.ok(sentinel.includes('SETUP CANCELLED / INVALIDATED'));
   assert.ok(sentinel.includes("status: 'CANCELLED'"));
-  assert.ok(sentinel.includes('ORDER EXPIRED / CANCEL'));
+  // Sniper: expiry unfilled tidak lagi memicu pesan "cancel limit order".
+  assert.ok(!sentinel.includes('ORDER EXPIRED / CANCEL'));
+  assert.ok(!sentinel.includes('ORDER KADALUWARSA / BATALKAN'));
   assert.ok(sentinel.includes('ORDER MISSED / CANCEL PENDING'));
+  assert.ok(sentinel.includes("const hzLabel = '🎯 SNIPER';"));
 });

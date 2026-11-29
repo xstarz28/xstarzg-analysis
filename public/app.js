@@ -90,7 +90,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.30';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.31';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -142,7 +142,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.30';
+    bootScript.src = '/js/engine-boot.js?v=2027.31';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1342,7 +1342,7 @@ function notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock) {
     var isEn = curLang !== 'id';
 
     var hz = (typeof hzOfTf === 'function') ? hzOfTf(tf) : 'intraday';
-    var hzLabel = hz === 'scalping' ? '⚡ SCALPING' : (hz === 'swing' ? '🌊 SWING' : '🎯 INTRADAY');
+    var hzLabel = '🎯 SNIPER';
     var dir = lock.direction || '—';
     var dirEmoji = dir === 'LONG' ? '🟢 BUY / LONG' : '🔴 SELL / SHORT';
     var entryP = lock.entry ? formatPrice(lock.entry, symbol) : '—';
@@ -1350,22 +1350,11 @@ function notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock) {
     var msg = '';
 
     if (finalStatus === 'EXPIRED') {
-      if (!isFilled) {
-        msg = isEn ?
-          ('⌛ <b>[SIGNAL EXPIRED — CANCEL LIMIT ORDER]</b>\n\n' +
-           'Asset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
-           'Setup: <b>' + dirEmoji + '</b> @ ' + entryP + '\n' +
-           'Status: <b>EXPIRED (12 Bars Elapsed Unfilled)</b>\n\n' +
-           '⚠️ <b>MANDATORY ACTION:</b>\n' +
-           '<i>Cancel your pending limit order on your broker/exchange now! The setup duration has elapsed before price reached entry. Do not enter this trade anymore.</i>') :
-          ('⌛ <b>[SINYAL KADALUWARSA — BATALKAN ORDER]</b>\n\n' +
-           'Aset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
-           'Setup: <b>' + dirEmoji + '</b> @ ' + entryP + '\n' +
-           'Status: <b>KADALUWARSA (12 Bar Berlalu Belum Terjemput)</b>\n\n' +
-           '⚠️ <b>AKSI WAJIB BAGI TRADER:</b>\n' +
-           '<i>Segera <b>BATALKAN (CANCEL) antrian Limit Order</b> Anda pada exchange/broker sekarang! Masa berlaku setup telah berakhir (12 candle berlalu tanpa terisi). Jangan biarkan order menggantung agar terhindar dari posisi zonk!</i>');
-      } else {
-        msg = isEn ?
+      /* Sniper: setup yang tidak terjemput ditutup SENYAP (tanpa alert). Tidak ada
+         limit order menggantung yang perlu dibatalkan — pesan "expired/cancel"
+         hanya muncul tiba-tiba dan membingungkan pemilik bot. */
+      if (!isFilled) return;
+      msg = isEn ?
           ('⌛ <b>[POSITION TIME HORIZON EXPIRED]</b>\n\n' +
            'Asset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
            'Setup: <b>' + dirEmoji + '</b>\n' +
@@ -1376,7 +1365,6 @@ function notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock) {
            'Setup: <b>' + dirEmoji + '</b>\n' +
            'Status: <b>Horison waktu setup selesai tanpa menyentuh TP/SL</b>\n\n' +
            '💡 <i>Disarankan tutup posisi atau pasang trailing stop manual karena momentum pergerakan sudah mereda.</i>');
-      }
     } else if (finalStatus === 'TP_HIT') {
       var tpP = lock.tp1 ? formatPrice(lock.tp1, symbol) : '—';
       msg = isEn ?
@@ -3587,7 +3575,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.30) ====================
+/* ==================== MORNING DESK NOTE (v2027.31) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6396,8 +6384,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.30',
-        badge: '/assets/favicon.svg?v=2027.30',
+        icon: '/assets/favicon.svg?v=2027.31',
+        badge: '/assets/favicon.svg?v=2027.31',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7279,7 +7267,7 @@ function checkTelegramHighScoreSignal(a, item) {
   var curLang = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function') ? window.XSI18N.getLanguage() : (navigator.language || 'en-US');
   var isEn = curLang !== 'id';
 
-  var hzLabel = hz === 'scalping' ? '⚡ SCALPING' : (hz === 'swing' ? '🌊 SWING' : '🎯 INTRADAY');
+  var hzLabel = '🎯 SNIPER';
   var dirEmoji = a.direction === 'LONG' ?
     (isEn ? '🟢 BUY / LONG' : '🟢 BELI / LONG') :
     (isEn ? '🔴 SELL / SHORT' : '🔴 JUAL / SHORT');

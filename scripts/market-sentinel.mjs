@@ -644,7 +644,10 @@ export async function announceJournalEntry(lock, sendFn = sendTelegramMessage) {
   const analysis = (lock.analysis && typeof lock.analysis === 'object') ? lock.analysis : {};
   const tierTxt = /ELITE/i.test(String(lock.tier || analysis.signalTier || '')) ? 'ELITE ★' : 'PRO';
   const hz = hzOfTf(tf);
-  const hzLabel = hz === 'scalping' ? '⚡ SCALPING' : (hz === 'swing' ? '🌊 SWING' : '🎯 INTRADAY');
+  /* Satu metode: SNIPER (entry di TF kecil). Label horizon SCALPING/INTRADAY
+     dihapus dari semua pesan Telegram agar tidak ada dua istilah yang saling
+     bertentangan dengan doktrin sniper. */
+  const hzLabel = '🎯 SNIPER';
   const orderType = lock.orderType || (isLong ? 'BUY LIMIT' : 'SELL LIMIT');
   const entry = Number(lock.entry);
   const sl = Number(lock.sl);
@@ -876,7 +879,10 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
       cache.notified[setupKey] = Date.now();
       cache.newAlertsThisRun = (cache.newAlertsThisRun || 0) + 1;
 
-      const hzLabel = hz === 'scalping' ? '⚡ SCALPING' : (hz === 'swing' ? '🌊 SWING' : '🎯 INTRADAY');
+      /* Satu metode: SNIPER (entry di TF kecil). Label horizon SCALPING/INTRADAY
+     dihapus dari semua pesan Telegram agar tidak ada dua istilah yang saling
+     bertentangan dengan doktrin sniper. */
+  const hzLabel = '🎯 SNIPER';
       const dirEmoji = dir === 'LONG' ? '🟢 BUY / LONG' : '🔴 SELL / SHORT';
       const tierTxt = a.signalTier === 'ELITE' ? 'ELITE ★' : 'PRO';
       const atr = a.atr || (livePrice * 0.005);
@@ -932,7 +938,7 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         (L.tp3 ? `🚀 <b>Target TP3:</b> <code>${formatP(L.tp3, sym)}</code>\n` : '') +
         `\n📱 <i>${orderInstruction} Buka ${platformName}. Bot memantau posisi dan akan mengirim peringatan SL+ (0-Risk) setelah order terisi dan meluncur menuju profit!</i>`;
 
-      const hzLabelEn = hz === 'scalping' ? '⚡ SCALPING' : (hz === 'swing' ? '🌊 SWING' : '🎯 INTRADAY');
+      const hzLabelEn = '🎯 SNIPER';
 
       let topDownBlockEn = '';
       if (a.topDown) {
@@ -1049,24 +1055,10 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
 
     // 1. Batalkan order jika kedaluwarsa (>12 bar belum terjemput)
     if (ageMs > maxPendingMs) {
-      console.log(`  [${sym} ${tf}] ⏳ Limit order kedaluwarsa (>12 bar belum terjemput).`);
-      if (ageMs <= 24 * 3600 * 1000) {
-        const expMsg =
-          `⌛ <b>[XSTARZG 24/7 CLOUD — ORDER KADALUWARSA / BATALKAN]</b>\n\n` +
-          `Aset: <b>${sym}</b> (${activeLock.tf})\n` +
-          `Setup: <b>${isLong ? '🟢 BUY' : '🔴 SELL'} LIMIT @ ${formatP(entry, sym)}</b>\n` +
-          `Status: <b>EXPIRED (Waktu Tunggu Setup Habis)</b>\n\n` +
-          `⚠️ <b>AKSI WAJIB BAGI TRADER:</b>\n` +
-          `<i>Batalkan (cancel) antrian limit order ini sekarang! Durasi setup telah berakhir tanpa terisi (unfilled). Jangan lakukan entry karena momentum dan struktur pasar sudah berubah!</i>`;
-        const expMsgEn =
-          `⌛ <b>[XSTARZG 24/7 CLOUD — ORDER EXPIRED / CANCEL]</b>\n\n` +
-          `Asset: <b>${sym}</b> (${activeLock.tf})\n` +
-          `Setup: <b>${isLong ? '🟢 BUY' : '🔴 SELL'} LIMIT @ ${formatP(entry, sym)}</b>\n` +
-          `Status: <b>EXPIRED (Pending Setup Timeout)</b>\n\n` +
-          `⚠️ <b>REQUIRED ACTION:</b>\n` +
-          `<i>Cancel this pending limit order now! Setup validity duration has expired without fill. Market structure has shifted!</i>`;
-        await sendFn(expMsg, { id: expMsg, en: expMsgEn });
-      }
+      console.log(`  [${sym} ${tf}] ⏳ Setup kedaluwarsa (>12 bar belum terjemput) — ditutup senyap di jurnal.`);
+      /* Sniper: setup yang tidak terjemput TIDAK memicu pesan "cancel limit order".
+         Tidak ada order menggantung yang perlu dibatalkan, jadi ping seperti itu
+         hanya noise yang membingungkan (user menerima alert expired tanpa konteks). */
       await syncJournalToCloud({
         action: 'record_outcome',
         outcome: {
