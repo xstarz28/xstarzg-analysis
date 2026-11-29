@@ -76,3 +76,19 @@ jobs:
         run: node tests/telegram-vip.test.mjs
       - name: Verify owner login is fail-closed without a committed access code
         run: node tests/owner-access.test.mjs
+      - name: Verify every JavaScript/MJS file parses
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            node --check "$f" >/dev/null 2>&1 || { echo "SYNTAX FAIL: $f"; fail=1; }
+          done < <(find public functions scripts tests -name '*.js' -o -name '*.mjs')
+          exit $fail
+      - name: Run every regression test file
+        run: |
+          fail=0
+          for f in tests/*.test.mjs; do
+            echo "::group::$f"
+            node "$f" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail

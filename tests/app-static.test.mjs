@@ -546,6 +546,12 @@ chk('putusan akhir cloud menghentikan lock lokal yang sama (anti baris kembar & 
   app.includes('var runningSetupRows = {};'));
 chk('baris hasil akhir cloud membawa level SL/TP agar jurnal tidak tampil "SL -- • TP1 --"',
   journalApi.includes('sl: row.sl, tp1: row.tp1, tp2: row.tp2, slPlus: row.sl_plus'));
+chk('rute /api yang tidak dikenal membalas JSON 404, bukan HTML SPA', 
+  R('../functions/api/_middleware.js').includes("contentType.indexOf('text/html') > -1") &&
+  R('../functions/api/_middleware.js').includes("error: 'Unknown API endpoint'"));
+chk('CI menjalankan seluruh berkas test dan seluruh cek sintaks', 
+  R('../.github/workflows/quality-check.yml').includes('for f in tests/*.test.mjs; do') &&
+  R('../.github/workflows/quality-check.yml').includes("while IFS= read -r f; do"));
 chk('semua timeframe dipantau penuh 24 jam (mesin sinyal, sentinel, dan perangkat)',
   eng.includes('const lifeBars = Math.max(1, Math.ceil((24 * 3600) / lifeTfSec));') &&
   sentinelScript.includes('const maxPendingMs = 24 * 3600 * 1000;') &&
