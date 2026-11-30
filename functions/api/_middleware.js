@@ -39,12 +39,13 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
   if (!db || !key || !max) return { blocked: false, error: 'no-db' };
   const windowMs = windowSec * 1000;
   const slot = Math.floor(nowMs / windowMs);
+  let row = null;
   try {
     await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
     await db.prepare('INSERT INTO rate_limit (key, slot, count) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN slot = ?2 THEN count + 1 ELSE 1 END, slot = ?2')
       .bind(key, slot)
       .run();
-    const row = await db.prepare('SELECT slot, count FROM rate_limit WHERE key = ?1').bind(key).first();
+    row = await db.prepare('SELECT slot, count FROM rate_limit WHERE key = ?1').bind(key).first();
     if (row && Number(row.slot) === slot && Number(row.count) > max) {
       return {
         blocked: true,
