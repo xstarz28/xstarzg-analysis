@@ -107,3 +107,33 @@ test('angka backtest di terminal tidak lagi hardcoded seolah hasil uji', () => {
   assert.doesNotMatch(home, /\+34\.2%/);
   assert.match(home, /Menunggu data/);
 });
+
+test('data tertinggal hanya diperingatkan saat pasar benar-benar buka', () => {
+  const now = Date.UTC(2026, 10, 30, 3, 30, 0); // Senin 03:30 UTC
+  const staleCrypto = [];
+  for (let i = 0; i < 260; i++) {
+    staleCrypto.push({ time: Math.floor(now / 1000) - 8 * 3600 - (260 - i) * 3600, open: 90000, high: 90500, low: 89500, close: 90000 });
+  }
+  const crypto = assetQualityGate({ symbol: 'BTC/USDT', assetClass: 'crypto', candles: staleCrypto, nowMs: now });
+  assert.equal(crypto.marketOpen, true);
+  assert.match(crypto.warnings.join(' '), /data tertinggal 9\.0 jam/);
+
+  // Saham AS: Senin 03:30 UTC bursa belum buka, data Jumat adalah hal normal.
+  const friday = [];
+  for (let i = 0; i < 260; i++) {
+    friday.push({ time: Math.floor(now / 1000) - 57 * 3600 - (260 - i) * 3600, open: 150, high: 153, low: 148, close: 150 });
+  }
+  const beforeOpen = assetQualityGate({ symbol: 'NVDA', assetClass: 'stocks', candles: friday, nowMs: now });
+  assert.equal(beforeOpen.marketOpen, false);
+  assert.doesNotMatch(beforeOpen.warnings.join(' '), /data tertinggal/);
+
+  // Saham AS saat bursa buka (Senin 15:00 UTC) dengan data 4 jam → peringatan.
+  const openNow = Date.UTC(2026, 10, 30, 15, 0, 0);
+  const lagging = [];
+  for (let i = 0; i < 260; i++) {
+    lagging.push({ time: Math.floor(openNow / 1000) - 4 * 3600 - (260 - i) * 3600, open: 150, high: 153, low: 148, close: 150 });
+  }
+  const stocksOpen = assetQualityGate({ symbol: 'NVDA', assetClass: 'stocks', candles: lagging, nowMs: openNow });
+  assert.equal(stocksOpen.marketOpen, true);
+  assert.match(stocksOpen.warnings.join(' '), /data tertinggal 5\.0 jam/);
+});

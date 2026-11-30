@@ -92,6 +92,14 @@ function isWeekend(nowMs) {
   return day === 0 || day === 6;
 }
 
+/* Jam bursa per simbol (UTC): IDX 02:00–09:00, saham AS 13:30–21:00. */
+function inExchangeHours(symbol, nowMs) {
+  const hour = new Date(nowMs).getUTCHours() + new Date(nowMs).getUTCMinutes() / 60;
+  const s = String(symbol || '').toUpperCase();
+  if (s.endsWith('.JK')) return hour >= 2 && hour < 9;
+  return hour >= 13.5 && hour < 21;
+}
+
 function inSessions(nowMs, sessions) {
   if (!sessions || !sessions.length) return true;
   const hour = new Date(nowMs).getUTCHours();
@@ -103,7 +111,7 @@ function inSessions(nowMs, sessions) {
    warnings -> boleh tampil, tetapi trader harus tahu keterbatasannya */
 export function assetQualityGate(input) {
   const {
-    symbol, assetClass, candles = [], nowMs = Date.now(), liquidityUsd = null, volume24hUsd = null
+    symbol, assetClass, candles = [], nowMs = Date.now(), liquidityUsd = null, volume24hUsd = null, tfHours = 1
   } = input || {};
   const cls = classOf(symbol, assetClass);
   const profile = CLASS_PROFILES[cls];
@@ -127,6 +135,20 @@ export function assetQualityGate(input) {
   if (!inSessions(nowMs, profile.sessionsUtc)) {
     warnings.push(`Di luar sesi utama ${profile.label} — likuiditas lebih tipis`);
   }
+  /* Data tertinggal: hanya jadi masalah kalau pasarnya SEDANG buka. Di luar jam
+     bursa, bar terakhir yang lebih tua adalah hal normal (mis. Jumat → Senin). */
+  const lastBar = candles.length ? candles[candles.length - 1] : null;
+  const lastBarTimeSec = lastBar && Number.isFinite(Number(lastBar.time))
+    ? (Number(lastBar.time) > 1e11 ? Number(lastBar.time) / 1000 : Number(lastBar.time))
+    : null;
+  const ageHours = lastBarTimeSec ? (nowMs / 1000 - lastBarTimeSec) / 3600 : null;
+  const marketOpenNow = profile.weekendOpen
+    ? inSessions(nowMs, profile.sessionsUtc)
+    : (!isWeekend(nowMs) && inSessions(nowMs, profile.sessionsUtc) && (cls !== 'stocks' || inExchangeHours(symbol, nowMs)));
+  const lagLimitHours = Math.max(3 * (Number(tfHours) || 1), 3);
+  if (marketOpenNow && ageHours !== null && ageHours > lagLimitHours) {
+    warnings.push(`Pasar ${profile.label} sedang buka tetapi data tertinggal ${ageHours.toFixed(1)} jam — sinyal tidak boleh dipercaya sampai feed segar`);
+  }
   if (candles.length < profile.minBarsDeep) {
     warnings.push(`Histori ${candles.length} bar < ${profile.minBarsDeep} yang dibutuhkan ${profile.label}`);
   }
@@ -145,6 +167,8 @@ export function assetQualityGate(input) {
     assetClass: cls,
     label: profile.label,
     atrPct: atrPct === null ? null : Number(atrPct.toFixed(3)),
+    staleHours: ageHours === null ? null : Number(ageHours.toFixed(1)),
+    marketOpen: marketOpenNow,
     blocked,
     reasons,
     warnings,
