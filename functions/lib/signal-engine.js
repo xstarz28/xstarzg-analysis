@@ -195,8 +195,11 @@ export function buildSpotInvestorValuation(inst, lastPrice, poc, val, swingLow, 
     structuralInvalidation: fmt(lastPrice * 0.82)
   };
 }
-export function evaluateFullAnalysis(symbol, timeframe, candles, mode = 'TRADER') {
-  const inst = resolveInstrument(symbol);
+export function evaluateFullAnalysis(symbol, timeframe, candles, mode = 'TRADER', instOverride = null) {
+  // instOverride dipakai untuk aset di luar daftar resmi (mis. token DEX dengan
+  // harga 0,00000123). Tanpa override, resolveInstrument() akan memakai desimal
+  // kripto major dan level harga dibulatkan menjadi 0.
+  const inst = instOverride || resolveInstrument(symbol);
   const closes = candles.map(c => c.close);
   const lastIdx = candles.length - 1;
   const last = candles[lastIdx];

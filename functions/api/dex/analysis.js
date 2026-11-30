@@ -1,3 +1,13 @@
+import { evaluateFullAnalysis } from '../../lib/signal-engine.js';
+import { assetQualityGate } from '../../lib/asset-quality.js';
+
+/* Ambang kualitas DEX: token dengan likuiditas tipis tidak layak dianalisis
+   dengan level SMC yang sama seperti pasar dalam. Angka ini bukan saran
+   investasi, hanya gerbang agar level tidak menyesatkan. */
+const MIN_LIQUIDITY_USD = 25000;
+const MIN_VOLUME_24H_USD = 10000;
+const MIN_DEEP_CANDLES = 120;
+
 const CHAINS = {
   solana: { dex: 'solana', gecko: 'solana', goplus: null },
   base: { dex: 'base', gecko: 'base', goplus: '8453' },
@@ -258,6 +268,45 @@ function normalizeCandleScale(candles, refPriceUsd, refChangePct) {
   return { candles: scaled, info };
 }
 
+
+/* Instrumen sintetis untuk engine: desimal mengikuti harga token (mis. 0,00000123)
+   supaya level tidak dibulatkan menjadi 0 oleh fungsi format kripto major. */
+function dexInstrument(pair) {
+  const base = (pair && pair.baseToken && pair.baseToken.symbol) ? String(pair.baseToken.symbol).toUpperCase() : 'DEX';
+  const price = Number(pair && pair.priceUsd) || 0;
+  const decimals = price > 0
+    ? Math.min(12, Math.max(2, Math.ceil(-Math.log10(price)) + 4))
+    : 8;
+  return {
+    symbol: `${base}/USD`,
+    name: (pair && pair.baseToken && pair.baseToken.name) || `${base} (DEX)`,
+    assetClass: 'CRYPTO',
+    subGroup: 'DEX',
+    decimals,
+    basePrice: price || 1,
+    spotEligible: false,
+    investorCategory: 'SPECULATIVE'
+  };
+}
+
+function dexQualityGate(pair, candles) {
+  const reasons = [];
+  const liquidity = Number(pair && pair.liquidityUsd) || 0;
+  const volume = Number(pair && pair.volume24h) || 0;
+  if (!(liquidity >= MIN_LIQUIDITY_USD)) reasons.push(`Likuiditas $${Math.round(liquidity).toLocaleString('en-US')} di bawah minimum $${MIN_LIQUIDITY_USD.toLocaleString('en-US')}`);
+  if (!(volume >= MIN_VOLUME_24H_USD)) reasons.push(`Volume 24 jam $${Math.round(volume).toLocaleString('en-US')} di bawah minimum $${MIN_VOLUME_24H_USD.toLocaleString('en-US')}`);
+  if (!(candles.length >= MIN_DEEP_CANDLES)) reasons.push(`Histori ${candles.length} bar, minimum ${MIN_DEEP_CANDLES} untuk struktur yang layak`);
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    minLiquidityUsd: MIN_LIQUIDITY_USD,
+    minVolume24hUsd: MIN_VOLUME_24H_USD,
+    minDeepCandles: MIN_DEEP_CANDLES,
+    liquidityUsd: liquidity,
+    volume24hUsd: volume
+  };
+}
+
 async function analyzePair(chain, pairAddress, tf) {
   const config = CHAINS[chain];
   const interval = TIMEFRAMES[tf];
@@ -297,10 +346,53 @@ async function analyzePair(chain, pairAddress, tf) {
   const fresh = ageMs >= 0 && ageMs <= interval.seconds * 2000;
   const securityData = securityDataRaw;
   const marketValid = pair.priceUsd > 0 && pair.liquidityUsd > 0 && candlesScaled.length >= 20 && fresh;
+  const classGate = assetQualityGate({
+    symbol: `${(pair.baseToken && pair.baseToken.symbol) || 'DEX'}/USD`,
+    assetClass: 'dex',
+    candles: candlesScaled,
+    liquidityUsd: pair.liquidityUsd,
+    volume24hUsd: pair.volume24h
+  });
+  const qualityGate = {
+    ok: classGate.ok,
+    reasons: [...classGate.reasons, ...classGate.warnings],
+    warnings: classGate.warnings,
+    assetClass: classGate.assetClass,
+    atrPct: classGate.atrPct,
+    liquidityUsd: Number(pair.liquidityUsd) || 0,
+    volume24hUsd: Number(pair.volume24h) || 0,
+    minLiquidityUsd: MIN_LIQUIDITY_USD,
+    minVolume24hUsd: MIN_VOLUME_24H_USD,
+    minDeepCandles: MIN_DEEP_CANDLES
+  };
+  // Engine SMC yang SAMA dengan CEX: struktur (OB/FVG), volume profile, ATR,
+  // level, dan walk-forward. Sebelumnya token meme memakai otak berbeda.
+  let smc = null;
+  if (candlesScaled.length >= 40) {
+    try {
+      const inst = dexInstrument(pair);
+      const a = evaluateFullAnalysis(inst.symbol, tf, candlesScaled, 'TRADER', inst);
+      smc = {
+        direction: a.direction,
+        confidence: a.confidence,
+        bullProb: a.bullProb,
+        bearProb: a.bearProb,
+        levels: a.traderPlan,
+        atr: a.traderPlan ? a.traderPlan.atrValue : null,
+        structure: Array.isArray(a.technicalSummary) ? a.technicalSummary.slice(0, 3).map(t => ({ name: t.name, bias: t.bias, value: t.value })) : [],
+        backtest: a.backtest ? { winRate: a.backtest.winRate, sampleSize: a.backtest.sampleSize, netR: a.backtest.netR, weakEvidence: !!a.backtest.weakEvidence } : null,
+        engine: 'shared-smc-v1'
+      };
+    } catch (error) {
+      smc = { engine: 'shared-smc-v1', error: String(error && error.message || error) };
+    }
+  }
   const valid = marketValid && securityData.status === 'verified';
   return json({
     ok: true,
     pair,
+    smc,
+    qualityGate,
     candles: candlesScaled,
     priceNormalization: {
       applied: normalized.info.applied,

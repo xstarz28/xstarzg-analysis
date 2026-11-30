@@ -37,6 +37,12 @@
 /risk/risk.js
   Cache-Control: no-cache, must-revalidate
 
+/fundamentals/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/fundamentals/fundamentals.js
+  Cache-Control: no-cache, must-revalidate
+
 /js/*
   Cache-Control: no-cache, must-revalidate
 

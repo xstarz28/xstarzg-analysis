@@ -5876,7 +5876,26 @@ function renderDexMarket(result) {
       'Holder distribution: ' + (security.holderDistribution || 'Unavailable'),
       'Tokenomics: ' + (security.tokenomics || 'Unavailable'),
       'Sentiment: Unavailable (no verified sentiment source)'
-    ].forEach(function (text) { var item = document.createElement('div'); item.textContent = text; fund.appendChild(item); });
+    ].concat((function () {
+      // Engine SMC yang sama dengan CEX + gerbang kualitas likuiditas.
+      var smc = result.smc || null;
+      var gate = result.qualityGate || null;
+      var lines = [];
+      if (smc && !smc.error) {
+        var lv = smc.levels || {};
+        lines.push('SMC engine: ' + (smc.engine || 'shared-smc-v1') + ' · bias ' + (smc.direction || '—') + ' (bull ' + (smc.bullProb != null ? smc.bullProb : '—') + '% · konfidensi ' + (smc.confidence != null ? smc.confidence : '—') + '%)');
+        lines.push('Level SMC: entry ' + formatMemePrice(lv.entryPrice) + ' · SL ' + formatMemePrice(lv.stopLoss) + ' · TP1 ' + formatMemePrice(lv.tp1) + ' · ATR ' + (smc.atr || '—'));
+        if (smc.backtest) lines.push('Walk-forward: WR ' + (smc.backtest.winRate != null ? smc.backtest.winRate + '%' : '—') + ' · sampel ' + (smc.backtest.sampleSize || 0) + (smc.backtest.weakEvidence ? ' (sampel terbatas)' : ''));
+      } else if (smc && smc.error) {
+        lines.push('SMC engine: gagal dihitung (' + smc.error + ')');
+      }
+      if (gate) {
+        lines.push(gate.ok
+          ? 'Gerbang kualitas: LAYAK (likuiditas $' + formatCompactNum(gate.liquidityUsd) + ' · volume 24h $' + formatCompactNum(gate.volume24hUsd) + ')'
+          : 'Gerbang kualitas: TIDAK LAYAK — ' + (gate.reasons || []).join('; '));
+      }
+      return lines;
+    })()).forEach(function (text) { var item = document.createElement('div'); item.textContent = text; fund.appendChild(item); });
   }
   var normNote = (result.priceNormalization && result.priceNormalization.applied)
     ? ' · price scale normalized ' + (result.priceNormalization.inverted ? '(inverted pool)' : 'to market price')

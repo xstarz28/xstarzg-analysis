@@ -3,6 +3,7 @@ import {
   calcVWAP, calcVolumeAndTpoProfile, detectSwingsNoLookahead, detectModernInstitutionalStructure,
   HORIZON_GROUPS
 } from './quant-core.js';
+import { assetQualityGate } from './asset-quality.js';
 function buildDeepFundamentalAndCot(meta, lastPrice, trendScore, rsiVal, volPct) {
   let seed = 0;
   for (let i = 0; i < meta.symbol.length; i++) seed = (seed * 31 + meta.symbol.charCodeAt(i)) % 10000;
@@ -1188,6 +1189,13 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   }
   const lastIdx = closed.length - 1;
   const lastCandle = closed[lastIdx];
+  // Filter kualitas per kelas aset (sesi bursa, lantai/plafon volatilitas,
+  // kedalaman histori) — bukan satu aturan untuk semua instrumen.
+  const assetQuality = assetQualityGate({
+    symbol: meta.symbol,
+    assetClass: meta.assetClass,
+    candles: closed
+  });
   const prevCandle = closed[Math.max(0, lastIdx - 1)];
   const lastPrice = lastCandle.close; // harga penutup candle closed (bukan tick live)
   const changePct = prevCandle.close > 0 ? ((lastPrice - prevCandle.close) / prevCandle.close) * 100 : 0;
@@ -1895,6 +1903,7 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     htfLtfAligned,
     convictionScore,
     signalEligible: eligible,
+    assetQuality,
     signalTier,
     persistOk,
  analystScore,
