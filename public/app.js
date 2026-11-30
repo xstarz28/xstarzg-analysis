@@ -8156,6 +8156,9 @@ function bindUiEvents() {
        "ketik email + nama" sudah dihapus: dulu ia membuat sesi FREE palsu di
        browser (tanpa verifikasi), lalu seluruh panggilan API ditolak 401. */
     try { startGoogleSignIn(); } catch (e) {}
+    /* Bila GIS sudah diinisialisasi saat halaman dimuat (mount layar login
+       sudah terisi), tombol di dalam modal tetap harus dirender ulang. */
+    setTimeout(function () { try { renderGsiMounts(); } catch (e) {} }, 60);
   });
   bind('btnInstantPreview', function () {
     state.user = { email: 'guest@xstarzg.local', name: T('ui.guestName', 'Tamu'), tier: 'GUEST' };
@@ -10058,6 +10061,23 @@ if (document.readyState === 'loading') {
     try { enterWorkspace(); } catch (e) {}
   }
 
+  /* Render tombol Google ke SEMUA mount (layar login + modal). Dipanggil saat
+     inisialisasi dan lagi setiap modal dibuka, karena modul GIS hanya boleh
+     diinisialisasi sekali per halaman. */
+  function renderGsiMounts() {
+    if (!(window.google && window.google.accounts && window.google.accounts.id)) return false;
+    var mounts = [byId('googleGsiMount'), byId('googleGsiMountModal')].filter(Boolean);
+    for (var mi = 0; mi < mounts.length; mi++) {
+      try {
+        window.google.accounts.id.renderButton(mounts[mi], {
+          theme: 'filled_black', size: 'large', text: 'continue_with',
+          shape: 'pill', width: 320, logo_alignment: 'center'
+        });
+      } catch (eRender) {}
+    }
+    return true;
+  }
+
   function loadGis() {
     return new Promise(function (resolve, reject) {
       if (window.google && window.google.accounts && window.google.accounts.id) return resolve();
@@ -10076,7 +10096,6 @@ if (document.readyState === 'loading') {
     fetch('/api/auth/config', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (cfg) {
-        var mounts = [byId('googleGsiMount'), byId('googleGsiMountModal')].filter(Boolean);
         var legacy = byId('btnTriggerGooglePopup');
         if (!cfg || !cfg.googleClientId) {
           if (legacy) legacy.classList.add('hidden');
@@ -10103,14 +10122,7 @@ if (document.readyState === 'loading') {
               }).catch(function () { showNote('Koneksi ke server otentikasi gagal. Coba lagi.'); });
             }
           });
-          for (var mi = 0; mi < mounts.length; mi++) {
-            try {
-              window.google.accounts.id.renderButton(mounts[mi], {
-                theme: 'filled_black', size: 'large', text: 'continue_with',
-                shape: 'pill', width: 320, logo_alignment: 'center'
-              });
-            } catch (eRender) {}
-          }
+          renderGsiMounts();
         }).catch(function () {
           showNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
           showModalNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
