@@ -6706,8 +6706,10 @@ function updateAlarmUi() {
   }
 }
 
-/* Alarm lonceng juga dicatat ke cloud agar bot GitHub tetap memantaunya 24/7
-   walau dashboard/browser sudah ditutup. */
+/* Alarm lonceng juga dicatat ke cloud agar bot cloud tetap memantaunya walau
+   dashboard/browser sudah ditutup. Catatan jujur: jadwal bot bergantung pada
+   scheduler (GitHub Actions bisa tertunda hingga jam-jaman), jadi alarm cloud
+   bukan pengganti stop-loss yang dipasang di exchange. */
 function syncCloudPriceAlarm(action) {
   if (!state.user || !state.user.email) return Promise.resolve(null);
   var alarm = {
@@ -6759,7 +6761,7 @@ function toggleSignalAlarm() {
       '🔔 <b>[ALARM PANTAUAN PRIORITAS AKTIF: ' + alarmState.symbol + ']</b>\n\n' +
       'Aset: <b>' + alarmState.symbol + '</b> kini dipantau secara prioritas!\n' +
       'Begitu sinyal baru (ELITE/PRO) terdeteksi atau harga pasar menyentuh titik Entry, bot Telegram akan langsung mengirimkan peringatan darurat ke sini.\n' +
-      '☁️ <i>Alarm ini juga dipantau bot cloud 24/7 — tetap berbunyi walau dashboard sudah ditutup.</i>'
+      '☁️ <i>Alarm ini juga dipantau bot cloud walau dashboard sudah ditutup. Jadwal pemantauan bergantung scheduler dan bisa tertunda — tetap pasang stop-loss di exchange, jangan bergantung pada notifikasi.</i>'
     );
     try { sendTelegramAlert(tgConfirm); } catch (e) {}
   } else {
