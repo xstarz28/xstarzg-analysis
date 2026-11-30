@@ -193,6 +193,7 @@
     state.bestApr = sorted[0] && Number.isFinite(sorted[0].apr) ? sorted[0].apr : 0;
     var positive = sorted.filter(function (r) { return r.apr > 0; }).length;
     setText('lblSummary', fill(t('summary'), { pos: positive, total: sorted.length, med: pct(state.medianApr) }));
+    setText('lblStatus', fill(t('statusLoaded'), { n: sorted.length }));
     applyCalculator();
   }
 
