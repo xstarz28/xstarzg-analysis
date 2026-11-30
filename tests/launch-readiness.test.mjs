@@ -64,10 +64,11 @@ test('pembatas laju membagi endpoint mahal dengan kuota ketat', async () => {
   const bg = mod.limitFor('/api/market/ohlcv');
   const other = mod.limitFor('/api/news');
   assert.ok(dex.max <= 30, 'endpoint DEX harus dibatasi ketat');
-  assert.ok(fund.max <= 20, 'fundamental memanggil SEC, batas harus ketat');
+  assert.ok(fund.max <= 30, 'fundamental memanggil SEC, batas harus ketat');
   assert.ok(bg.max > fund.max, 'OHLCV cache-friendly boleh lebih longgar');
   assert.equal(other.label, 'default');
-  assert.ok(other.max >= 60);
+  assert.ok(other.max >= 300, 'default harus cukup longgar untuk satu pengguna aktif');
+  assert.equal(mod.limitFor('/api/billing/verify').max, 10);
 });
 
 test('pembatas laju benar-benar menolak setelah batas tercapai', async () => {

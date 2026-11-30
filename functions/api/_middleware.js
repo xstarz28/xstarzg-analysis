@@ -3,12 +3,17 @@
    biaya penyimpanan. Tujuannya melindungi kuota dan mencegah endpoint publik
    dipakai sebagai proxy gratis oleh pihak lain. */
 const LIMITS = [
+  // Endpoint mahal: memanggil penyedia pihak ketiga atau menulis ke DB.
   { pattern: /^\/api\/dex\/analysis/, max: 30, label: 'dex' },
-  { pattern: /^\/api\/market\/fundamentals/, max: 20, label: 'fundamentals' },
-  { pattern: /^\/api\/market\/ohlcv/, max: 120, label: 'ohlcv' },
-  { pattern: /^\/api\/analysis/, max: 60, label: 'analysis' },
-  { pattern: /^\/api\/billing\/verify/, max: 10, label: 'billing' },
-  { pattern: /^\/api\//, max: 240, label: 'default' }
+  { pattern: /^\/api\/market\/fundamentals/, max: 30, label: 'fundamentals' },
+  { pattern: /^\/api\/billing\/verify/, max: 10, label: 'billing-verify' },
+  { pattern: /^\/api\/billing/, max: 60, label: 'billing' },
+  // Endpoint yang dipanggil berkala oleh terminal: longgar, tetapi tetap dibatasi.
+  { pattern: /^\/api\/market\/ohlcv/, max: 240, label: 'ohlcv' },
+  { pattern: /^\/api\/analysis/, max: 120, label: 'analysis' },
+  { pattern: /^\/api\/scanner/, max: 90, label: 'scanner' },
+  // Sisanya: cukup longgar untuk satu pengguna aktif, tetap menahan penyalahgunaan.
+  { pattern: /^\/api\//, max: 600, label: 'default' }
 ];
 
 export function limitFor(pathname) {
