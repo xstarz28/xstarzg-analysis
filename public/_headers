@@ -16,11 +16,14 @@
 /index.html
   Cache-Control: no-cache, must-revalidate
 
+# app.js & styles.css dimuat dengan ?v=<hash isi> (lihat scripts/stamp-assets.mjs),
+# sehingga aman di-cache lama. Ini menghemat request Cloudflare untuk kunjungan
+# berulang tanpa risiko menyajikan versi lama: URL berganti setiap isi berubah.
 /app.js
-  Cache-Control: no-cache, no-store, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 /styles.css
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 /js/*
   Cache-Control: no-cache, must-revalidate

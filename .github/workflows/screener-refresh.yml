@@ -45,9 +45,44 @@ jobs:
         run: |
           node -e "const s=require('./public/data/screener.json'); console.log('TradFi:', s.passed, 'lolos dari', s.scanned, 'dipindai • TF', s.timeframe, '•', s.generatedAt);"
 
+      # Versi aset (?v=hash) dicap ulang supaya browser boleh meng-cache app.js
+      # dan styles.css: kunjungan berulang tidak lagi memakan kuota request.
+      - name: Stamp versi aset
+        run: node scripts/stamp-assets.mjs
+
+      # Deploy hanya ketika ISI snapshot benar-benar berubah. Dulu setiap 15 menit
+      # situs di-deploy ulang sehingga cache terbuang terus dan kuota request
+      # Cloudflare terkuras tanpa ada data baru.
+      - name: Deteksi perubahan snapshot
+        id: diff
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          const strip = (raw) => {
+            try { const o = JSON.parse(raw); delete o.generatedAt; return JSON.stringify(o); } catch { return raw; }
+          };
+          const files = ['public/data/screener.json', 'public/data/catalog.json'];
+          let changed = false;
+          for (const file of files) {
+            let prev = '';
+            try { prev = execSync(`git show HEAD:${file}`, { encoding: 'utf8' }); } catch {}
+            const now = fs.readFileSync(file, 'utf8');
+            if (!prev || strip(now) !== strip(prev)) { changed = true; console.log(`berubah: ${file}`); }
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
+          console.log('snapshot berubah:', changed);
+          NODE
+
+      # Push (perubahan kode) dan dispatch manual SELALU deploy; hanya jadwal rutin
+      # yang menunggu isi snapshot berubah.
       - name: Deploy ke Cloudflare Pages
-        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' && (steps.diff.outputs.changed == 'true' || github.event_name != 'schedule')
         run: npx --yes wrangler@3 pages deploy public --project-name xstarzganalysis --commit-dirty=true
+
+      - name: Lewati deploy (snapshot tidak berubah)
+        if: steps.diff.outputs.changed != 'true' && github.event_name == 'schedule'
+        run: echo "Snapshot belum berubah — deploy dilewati agar cache dan kuota Cloudflare tidak terbuang."
 
       - name: Peringatan kredensial belum diisi
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''

@@ -32,8 +32,10 @@ let passed = 0, failed = 0;
 const chk = (n, c) => { if (c) { passed++; } else { failed++; console.log('FAIL:', n); } };
 
 // --- Versi cache-bust ---
-chk('index.html memakai v=2027.33 (styles)', /styles\.css\?v=2027\.33/.test(html));
-chk('index.html memuat app.js v=2027.33 secara defer', /<script defer src="\/app\.js\?v=2027.33">/.test(html));
+// Versi app.js & styles.css kini hash isi (scripts/stamp-assets.mjs) supaya
+// keduanya aman di-cache browser; yang penting URL-nya selalu berversi.
+chk('index.html memakai versi aset ber-hash (styles)', /styles\.css\?v=[a-z0-9]{6,}/i.test(html));
+chk('index.html memuat app.js ber-versi secara defer', /<script defer src="\/app\.js\?v=[a-z0-9]{6,}">/i.test(html));
 chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.33'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('index.html memakai v=2027.33 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027\.33">/.test(html));
 chk('engine-boot import shared v=2027.33 (2x)', /quant-core\.js\?v=2027\.33/.test(boot) && /signal-engine\.js\?v=2027\.33/.test(boot));
