@@ -45,14 +45,13 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
   const windowMs = windowSec * 1000;
   const slot = Math.floor(nowMs / windowMs);
   let row = null;
-  let changes = 0;
   try {
     await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
     // Dua langkah deterministik: naikkan bila masih jendela yang sama, selain itu mulai dari 1.
     const bumped = await db.prepare('UPDATE rate_limit SET count = count + 1 WHERE key = ?1 AND slot = ?2')
       .bind(key, slot)
       .run();
-    changes = Number((bumped && (bumped.meta ? bumped.meta.changes : bumped.changes)) || 0);
+    const changes = Number((bumped && (bumped.meta ? bumped.meta.changes : bumped.changes)) || 0);
     if (!changes) {
       await db.prepare('INSERT INTO rate_limit (key, slot, count) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET slot = ?2, count = 1')
         .bind(key, slot)
@@ -75,12 +74,7 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
     // DB bermasalah: jangan blokir pengguna, tetapi laporkan sebabnya lewat header.
     return { blocked: false, limit: max, count: null, error: String((e && e.message) || e).slice(0, 120) };
   }
-  return {
-    blocked: false,
-    limit: max,
-    count: row ? Number(row.count) : null,
-    debug: { slot, changes, rowSlot: row ? Number(row.slot) : null }
-  };
+  return { blocked: false, limit: max, count: row ? Number(row.count) : null };
 }
 
 export async function checkRateLimit(options) {
@@ -151,7 +145,6 @@ export async function onRequest(context) {
         headers.set('X-RateLimit-Remaining', String(Math.max(0, limited.limit - limited.count)));
       }
       if (limited.error) headers.set('X-RateLimit-Debug', limited.error);
-      else if (limited.debug) headers.set('X-RateLimit-Debug', JSON.stringify(limited.debug));
     }
     if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
     if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff');
