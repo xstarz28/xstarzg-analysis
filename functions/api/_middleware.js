@@ -58,6 +58,9 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
         .run();
     }
     row = await db.prepare('SELECT slot, count FROM rate_limit WHERE key = ?1').bind(key).first();
+    if (typeof globalThis !== 'undefined') {
+      globalThis.__rateDebug = { slot, changes, rowSlot: row ? Number(row.slot) : null, count: row ? Number(row.count) : null };
+    }
     if (row && Number(row.slot) === slot && Number(row.count) > max) {
       return {
         blocked: true,
@@ -74,7 +77,7 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
     // DB bermasalah: jangan blokir pengguna, tetapi laporkan sebabnya lewat header.
     return { blocked: false, limit: max, count: null, error: String((e && e.message) || e).slice(0, 120) };
   }
-  return { blocked: false, limit: max, count: row ? Number(row.count) : null };
+  return { blocked: false, limit: max, count: row ? Number(row.count) : null, debug: globalThis.__rateDebug || null };
 }
 
 export async function checkRateLimit(options) {
@@ -145,6 +148,7 @@ export async function onRequest(context) {
         headers.set('X-RateLimit-Remaining', String(Math.max(0, limited.limit - limited.count)));
       }
       if (limited.error) headers.set('X-RateLimit-Debug', limited.error);
+      else if (limited.debug) headers.set('X-RateLimit-Debug', JSON.stringify(limited.debug));
     }
     if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
     if (!headers.has('X-Content-Type-Options')) headers.set('X-Content-Type-Options', 'nosniff');
