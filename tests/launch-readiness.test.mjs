@@ -93,3 +93,47 @@ test('pembatas laju benar-benar menolak setelah batas tercapai', async () => {
   // Jendela berikutnya kembali diizinkan.
   assert.equal(await mod.checkRateLimit({ ...opts, nowMs: 1700000000000 + 61000 }), null);
 });
+
+test('pembatas laju berbasis D1 menolak permintaan ke-(max+1)', async () => {
+  const mod = await import('../functions/api/_middleware.js');
+  const rows = new Map();
+  const fakeDb = {
+    prepare(sql) {
+      return {
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async run() {
+          if (/^CREATE/i.test(sql)) return { success: true };
+          if (/^INSERT/i.test(sql)) {
+            const [key, slot] = this.args;
+            const prev = rows.get(key);
+            rows.set(key, { slot, count: prev && prev.slot === slot ? prev.count + 1 : 1 });
+            return { success: true };
+          }
+          if (/^DELETE/i.test(sql)) {
+            const [cut] = this.args;
+            for (const [k, v] of rows) if (v.slot < cut) rows.delete(k);
+            return { success: true };
+          }
+          return { success: true };
+        },
+        async first() {
+          const [key] = this.args;
+          const row = rows.get(key);
+          return row ? { slot: row.slot, count: row.count } : null;
+        }
+      };
+    }
+  };
+  const t = 1700000000000;
+  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
+  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
+  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
+  const blocked = await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t);
+  assert.ok(blocked, 'permintaan ke-4 harus diblokir');
+  assert.equal(blocked.limit, 3);
+  // IP lain tidak terkena.
+  assert.equal(await mod.d1Limit(fakeDb, 'dex:5.6.7.8', 3, t), null);
+  // Jendela menit berikutnya direset.
+  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t + 61000), null);
+});
