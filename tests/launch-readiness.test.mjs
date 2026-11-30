@@ -69,3 +69,27 @@ test('pembatas laju membagi endpoint mahal dengan kuota ketat', async () => {
   assert.equal(other.label, 'default');
   assert.ok(other.max >= 60);
 });
+
+test('pembatas laju benar-benar menolak setelah batas tercapai', async () => {
+  const mod = await import('../functions/api/_middleware.js');
+  const mem = new Map();
+  const cache = {
+    async match(req) {
+      const hit = mem.get(req.url);
+      return hit === undefined ? undefined : new Response(String(hit));
+    },
+    async put(req, res) {
+      mem.set(req.url, Number(await res.text()));
+    }
+  };
+  const opts = { cache, keyUrl: 'https://example.com/__ratelimit/test/', max: 3, nowMs: 1700000000000 };
+  assert.equal(await mod.checkRateLimit(opts), null); // 1
+  assert.equal(await mod.checkRateLimit(opts), null); // 2
+  assert.equal(await mod.checkRateLimit(opts), null); // 3
+  const blocked = await mod.checkRateLimit(opts);     // 4
+  assert.ok(blocked, 'permintaan ke-4 harus ditolak');
+  assert.equal(blocked.limit, 3);
+  assert.ok(blocked.retryAfter >= 1 && blocked.retryAfter <= 60);
+  // Jendela berikutnya kembali diizinkan.
+  assert.equal(await mod.checkRateLimit({ ...opts, nowMs: 1700000000000 + 61000 }), null);
+});

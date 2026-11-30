@@ -25,26 +25,43 @@ function clientIp(request) {
     || 'unknown';
 }
 
-async function exceeded(context, url) {
-  const rule = limitFor(url.pathname);
-  if (!rule || typeof caches === 'undefined') return null;
-  const minute = Math.floor(Date.now() / 60000);
-  const key = new Request(`https://ratelimit.internal/${rule.label}/${clientIp(context.request)}/${minute}`, { method: 'GET' });
-  const cache = caches.default;
+/* Cloudflare Cache API hanya menyimpan kunci pada zona yang sama. Versi pertama
+   memakai domain palsu (ratelimit.internal) sehingga cache.put gagal diam-diam
+   dan pembatas laju tidak pernah aktif. Sekarang kunci memakai origin request. */
+export async function checkRateLimit(options) {
+  const { cache, keyUrl, max, nowMs = Date.now(), windowSec = 60 } = options || {};
+  if (!cache || !keyUrl || !max) return null;
+  const windowMs = windowSec * 1000;
+  const slot = Math.floor(nowMs / windowMs);
+  const key = new Request(keyUrl + '?slot=' + slot, { method: 'GET' });
   let count = 0;
   try {
     const hit = await cache.match(key);
     if (hit) count = Number(await hit.text()) || 0;
-  } catch (e) { return null; }
-  if (count >= rule.max) {
-    return { limit: rule.max, retryAfter: 60 - (Math.floor(Date.now() / 1000) % 60) };
+  } catch (e) {
+    return null;
+  }
+  if (count >= max) {
+    return { limit: max, count, retryAfter: Math.max(1, Math.ceil((windowMs - (nowMs % windowMs)) / 1000)) };
   }
   try {
     await cache.put(key, new Response(String(count + 1), {
-      headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'max-age=120' }
+      headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'max-age=' + (windowSec * 2) }
     }));
-  } catch (e) { /* cache put gagal: jangan blokir pengguna */ }
+  } catch (e) {
+    return null;
+  }
   return null;
+}
+
+async function exceeded(context, url) {
+  const rule = limitFor(url.pathname);
+  if (!rule || typeof caches === 'undefined') return null;
+  return checkRateLimit({
+    cache: caches.default,
+    keyUrl: new URL('/__ratelimit/' + rule.label + '/' + encodeURIComponent(clientIp(context.request)), url.origin).toString(),
+    max: rule.max
+  });
 }
 
 export async function onRequest(context) {
