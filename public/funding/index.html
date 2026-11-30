@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Funding Rate & Carry Monitor — XStarZG</title>
+<meta name="description" content="Pantau funding rate perpetual (8 jam) dan estimasi imbal hasil delta-neutral carry (spot long + perp short) untuk BTC, ETH, SOL dan altcoin likuid. Data langsung dari bursa, tanpa perantara." />
+<link rel="canonical" href="https://xstarzganalysis.pages.dev/funding/" />
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<meta name="theme-color" content="#0f172a" />
+<style>
+  :root {
+    --bg: #020617; --panel: #0b1220; --panel-2: #111c31; --line: #1e2b45;
+    --text: #e2e8f0; --muted: #93a3bd; --pos: #22c55e; --neg: #f43f5e;
+    --accent: #38bdf8; --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #0f2137 0%, var(--bg) 60%);
+    color: var(--text); font: 15px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    padding: 20px 14px 60px;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header.top { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand img { width: 34px; height: 34px; flex: 0 0 auto; object-fit: contain; }
+  .brand > div { min-width: 0; }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: .3px; }
+  .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .nav-links a { font-size: 12.5px; text-decoration: none; padding: 8px 13px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel); color: #cbd5e1; font-weight: 600; }
+  .nav-links a.active { border-color: rgba(56,189,248,.55); color: #7dd3fc; background: rgba(56,189,248,.12); }
+  .statusbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; padding: 5px 11px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+  .pill b { color: var(--text); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pos); }
+  .dot.busy { background: var(--accent); }
+  .dot.off { background: var(--neg); }
+  section.card { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between;
+    padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  .card-head h2 { margin: 0; font-size: 14.5px; color: var(--accent); }
+  .card-head h2 small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .card-head .meta { font-size: 11.5px; color: var(--muted); }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 500px; }
+  thead th { text-align: left; font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+    padding: 9px 12px; background: #0a1422; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid #131f34; vertical-align: middle; }
+  tbody tr:hover { background: #0e1a2c; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .sym { font-weight: 700; }
+  .sub { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .pos { color: var(--pos); font-weight: 700; }
+  .neg { color: var(--neg); font-weight: 700; }
+  .muted { color: var(--muted); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; }
+  .bars i { display: block; width: 4px; border-radius: 1px; background: #334155; }
+  .bars i.up { background: #15803d; }
+  .bars i.dn { background: #9f1239; }
+  .empty { padding: 22px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+  .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 14px; }
+  .calc-grid label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .calc-grid input, .calc-grid select { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
+    background: #0a1422; color: var(--text); font-size: 13.5px; }
+  .calc-out { padding: 0 14px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .calc-out div { background: #0a1422; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .calc-out span { display: block; font-size: 11px; color: var(--muted); }
+  .calc-out b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .note { padding: 12px 14px; font-size: 11.8px; color: var(--muted); line-height: 1.6; border-top: 1px solid var(--line); }
+  .risk { border-color: rgba(245,158,11,.35); }
+  .risk h2 { color: var(--gold); }
+  footer { text-align: center; font-size: 11.5px; color: #64748b; padding: 18px 8px 0; line-height: 1.6; }
+  @media (max-width: 620px) {
+    body { padding: 14px 10px 44px; }
+    .brand h1 { font-size: 16.5px; }
+    .brand p { font-size: 11.5px; }
+    .col-7d { display: none; }
+    table { min-width: 0; font-size: 12.5px; }
+    thead th { padding: 8px 8px; font-size: 9.5px; letter-spacing: .5px; }
+    tbody td { padding: 9px 8px; }
+    .bars i { width: 3px; }
+    .card-head h2 { font-size: 13.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="/assets/logo.svg" alt="XSTARZG" />
+      <div>
+        <h1>Funding &amp; Carry Monitor</h1>
+        <p>Panen funding rate tanpa menebak arah harga — delta-neutral</p>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a href="/">Terminal Analisis</a>
+      <a href="/instrument/">Instrument Screener</a>
+      <a href="/funding/" class="active">Funding &amp; Carry</a>
+    </nav>
+  </header>
+
+  <div class="statusbar">
+    <span class="pill"><span class="dot busy" id="dotStatus"></span><span id="lblStatus">Memuat funding rate…</span></span>
+    <span class="pill">Sumber: <b>OKX SWAP (publik)</b></span>
+    <span class="pill">Interval funding: <b>8 jam</b></span>
+    <span class="pill">Pembaruan: <b id="lblUpdated">—</b></span>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Funding Rate Perpetual
+        <small>Rate positif = posisi short perp dibayar. Inilah yang dipanen oleh carry netral.</small>
+      </h2>
+      <div class="meta" id="lblSummary">—</div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Instrumen</th>
+            <th class="num">Funding 8 jam</th>
+            <th class="num">Estimasi APR</th>
+            <th class="num col-7d">Rata-rata 7 hari</th>
+            <th class="num">Feedback berikutnya</th>
+            <th>Riwayat 7 hari</th>
+          </tr>
+        </thead>
+        <tbody id="fundingRows">
+          <tr><td colspan="6" class="empty">Memuat data…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">
+      APR dihitung dari funding terakhir × 3 pembayaran/hari × 365 hari. Angka ini <b>bruto</b>, sebelum biaya masuk-keluar, slippage, dan risiko likuidasi.
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Kalkulator Carry (Delta-Neutral)
+        <small>Beli spot + short perp dengan nominal sama. Hasil bergantung pada funding yang bertahan.</small>
+      </h2>
+      <div class="meta">Estimasi, bukan jaminan</div>
+    </div>
+    <div class="calc-grid">
+      <div>
+        <label for="inpCapital">Modal per sisi (USD)</label>
+        <input type="number" id="inpCapital" value="1000" min="10" step="10" />
+      </div>
+      <div>
+        <label for="selApr">Dasar APR</label>
+        <select id="selApr">
+          <option value="median">Median pasar saat ini</option>
+          <option value="best">Terbaik saat ini</option>
+          <option value="custom">Manual</option>
+        </select>
+      </div>
+      <div>
+        <label for="inpApr">APR (%)</label>
+        <input type="number" id="inpApr" value="10" step="0.1" />
+      </div>
+      <div>
+        <label for="inpDays">Lama menahan (hari)</label>
+        <input type="number" id="inpDays" value="30" min="1" step="1" />
+      </div>
+      <div>
+        <label for="inpFee">Biaya masuk+keluar per sisi (%)</label>
+        <input type="number" id="inpFee" value="0.12" step="0.01" min="0" />
+      </div>
+    </div>
+    <div class="calc-out">
+      <div><span>Bruto carry</span><b id="outGross">—</b></div>
+      <div><span>Total biaya</span><b id="outFee">—</b></div>
+      <div><span>Hasil bersih</span><b id="outNet">—</b></div>
+      <div><span>APR bersih (estimasi)</span><b id="outApr">—</b></div>
+    </div>
+    <div class="note">
+      Rumus: bruto = modal × APR × (hari/365) × 2 sisi; biaya = modal × 2 sisi × fee%; bersih = bruto − biaya.
+      Carry hanya menguntungkan bila funding tetap positif selama posisi dibuka.
+    </div>
+  </section>
+
+  <section class="card risk">
+    <div class="card-head">
+      <h2>Risiko yang wajib dikelola</h2>
+      <div class="meta">Baca sebelum memakai</div>
+    </div>
+    <div class="note" style="border-top:none;">
+      • <b>Funding berbalik negatif</b> — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.<br />
+      • <b>Risiko likuidasi</b> pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.<br />
+      • <b>Risiko bursa</b> (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.<br />
+      • <b>Biaya &amp; slippage</b> — masuk-keluar dua leg menggerus hasil, terutama untuk modal kecil.<br />
+      • <b>Basis risk</b> — spot dan perp tidak selalu bergerak identik; hedge harus dinominalkan sama (delta ≈ 0).
+    </div>
+  </section>
+
+  <footer>
+    Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.<br />
+    XStarZG Analysis · <a href="/">buka terminal</a> · <a href="/instrument/">screener instrumen</a>
+  </footer>
+</div>
+<script src="/funding/funding.js"></script>
+</body>
+</html>
