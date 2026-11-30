@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Portfolio Risk & Position Sizing — XStarZG</title>
+<meta name="description" content="Kalkulator ukuran posisi berbasis risiko: hitung lot dari ekuitas, batas risiko per trade dan ATR, plus batas risiko portofolio (maksimal 3 posisi, 6R) agar satu rentetan rugi tidak menghapus akun." />
+<link rel="canonical" href="https://xstarzganalysis.pages.dev/risk/" />
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<meta name="theme-color" content="#0f172a" />
+<style>
+  :root {
+    --bg: #020617; --panel: #0b1220; --panel-2: #111c31; --line: #1e2b45;
+    --text: #e2e8f0; --muted: #93a3bd; --pos: #22c55e; --neg: #f43f5e;
+    --accent: #38bdf8; --gold: #fbbf24; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #0f2137 0%, var(--bg) 60%);
+    color: var(--text); font: 15px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    padding: 20px 14px 60px;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header.top { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand img { width: 34px; height: 34px; flex: 0 0 auto; object-fit: contain; }
+  .brand > div { min-width: 0; }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: .3px; }
+  .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+  .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .nav-links a { font-size: 12.5px; text-decoration: none; padding: 8px 13px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel); color: #cbd5e1; font-weight: 600; }
+  .nav-links a.active { border-color: rgba(56,189,248,.55); color: #7dd3fc; background: rgba(56,189,248,.12); }
+  .lang-select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font-size: 12.5px; }
+  section.card { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between;
+    padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  .card-head h2 { margin: 0; font-size: 14.5px; color: var(--accent); }
+  .card-head h2 small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .card-head .meta { font-size: 11.5px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 14px; }
+  .grid label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .grid input, .grid select { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
+    background: #0a1422; color: var(--text); font-size: 13.5px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
+  button.act { padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(56,189,248,.5);
+    background: rgba(56,189,248,.12); color: #7dd3fc; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  button.act.ghost { border-color: var(--line); background: var(--panel); color: #cbd5e1; }
+  button.act.danger { border-color: rgba(244,63,94,.5); background: rgba(244,63,94,.12); color: #fda4af; }
+  .out { padding: 0 14px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .out div { background: #0a1422; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .out span { display: block; font-size: 11px; color: var(--muted); }
+  .out b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .warn { color: var(--warn); }
+  .muted { color: var(--muted); }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+    padding: 9px 12px; background: #0a1422; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid #131f34; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { padding: 18px 14px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  .bar { height: 10px; border-radius: 999px; background: #0a1422; border: 1px solid var(--line); overflow: hidden; margin: 10px 14px 4px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #f59e0b, #f43f5e); width: 0; }
+  .hint { padding: 0 14px 14px; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+  [data-i18n="rulesBody"] { white-space: pre-line; }
+  .note { padding: 12px 14px; font-size: 11.8px; color: var(--muted); line-height: 1.6; border-top: 1px solid var(--line); }
+  footer { text-align: center; font-size: 11.5px; color: #64748b; padding: 18px 8px 0; line-height: 1.6; }
+  @media (max-width: 620px) {
+    body { padding: 14px 10px 44px; }
+    .brand h1 { font-size: 16.5px; }
+    .brand p { font-size: 11.5px; }
+    thead th { padding: 8px; font-size: 9.5px; }
+    tbody td { padding: 9px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="/assets/logo.svg" alt="XSTARZG" />
+      <div>
+        <h1 data-i18n="title">Risiko Portofolio &amp; Ukuran Posisi</h1>
+        <p data-i18n="subtitle">Ukuran posisi dihitung dari risiko, bukan dari perasaan</p>
+      </div>
+    </div>
+    <nav class="nav-links">
+      <a href="/" data-i18n="navTerminal">Terminal Analisis</a>
+      <a href="/instrument/" data-i18n="navScreener">Instrument Screener</a>
+      <a href="/funding/" data-i18n="navFunding">Funding &amp; Carry</a>
+      <a href="/risk/" class="active" data-i18n="navRisk">Risiko</a>
+      <select class="lang-select" data-lang-select title="Language / Bahasa">
+        <option value="id">🇮🇩 ID</option>
+        <option value="en">🇺🇸 EN</option>
+      </select>
+    </nav>
+  </header>
+
+  <section class="card">
+    <div class="card-head">
+      <h2><span data-i18n="calcTitle">Kalkulator Ukuran Posisi</span>
+        <small data-i18n="calcSub">Risiko tetap per trade; ukuran lot yang menyesuaikan.</small>
+      </h2>
+      <div class="meta" id="atrMeta">ATR: —</div>
+    </div>
+    <div class="grid">
+      <div>
+        <label for="inpEquity" data-i18n="lblEquity">Ekuitas akun (USD)</label>
+        <input type="number" id="inpEquity" value="1000" min="10" step="10" />
+      </div>
+      <div>
+        <label for="inpRisk" data-i18n="lblRisk">Risiko per trade (% ekuitas)</label>
+        <input type="number" id="inpRisk" value="0.5" min="0.05" max="5" step="0.05" />
+      </div>
+      <div>
+        <label for="selPair" data-i18n="lblPair">Instrumen</label>
+        <select id="selPair"></select>
+      </div>
+      <div>
+        <label for="inpEntry" data-i18n="lblEntry">Harga entry</label>
+        <input type="number" id="inpEntry" step="any" placeholder="0" />
+      </div>
+      <div>
+        <label for="inpStop" data-i18n="lblStop">Stop loss</label>
+        <input type="number" id="inpStop" step="any" placeholder="0" />
+      </div>
+      <div>
+        <label for="inpTp" data-i18n="lblTp">Target TP1</label>
+        <input type="number" id="inpTp" step="any" placeholder="0" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="act" id="btnAtr" data-i18n="btnAtr">Isi stop dari ATR(14) 1H</button>
+      <button type="button" class="act ghost" id="btnReset" data-i18n="btnReset">Kosongkan</button>
+    </div>
+    <div class="out">
+      <div><span data-i18n="outRisk">Risiko (uang)</span><b id="outRiskAmt">—</b></div>
+      <div><span data-i18n="outSize">Ukuran posisi</span><b id="outSize">—</b></div>
+      <div><span data-i18n="outNotional">Nilai posisi</span><b id="outNotional">—</b></div>
+      <div><span data-i18n="outEquityPct">% ekuitas</span><b id="outEquityPct">—</b></div>
+      <div><span data-i18n="outRR">Rasio R:R ke TP1</span><b id="outRR">—</b></div>
+      <div><span data-i18n="outFeeR">Biaya taker (dalam R)</span><b id="outFeeR">—</b></div>
+    </div>
+    <div class="hint" id="calcHint" data-i18n="calcHint">Isi entry dan stop untuk melihat ukuran posisi. Angka negatif/terbalik akan ditolak.</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2><span data-i18n="bookTitle">Batas Risiko Portofolio</span>
+        <small data-i18n="bookSub">Maksimal 3 posisi terbuka dan 6R risiko total.</small>
+      </h2>
+      <div class="meta" id="bookMeta">—</div>
+    </div>
+    <div class="btn-row" style="padding-top:14px;">
+      <button type="button" class="act" id="btnAdd" data-i18n="btnAdd">Tambah posisi dari kalkulator</button>
+      <button type="button" class="act danger" id="btnClear" data-i18n="btnClear">Hapus semua</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="thSym">Instrumen</th>
+            <th data-i18n="thDir">Arah</th>
+            <th class="num" data-i18n="thRiskR">Risiko (R)</th>
+            <th class="num" data-i18n="thNotional">Nilai posisi</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="bookRows">
+          <tr><td colspan="5" class="empty" data-i18n="bookEmpty">Belum ada posisi tercatat.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="bar"><i id="bookBar"></i></div>
+    <div class="hint" id="bookHint" data-i18n="bookHint">Risiko total dihitung dari R tiap posisi (1R = batas risiko per trade).</div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 data-i18n="rulesTitle">Aturan yang menjaga akun tetap hidup</h2>
+      <div class="meta" data-i18n="rulesMeta">Diukur, bukan opini</div>
+    </div>
+    <div class="note" style="border-top:none;" data-i18n="rulesBody">
+      • Risiko per trade 0,25–0,5% ekuitas; jangan pernah melebihi 1%.<br />
+      • Maksimal 3 posisi terbuka dan 6R risiko total — tiga kali rugi beruntun tidak boleh menghapus lebih dari 6% akun.<br />
+      • Posisi searah pada aset berkorelasi tinggi (BTC/ETH/SOL) dihitung sebagai satu risiko.<br />
+      • Jangan memindahkan stop ke titik impas sebelum TP1; pada data engine, BE dini memotong jumlah TP dari 265 menjadi 160.<br />
+      • Catat setiap trade (R masuk, R keluar). Tanpa catatan, tidak ada dasar untuk memperbaiki apa pun.
+    </div>
+  </section>
+
+  <footer>
+    <span data-i18n="footer">Alat bantu keputusan, bukan nasihat keuangan. Ukuran posisi dan risiko sepenuhnya tanggung jawab Anda.</span><br />
+    XStarZG Analysis · <a href="/" data-i18n="footerTerminal">terminal</a> · <a href="/instrument/" data-i18n="footerScreener">screener</a> · <a href="/funding/" data-i18n="footerFunding">funding</a>
+  </footer>
+</div>
+<script src="/i18n/standalone.js"></script>
+<script src="/risk/risk.js"></script>
+</body>
+</html>

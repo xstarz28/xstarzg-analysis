@@ -32,6 +32,7 @@
   .nav-links a { font-size: 12.5px; text-decoration: none; padding: 8px 13px; border-radius: 9px;
     border: 1px solid var(--line); background: var(--panel); color: #cbd5e1; font-weight: 600; }
   .nav-links a.active { border-color: rgba(56,189,248,.55); color: #7dd3fc; background: rgba(56,189,248,.12); }
+  .lang-select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12.5px; }
   .statusbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; padding: 5px 11px;
     border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
@@ -72,6 +73,7 @@
   .calc-out div { background: #0a1422; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .calc-out span { display: block; font-size: 11px; color: var(--muted); }
   .calc-out b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  [data-i18n="riskBody"] { white-space: pre-line; }
   .note { padding: 12px 14px; font-size: 11.8px; color: var(--muted); line-height: 1.6; border-top: 1px solid var(--line); }
   .risk { border-color: rgba(245,158,11,.35); }
   .risk h2 { color: var(--gold); }
@@ -99,27 +101,32 @@
       <img src="/assets/logo.svg" alt="XSTARZG" />
       <div>
         <h1>Funding &amp; Carry Monitor</h1>
-        <p>Panen funding rate tanpa menebak arah harga — delta-neutral</p>
+        <p data-i18n="subtitle">Panen funding rate tanpa menebak arah harga — delta-neutral</p>
       </div>
     </div>
     <nav class="nav-links">
-      <a href="/">Terminal Analisis</a>
-      <a href="/instrument/">Instrument Screener</a>
+      <a href="/" data-i18n="navTerminal">Terminal Analisis</a>
+      <a href="/instrument/" data-i18n="navScreener">Instrument Screener</a>
+      <a href="/risk/">Risiko</a>
       <a href="/funding/" class="active">Funding &amp; Carry</a>
+      <select class="lang-select" data-lang-select title="Language / Bahasa">
+        <option value="id">🇮🇩 ID</option>
+        <option value="en">🇺🇸 EN</option>
+      </select>
     </nav>
   </header>
 
   <div class="statusbar">
-    <span class="pill"><span class="dot busy" id="dotStatus"></span><span id="lblStatus">Memuat funding rate…</span></span>
-    <span class="pill">Sumber: <b>OKX SWAP (publik)</b></span>
-    <span class="pill">Interval funding: <b>8 jam</b></span>
-    <span class="pill">Pembaruan: <b id="lblUpdated">—</b></span>
+    <span class="pill"><span class="dot busy" id="dotStatus"></span><span id="lblStatus" data-i18n="loading">Memuat funding rate…</span></span>
+    <span class="pill"><span data-i18n="sourceLbl">Sumber</span>: <b>OKX SWAP</b></span>
+    <span class="pill"><span data-i18n="intervalLbl">Interval funding</span>: <b data-i18n="intervalVal">8 jam</b></span>
+    <span class="pill"><span data-i18n="updatedLbl">Pembaruan</span>: <b id="lblUpdated">—</b></span>
   </div>
 
   <section class="card">
     <div class="card-head">
-      <h2>Funding Rate Perpetual
-        <small>Rate positif = posisi short perp dibayar. Inilah yang dipanen oleh carry netral.</small>
+      <h2><span data-i18n="cardTitle">Funding Rate Perpetual</span>
+        <small data-i18n="cardSub">Rate positif = posisi short perp dibayar. Inilah yang dipanen oleh carry netral.</small>
       </h2>
       <div class="meta" id="lblSummary">—</div>
     </div>
@@ -127,12 +134,12 @@
       <table>
         <thead>
           <tr>
-            <th>Instrumen</th>
-            <th class="num">Funding 8 jam</th>
-            <th class="num">Estimasi APR</th>
-            <th class="num col-7d">Rata-rata 7 hari</th>
-            <th class="num col-next">Feedback berikutnya</th>
-            <th>Riwayat 7 hari</th>
+            <th data-i18n="thInst">Instrumen</th>
+            <th class="num" data-i18n="thRate">Funding 8 jam</th>
+            <th class="num" data-i18n="thApr">Estimasi APR</th>
+            <th class="num col-7d" data-i18n="thAvg">Rata-rata 7 hari</th>
+            <th class="num col-next" data-i18n="thNext">Feedback berikutnya</th>
+            <th data-i18n="thHist">Riwayat 7 hari</th>
           </tr>
         </thead>
         <tbody id="fundingRows">
@@ -140,49 +147,49 @@
         </tbody>
       </table>
     </div>
-    <div class="note">
+    <div class="note" data-i18n="rateNote">
       APR dihitung dari funding terakhir × 3 pembayaran/hari × 365 hari. Angka ini <b>bruto</b>, sebelum biaya masuk-keluar, slippage, dan risiko likuidasi.
     </div>
   </section>
 
   <section class="card">
     <div class="card-head">
-      <h2>Kalkulator Carry (Delta-Neutral)
-        <small>Beli spot + short perp dengan nominal sama. Hasil bergantung pada funding yang bertahan.</small>
+      <h2><span data-i18n="calcTitle">Kalkulator Carry (Delta-Neutral)</span>
+        <small data-i18n="calcSub">Beli spot + short perp dengan nominal sama. Hasil bergantung pada funding yang bertahan.</small>
       </h2>
-      <div class="meta">Estimasi, bukan jaminan</div>
+      <div class="meta" data-i18n="calcMeta">Estimasi, bukan jaminan</div>
     </div>
     <div class="calc-grid">
       <div>
-        <label for="inpCapital">Modal per sisi (USD)</label>
+        <label for="inpCapital" data-i18n="lblCapital">Modal per sisi (USD)</label>
         <input type="number" id="inpCapital" value="1000" min="10" step="10" />
       </div>
       <div>
-        <label for="selApr">Dasar APR</label>
+        <label for="selApr" data-i18n="lblBaseApr">Dasar APR</label>
         <select id="selApr">
-          <option value="median">Median pasar saat ini</option>
-          <option value="best">Terbaik saat ini</option>
-          <option value="custom">Manual</option>
+          <option value="median" data-i18n="optMedian">Median pasar saat ini</option>
+          <option value="best" data-i18n="optBest">Terbaik saat ini</option>
+          <option value="custom" data-i18n="optCustom">Manual</option>
         </select>
       </div>
       <div>
-        <label for="inpApr">APR (%)</label>
+        <label for="inpApr" data-i18n="lblApr">APR (%)</label>
         <input type="number" id="inpApr" value="10" step="0.1" />
       </div>
       <div>
-        <label for="inpDays">Lama menahan (hari)</label>
+        <label for="inpDays" data-i18n="lblDays">Lama menahan (hari)</label>
         <input type="number" id="inpDays" value="30" min="1" step="1" />
       </div>
       <div>
-        <label for="inpFee">Biaya masuk+keluar per sisi (%)</label>
+        <label for="inpFee" data-i18n="lblFee">Biaya masuk+keluar per sisi (%)</label>
         <input type="number" id="inpFee" value="0.12" step="0.01" min="0" />
       </div>
     </div>
     <div class="calc-out">
-      <div><span>Bruto carry</span><b id="outGross">—</b></div>
-      <div><span>Total biaya</span><b id="outFee">—</b></div>
-      <div><span>Hasil bersih</span><b id="outNet">—</b></div>
-      <div><span>APR bersih (estimasi)</span><b id="outApr">—</b></div>
+      <div><span data-i18n="outGrossLbl">Bruto carry</span><b id="outGross">—</b></div>
+      <div><span data-i18n="outFeeLbl">Total biaya</span><b id="outFee">—</b></div>
+      <div><span data-i18n="outNetLbl">Hasil bersih</span><b id="outNet">—</b></div>
+      <div><span data-i18n="outAprLbl">APR bersih (estimasi)</span><b id="outApr">—</b></div>
     </div>
     <div class="note">
       Rumus: bruto = modal × APR × (hari/365) × 2 sisi; biaya = modal × 2 sisi × fee%; bersih = bruto − biaya.
@@ -192,10 +199,10 @@
 
   <section class="card risk">
     <div class="card-head">
-      <h2>Risiko yang wajib dikelola</h2>
-      <div class="meta">Baca sebelum memakai</div>
+      <h2 data-i18n="riskTitle">Risiko yang wajib dikelola</h2>
+      <div class="meta" data-i18n="riskMeta">Baca sebelum memakai</div>
     </div>
-    <div class="note" style="border-top:none;">
+    <div class="note" style="border-top:none;" data-i18n="riskBody">
       • <b>Funding berbalik negatif</b> — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.<br />
       • <b>Risiko likuidasi</b> pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.<br />
       • <b>Risiko bursa</b> (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.<br />
@@ -205,10 +212,11 @@
   </section>
 
   <footer>
-    Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.<br />
-    XStarZG Analysis · <a href="/">buka terminal</a> · <a href="/instrument/">screener instrumen</a>
+    <span data-i18n="footer">Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.</span><br />
+    XStarZG Analysis · <a href="/" data-i18n="footerTerminal">buka terminal</a> · <a href="/instrument/" data-i18n="footerScreener">screener instrumen</a> · <a href="/risk/" data-i18n="footerRisk">risiko</a>
   </footer>
 </div>
+<script src="/i18n/standalone.js"></script>
 <script src="/funding/funding.js"></script>
 </body>
 </html>

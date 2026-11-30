@@ -127,9 +127,11 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     minScore: 75
   });
 
-  chk('Pesan SL+ (0-Risk) kini terkirim sah setelah order terisi dan melaju +38% profit', sentMessages.length === 2);
-  chk('Pesan memuat level 0-Risk BE+', sentMessages[1].includes('SL+ TERPICU (0-RISK)') && sentMessages[1].includes('TEREKSEKUSI & PROFIT BERJALAN'));
-  chk('Flag notifiedSlPlus menjadi true', cache.slPlusLocks['XAU/USD'].notifiedSlPlus === true);
+  // Doktrin baru (terukur): BE+ TIDAK boleh disarankan pada +38% jarak TP.
+  // Data 1.240 trade: BE dini memotong TP 265 -> 160 dan expectancy -0,018R -> -0,088R.
+  chk('SL+ (0-Risk) TIDAK dipicu pada +38% profit — posisi dibiarkan bernapas', sentMessages.length === 1);
+  chk('Flag notifiedSlPlus tetap false sebelum TP1', !cache.slPlusLocks['XAU/USD'].notifiedSlPlus && !cache.slPlusLocks['XAU/USD'].bePlusActive);
+  chk('SL awal tidak berubah sebelum TP1', Number(cache.slPlusLocks['XAU/USD'].slPlus || 0) === 0);
 
   // Run cycle 5: Harga mencapai target TP1 (2670)
   const candlesTp1 = [...candles];
@@ -144,7 +146,7 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     minScore: 75
   });
 
-  chk('Pesan TP1 Tercapai terkirim', sentMessages.length === 3 && sentMessages[2].includes('TAKE PROFIT 1 TERCAPAI!'));
+  chk('Pesan TP1 Tercapai terkirim', sentMessages.length === 2 && sentMessages[1].includes('TAKE PROFIT 1 TERCAPAI!'));
   chk('Lock TETAP dipantau setelah TP1 untuk mengejar TP2/TP3',
     !!cache.slPlusLocks['XAU/USD'] && cache.slPlusLocks['XAU/USD'].notifiedTp1 === true);
   chk('Setelah TP1, Stop Loss dikunci minimal di harga entry (break-even)',
@@ -163,7 +165,7 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     minScore: 75
   });
 
-  chk('Pesan TP2 Tercapai terkirim', sentMessages.length === 4 && sentMessages[3].includes('TAKE PROFIT 2 TERCAPAI!'));
+  chk('Pesan TP2 Tercapai terkirim', sentMessages.length === 3 && sentMessages[2].includes('TAKE PROFIT 2 TERCAPAI!'));
   chk('Stop Loss digeser ke TP1 setelah TP2', Number(cache.slPlusLocks['XAU/USD'].slPlus) === 2670);
 
   // Run cycle 7: harga mencapai target akhir TP3 (2700)
@@ -179,7 +181,7 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     minScore: 75
   });
 
-  chk('Pesan TP3 Tercapai terkirim', sentMessages.length === 5 && sentMessages[4].includes('TARGET TP3 TERCAPAI!'));
+  chk('Pesan TP3 Tercapai terkirim', sentMessages.length === 4 && sentMessages[3].includes('TARGET TP3 TERCAPAI!'));
   chk('Lock ditutup setelah target akhir TP3 terpenuhi', cache.slPlusLocks['XAU/USD'] === undefined);
 });
 
@@ -503,8 +505,8 @@ await asyncChk('Kasus Nyata EUR/USD: Mencegah Premature Fill & False SL+ pada Ca
     minScore: 78
   });
 
-  chk('Pesan SL+ (0-Risk) kini terkirim sah setelah order terjemput dan mencapai zona aman', sentMessages.length === 2);
-  chk('Pesan ke-2 memuat peringatan SL+ (0-Risk)', sentMessages[1].includes('SL+ TERPICU (0-RISK)'));
+  chk('Tidak ada SL+ prematur setelah order terjemput dan profit +38% (doktrin baru)', sentMessages.length === 1);
+  chk('BE+ belum aktif sebelum TP1', !cache.slPlusLocks['EUR/USD'].bePlusActive);
 });
 
 // 7. Zombie & Scale Ratio Lock Guard (Kasus ADA 0.14 vs live 0.80)

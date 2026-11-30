@@ -86,6 +86,20 @@ export function aggregatePerformance(rows = []) {
     maxDD: Number(maxDD.toFixed(2)),
     profitFactor: grossLoss > 0 ? Number((grossWin / grossLoss).toFixed(2))
       : (grossWin > 0 ? null : 0),
+    /* Gerbang validasi yang jujur. Sinyal bot TIDAK boleh dipasarkan sebagai
+       "win rate tinggi" sebelum lolos ketiga syarat ini. Ambang 200 trade
+       dipilih supaya satu rentetan keberuntungan rezim tidak lolos. */
+    validation: {
+      trades: filled,
+      minTrades: 200,
+      expectancy: filled ? Number((totalR / filled).toFixed(3)) : 0,
+      positiveExpectancy: totalR > 0,
+      enoughSample: filled >= 200,
+      status: (filled >= 200 && totalR > 0) ? 'verified' : 'under_validation',
+      note: (filled >= 200 && totalR > 0)
+        ? 'Sampel memadai dan expectancy positif.'
+        : 'Masih dalam validasi: belum memenuhi syarat sampel 200 trade dan expectancy positif.'
+    },
     curve
   };
 }

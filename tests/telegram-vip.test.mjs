@@ -934,11 +934,13 @@ await test('telegram-subscribers maps language preference and sentinel dispatche
   assert.ok(sentinelJs.includes('cancelMsgEn'));
   // Sniper: pesan expired/cancel untuk setup unfilled sudah dihapus dari bot.
   assert.ok(!sentinelJs.includes('expMsgEn'));
+  // SL+ prematur dihapus: BE+ hanya disarankan pada pesan TP1 (doktrin terukur).
+  assert.ok(!sentinelJs.includes('SL+ TERPICU (0-RISK)'));
   assert.ok(sentinelJs.includes('slMsgEn'));
   assert.ok(sentinelJs.includes('tpMsgEn'));
   assert.ok(sentinelJs.includes('NEW HIGH-SCORE OPPORTUNITY'));
   assert.ok(sentinelJs.includes('ORDER MISSED / CANCEL PENDING'));
-  assert.ok(sentinelJs.includes('SL+ TRIGGERED (0-RISK)'));
+  assert.ok(sentinelJs.includes('Move Stop Loss to BE+'));
 });
 
 await asyncTest('telegram-webhook menolak deep-link VIP yang masa aktifnya sudah habis', async () => {

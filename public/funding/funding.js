@@ -18,6 +18,71 @@
     { inst: 'AVAX-USDT-SWAP', label: 'AVAX/USDT' },
     { inst: 'SUI-USDT-SWAP', label: 'SUI/USDT' }
   ];
+
+  var DICT = {
+    id: {
+      subtitle: 'Panen funding rate tanpa menebak arah harga — delta-neutral',
+      navTerminal: 'Terminal Analisis', navScreener: 'Instrument Screener',
+      loading: 'Memuat funding rate…', statusLoaded: '{n} instrumen termuat',
+      statusFail: 'Bursa tidak terjangkau — coba muat ulang',
+      summary: '{pos} dari {total} instrumen berfunding positif • median {med}',
+      noData: 'Data bursa tidak dapat dimuat saat ini. Coba muat ulang beberapa saat lagi.',
+      noDataShort: 'Tidak ada data',
+      sourceLbl: 'Sumber', intervalLbl: 'Interval funding', intervalVal: '8 jam', updatedLbl: 'Pembaruan',
+      cardTitle: 'Funding Rate Perpetual',
+      cardSub: 'Rate positif = posisi short perp dibayar. Inilah yang dipanen oleh carry netral.',
+      thInst: 'Instrumen', thRate: 'Funding 8 jam', thApr: 'Estimasi APR',
+      thAvg: 'Rata-rata 7 hari', thNext: 'Feedback berikutnya', thHist: 'Riwayat 7 hari',
+      rateNote: 'APR dihitung dari funding terakhir × 3 pembayaran/hari × 365 hari. Angka ini bruto, sebelum biaya masuk-keluar, slippage, dan risiko likuidasi.',
+      calcTitle: 'Kalkulator Carry (Delta-Neutral)',
+      calcSub: 'Beli spot + short perp dengan nominal sama. Hasil bergantung pada funding yang bertahan.',
+      calcMeta: 'Estimasi, bukan jaminan',
+      lblCapital: 'Modal per sisi (USD)', lblBaseApr: 'Dasar APR',
+      optMedian: 'Median pasar saat ini', optBest: 'Terbaik saat ini', optCustom: 'Manual',
+      lblApr: 'APR (%)', lblDays: 'Lama menahan (hari)', lblFee: 'Biaya masuk+keluar per sisi (%)',
+      outGrossLbl: 'Bruto carry', outFeeLbl: 'Total biaya', outNetLbl: 'Hasil bersih', outAprLbl: 'APR bersih (estimasi)',
+      riskTitle: 'Risiko yang wajib dikelola', riskMeta: 'Baca sebelum memakai',
+      riskBody: '• Funding berbalik negatif — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.\n• Risiko likuidasi pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.\n• Risiko bursa (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.\n• Biaya & slippage — masuk-keluar dua leg menggerus hasil, terutama untuk modal kecil.\n• Basis risk — spot dan perp tidak selalu bergerak identik; hedge harus dinominalkan sama (delta ≈ 0).',
+      footer: 'Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.',
+      footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko',
+      waitPay: 'menunggu pembayaran', hUnit: 'j', mUnit: 'm', fundingWord: 'Funding'
+    },
+    en: {
+      subtitle: 'Harvest funding rates without guessing direction — delta-neutral',
+      navTerminal: 'Analysis Terminal', navScreener: 'Instrument Screener',
+      loading: 'Loading funding rates…', statusLoaded: '{n} instruments loaded',
+      statusFail: 'Exchange unreachable — try reloading',
+      summary: '{pos} of {total} instruments have positive funding • median {med}',
+      noData: 'Exchange data cannot be loaded right now. Please reload in a moment.',
+      noDataShort: 'No data',
+      sourceLbl: 'Source', intervalLbl: 'Funding interval', intervalVal: '8 hours', updatedLbl: 'Updated',
+      cardTitle: 'Perpetual Funding Rate',
+      cardSub: 'Positive rate = perp shorts get paid. That is what a neutral carry harvests.',
+      thInst: 'Instrument', thRate: 'Funding 8h', thApr: 'Est. APR',
+      thAvg: '7-day average', thNext: 'Next payout', thHist: '7-day history',
+      rateNote: 'APR is the latest funding × 3 payouts/day × 365 days. This is gross, before entry/exit fees, slippage and liquidation risk.',
+      calcTitle: 'Carry Calculator (Delta-Neutral)',
+      calcSub: 'Buy spot + short perp with equal notional. Results depend on funding holding up.',
+      calcMeta: 'Estimate, not a guarantee',
+      lblCapital: 'Capital per leg (USD)', lblBaseApr: 'APR basis',
+      optMedian: 'Current market median', optBest: 'Current best', optCustom: 'Manual',
+      lblApr: 'APR (%)', lblDays: 'Holding period (days)', lblFee: 'Entry+exit fees per leg (%)',
+      outGrossLbl: 'Gross carry', outFeeLbl: 'Total fees', outNetLbl: 'Net result', outAprLbl: 'Net APR (estimate)',
+      riskTitle: 'Risks you must manage', riskMeta: 'Read before using',
+      riskBody: '• Funding turns negative — carry becomes a cost. Exit when the 3-period average is negative.\n• Liquidation risk on the perp leg if margin is thin; keep a margin ratio ≥ 3× and add margin during volatility.\n• Exchange risk (withdrawals frozen, hack) — split funds across at least two exchanges.\n• Fees & slippage — entering and exiting two legs erodes returns, especially on small capital.\n• Basis risk — spot and perp do not always move identically; hedge with equal notional (delta ≈ 0).',
+      footer: 'Public exchange data, served without intermediaries. Not financial advice — the decision and the risk are entirely yours.',
+      footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk',
+      waitPay: 'awaiting payout', hUnit: 'h', mUnit: 'm', fundingWord: 'Funding'
+    }
+  };
+
+  function t(key) {
+    return (window.XSZI18N && window.XSZI18N.t) ? window.XSZI18N.t(key) : key;
+  }
+  function fill(template, map) {
+    return String(template).replace(/\{(\w+)\}/g, function (m, key) { return map[key] !== undefined ? map[key] : m; });
+  }
+
   var FUNDING_PER_DAY = 3;
   var DAYS_PER_YEAR = 365;
   var state = { rows: [], medianApr: 0, bestApr: 0, updatedAt: 0 };
@@ -63,7 +128,7 @@
   function countdown(targetMs) {
     if (!Number.isFinite(targetMs) || targetMs <= 0) return '—';
     var diff = targetMs - Date.now();
-    if (diff <= 0) return 'menunggu pembayaran';
+    if (diff <= 0) return t('waitPay');
     var h = Math.floor(diff / 3600000);
     var m = Math.floor((diff % 3600000) / 60000);
     return h + 'j ' + m + 'm';
@@ -104,8 +169,8 @@
     var body = byId('fundingRows');
     if (!body) return;
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6" class="empty">Data bursa tidak dapat dimuat saat ini. Coba muat ulang beberapa saat lagi.</td></tr>';
-      setText('lblSummary', 'Tidak ada data');
+      body.innerHTML = '<tr><td colspan="6" class="empty">' + t('noData') + '</td></tr>';
+      setText('lblSummary', t('noDataShort'));
       return;
     }
     var sorted = rows.slice().sort(function (a, b) {
@@ -115,7 +180,7 @@
       var tone = row.apr >= 0 ? 'pos' : 'neg';
       return '<tr>' +
         '<td><span class="sym">' + row.symbol + '</span><span class="sub">' + row.inst + '</span>' +
-          '<span class="sub only-sm" data-next="' + (Number.isFinite(row.nextAt) ? row.nextAt : '') + '">Funding ' + countdown(row.nextAt) + '</span></td>' +
+          '<span class="sub only-sm" data-next="' + (Number.isFinite(row.nextAt) ? row.nextAt : '') + '">' + t('fundingWord') + ' ' + countdown(row.nextAt) + '</span></td>' +
         '<td class="num ' + tone + '">' + ratePct(row.rate) + '</td>' +
         '<td class="num ' + tone + '">' + pct(row.apr) + '</td>' +
         '<td class="num col-7d ' + (row.avg7dApr >= 0 ? 'pos' : 'neg') + '">' + pct(row.avg7dApr) + '</td>' +
@@ -127,7 +192,7 @@
     state.medianApr = median(sorted.map(function (r) { return r.apr; }));
     state.bestApr = sorted[0] && Number.isFinite(sorted[0].apr) ? sorted[0].apr : 0;
     var positive = sorted.filter(function (r) { return r.apr > 0; }).length;
-    setText('lblSummary', positive + ' dari ' + sorted.length + ' instrumen berfunding positif • median ' + pct(state.medianApr));
+    setText('lblSummary', fill(t('summary'), { pos: positive, total: sorted.length, med: pct(state.medianApr) }));
     applyCalculator();
   }
 
@@ -136,7 +201,7 @@
     for (var i = 0; i < cells.length; i++) {
       var raw = Number(cells[i].getAttribute('data-next'));
       if (!Number.isFinite(raw) || raw <= 0) continue;
-      var prefix = cells[i].classList.contains('only-sm') ? 'Funding ' : '';
+      var prefix = cells[i].classList.contains('only-sm') ? t('fundingWord') + ' ' : '';
       cells[i].textContent = prefix + countdown(raw);
     }
   }
@@ -173,7 +238,7 @@
   function refresh() {
     var dot = byId('dotStatus');
     if (dot) dot.className = 'dot busy';
-    setText('lblStatus', 'Memuat funding rate…');
+    setText('lblStatus', t('loading'));
     Promise.all(SWAPS.map(loadSymbol)).then(function (all) {
       var rows = all.filter(Boolean);
       state.rows = rows;
@@ -181,11 +246,11 @@
       render(rows);
       if (rows.length) {
         if (dot) dot.className = 'dot';
-        setText('lblStatus', rows.length + ' instrumen termuat');
+        setText('lblStatus', fill(t('statusLoaded'), { n: rows.length }));
         setText('lblUpdated', new Date(state.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
       } else {
         if (dot) dot.className = 'dot off';
-        setText('lblStatus', 'Bursa tidak terjangkau — coba muat ulang');
+        setText('lblStatus', t('statusFail'));
       }
     });
   }
@@ -198,6 +263,14 @@
       el.addEventListener('change', applyCalculator);
     }
   });
+
+  if (window.XSZI18N) {
+    window.XSZI18N.load(DICT);
+    window.XSZI18N.onChange(function () {
+      window.XSZI18N.load(DICT);
+      render(state.rows);
+    });
+  }
 
   setInterval(tickCountdowns, 30000);
   setInterval(refresh, 180000);

@@ -1238,68 +1238,11 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     }
   }
 
-  // 2c. Pemantauan SL+ (0-Risk BE+ Trigger)
-  // PENTING: Evaluasi SL+ dijalankan TERLEBIH DAHULU agar trader PASTI menerima peringatan pasang SL+
-  // sebelum posisi pernah dinyatakan keluar atau terselamatkan oleh SL+!
-  if (!activeLock.notifiedSlPlus && targetDist > 0) {
-    const isGold = (sym || '').includes('XAU');
-    const triggerRatio = isGold ? 0.35 : 0.38;
-    const beTriggerPrice = isLong ? (entry + triggerRatio * targetDist) : (entry - triggerRatio * targetDist);
-    // Evaluasi SL+ hanya berdasarkan pergerakan nyata setelah terisi:
-    // Pada bar pengisian (same bar as fill), gunakan livePrice agar tidak tertipu high/low sebelum penjemputan!
-    const isPostFillBar = lastBar && activeLock.fillBarTime && (lastBar.time > activeLock.fillBarTime);
-    const slPlusHit = isLong
-      ? (livePrice >= beTriggerPrice || (isPostFillBar && lastBar.high >= beTriggerPrice))
-      : (livePrice <= beTriggerPrice || (isPostFillBar && lastBar.low <= beTriggerPrice));
-
-    if (slPlusHit) {
-      activeLock.notifiedSlPlus = true;
-      activeLock.slPlusAlerted = true;
-      activeLock.bePlusActive = true;
-      activeLock.slPlusBarTime = lastBar.time;
-      const beBuffer = Math.max(0.08 * targetDist, 0.15 * (activeLock.atr || 1));
-      const slPlusPrice = isLong ? (entry + beBuffer) : (entry - beBuffer);
-      activeLock.slPlus = slPlusPrice;
-      const slPriceTxt = formatP(slPlusPrice, sym);
-
-      const isCryptoSym = (sym || '').includes('/USDT') || (sym || '').includes('BTC') || (sym || '').includes('ETH') || (sym || '').includes('SOL');
-      const isStockSym = (sym || '').includes('.JK') || ['NVDA', 'AAPL', 'MSFT', 'TSLA', 'SPY', 'QQQ'].includes(sym);
-      const platTarget = isCryptoSym ? 'exchange kripto Anda' : isStockSym ? 'aplikasi sekuritas/saham Anda' : 'broker/aplikasi trading Anda';
-      const platTargetEn = isCryptoSym ? 'your crypto exchange' : isStockSym ? 'your stock brokerage app' : 'your trading platform / broker';
-
-      const slMsg =
-        `🛡️ <b>[XSTARZG 24/7 CLOUD — SL+ TERPICU (0-RISK)]</b>\n\n` +
-        `Aset: <b>${sym}</b> (${activeLock.tf})\n` +
-        `Arah: <b>${isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT'}</b>\n` +
-        `Status: <b>TEREKSEKUSI & PROFIT BERJALAN (+${Math.round(triggerRatio * 100)}%)</b>\n` +
-        `Entry Awal: <b>${formatP(entry, sym)}</b>\n` +
-        `Harga Saat Ini: <b>${formatP(livePrice, sym)}</b>\n` +
-        (isLong ?
-          `Target Geser SL: <b>${slPriceTxt} (0-Risk BE+)</b>\n<i>(Pasang DI ATAS harga entry ${formatP(entry, sym)} untuk mengunci profit / posisi bebas risiko)</i>\n\n` +
-          `⚠️ <i>Harga telah mencapai zona aman 0-Risk! Buka ${platTarget} sekarang dan naikkan Stop Loss ke ${slPriceTxt} agar modal terlindungi 100%!</i>` :
-          `Target Geser SL: <b>${slPriceTxt} (0-Risk BE+)</b>\n<i>(Pasang DI BAWAH harga entry ${formatP(entry, sym)} untuk mengunci profit / posisi bebas risiko)</i>\n\n` +
-          `⚠️ <i>Harga telah mencapai zona aman 0-Risk! Buka ${platTarget} sekarang dan turunkan Stop Loss ke ${slPriceTxt} agar modal terlindungi 100%!</i>`
-        );
-
-      const slMsgEn =
-        `🛡️ <b>[XSTARZG 24/7 CLOUD — SL+ TRIGGERED (0-RISK)]</b>\n\n` +
-        `Asset: <b>${sym}</b> (${activeLock.tf})\n` +
-        `Direction: <b>${isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT'}</b>\n` +
-        `Status: <b>FILLED & PROFIT RUNNING (+${Math.round(triggerRatio * 100)}%)</b>\n` +
-        `Initial Entry: <b>${formatP(entry, sym)}</b>\n` +
-        `Current Price: <b>${formatP(livePrice, sym)}</b>\n` +
-        (isLong ?
-          `Move Stop Loss to: <b>${slPriceTxt} (0-Risk BE+)</b>\n<i>(Placed ABOVE entry price ${formatP(entry, sym)} to lock in profit / risk-free trade)</i>\n\n` +
-          `⚠️ <i>Price reached the 0-Risk safety threshold! Open ${platTargetEn} now and adjust Stop Loss up to ${slPriceTxt} to secure 100% of your capital!</i>` :
-          `Move Stop Loss to: <b>${slPriceTxt} (0-Risk BE+)</b>\n<i>(Placed BELOW entry price ${formatP(entry, sym)} to lock in profit / risk-free trade)</i>\n\n` +
-          `⚠️ <i>Price reached the 0-Risk safety threshold! Open ${platTargetEn} now and adjust Stop Loss down to ${slPriceTxt} to secure 100% of your capital!</i>`
-        );
-
-      await sendFn(slMsg, { id: slMsg, en: slMsgEn });
-      await syncJournalToCloud({ action: 'save_lock', lock: activeLock });
-      return;
-    }
-  }
+  // 2c. SL+ (0-Risk BE+) TIDAK lagi dipicu sebelum TP1.
+  // Diukur pada 1.240 trade engine: memindahkan SL ke BE saat profit baru ~38%
+  // jarak TP menurunkan jumlah TP dari 265 menjadi 160 dan expectancy dari
+  // -0,018R menjadi -0,088R. Posisi dibiarkan bernapas dengan SL awal; BE baru
+  // disarankan di pesan TP1 (50% posisi ditutup, sisa digeser ke BE+).
 
   // 2d. Take Profit bertahap: TP1 -> TP2 -> TP3
   // Setiap target yang tersentuh dikabari; posisi tetap dipantau sampai target akhir.

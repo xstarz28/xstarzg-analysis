@@ -148,9 +148,11 @@ test('ADAPTIVE ENTRY VIABILITY & TIME-AWARE RECOMMENDATION ENGINE', async (t) =>
     assert.ok(app.includes("btnViabAct.textContent = isEn ? '🎯 Actionable Only (Fresh & Pullback)' : '🎯 Layak Ikut Saja (Fresh & Pullback)';"));
   });
 
-  await t.test('7. Integrasi Bot Telegram tidak terganggu: hanya sinyal baru, SL+ dan alarm', () => {
+  await t.test('7. Integrasi Bot Telegram tidak terganggu: hanya sinyal baru, TP bertahap dan alarm', () => {
     const sentinel = fs.readFileSync(path.join(process.cwd(), 'scripts/market-sentinel.mjs'), 'utf8');
-    assert.ok(sentinel.includes('SL+ TERPICU (0-RISK)'));
+    // Doktrin terukur: BE+ hanya disarankan di pesan TP1, tidak lagi pada +38% jarak TP.
+    assert.ok(!sentinel.includes('SL+ TERPICU (0-RISK)'));
+    assert.ok(sentinel.includes('Geser Stop Loss ke BE+'));
     assert.ok(sentinel.includes('TAKE PROFIT 1 TERCAPAI!'));
     assert.ok(app.includes('function checkTelegramHighScoreSignal'));
     assert.ok(app.includes('function checkSignalAlarm'));

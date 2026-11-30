@@ -31,6 +31,12 @@
 /funding/funding.js
   Cache-Control: no-cache, must-revalidate
 
+/risk/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/risk/risk.js
+  Cache-Control: no-cache, must-revalidate
+
 /js/*
   Cache-Control: no-cache, must-revalidate
 
