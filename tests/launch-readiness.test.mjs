@@ -126,14 +126,15 @@ test('pembatas laju berbasis D1 menolak permintaan ke-(max+1)', async () => {
     }
   };
   const t = 1700000000000;
-  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
-  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
-  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t), null);
+  assert.equal((await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t)).blocked, false);
+  assert.equal((await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t)).blocked, false);
+  assert.equal((await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t)).blocked, false);
   const blocked = await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t);
-  assert.ok(blocked, 'permintaan ke-4 harus diblokir');
+  assert.equal(blocked.blocked, true, 'permintaan ke-4 harus diblokir');
   assert.equal(blocked.limit, 3);
+  assert.equal(blocked.count, 4);
   // IP lain tidak terkena.
-  assert.equal(await mod.d1Limit(fakeDb, 'dex:5.6.7.8', 3, t), null);
+  assert.equal((await mod.d1Limit(fakeDb, 'dex:5.6.7.8', 3, t)).blocked, false);
   // Jendela menit berikutnya direset.
-  assert.equal(await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t + 61000), null);
+  assert.equal((await mod.d1Limit(fakeDb, 'dex:1.2.3.4', 3, t + 61000)).blocked, false);
 });
