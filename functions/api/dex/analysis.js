@@ -6,6 +6,7 @@ const CHAINS = {
 };
 const TIMEFRAMES = {
   M5: { timeframe: 'minute', aggregate: 5, seconds: 300 },
+  M15: { timeframe: 'minute', aggregate: 15, seconds: 900 },
   H1: { timeframe: 'hour', aggregate: 1, seconds: 3600 },
   H4: { timeframe: 'hour', aggregate: 4, seconds: 14400 },
   D1: { timeframe: 'day', aggregate: 1, seconds: 86400 }
@@ -170,7 +171,7 @@ async function getDexOhlcv(chain, pool, baseTokenAddress, interval, tf) {
 
   const payload = { rows: null, source: 'Unavailable', error: null };
   try {
-    const j = await getJson(`https://api.geckoterminal.com/api/v2/networks/${cfg.gecko}/pools/${encodeURIComponent(pool)}/ohlcv/${interval.timeframe}?aggregate=${interval.aggregate}&limit=120&currency=usd`);
+    const j = await getJson(`https://api.geckoterminal.com/api/v2/networks/${cfg.gecko}/pools/${encodeURIComponent(pool)}/ohlcv/${interval.timeframe}?aggregate=${interval.aggregate}&limit=300&currency=usd`);
     const rows = j && j.data && j.data.attributes ? j.data.attributes.ohlcv_list : null;
     if (Array.isArray(rows) && rows.length) {
       payload.rows = rows;

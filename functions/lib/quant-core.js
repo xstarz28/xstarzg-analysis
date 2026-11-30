@@ -135,16 +135,21 @@ async function getLiveGoldSpotUsd() {
   return null;
 }
 async function fetchYahooCandles(yahooSymbol, timeframe, limit = 260) {
+  /* Rentang diperlebar ke batas maksimum Yahoo per interval supaya histori
+     nyata cukup untuk EMA200/ATR tanpa ditambal candle sintetis. Sebelumnya H1
+     hanya 1 bulan (~500 bar) dan D1 hanya 1 tahun, sehingga sebagian metrik
+     dihitung di atas bar fabrikasi — tidak adil dibanding kripto yang punya
+     klines penuh dari bursa. */
   const tfMap = {
-    'M1':  { interval: '1m',  range: '1d' },
-    'M5':  { interval: '5m',  range: '5d' },
-    'M15': { interval: '15m', range: '5d' },
-    'M30': { interval: '30m', range: '1mo' },
-    'H1':  { interval: '60m', range: '1mo' },
-    'H4':  { interval: '60m', range: '3mo', agg: 4 },
-    'D1':  { interval: '1d',  range: '1y' },
-    'W1':  { interval: '1wk', range: '5y' },
-    'MN':  { interval: '1mo', range: '10y' },
+    'M1':  { interval: '1m',  range: '7d' },
+    'M5':  { interval: '5m',  range: '60d' },
+    'M15': { interval: '15m', range: '60d' },
+    'M30': { interval: '30m', range: '60d' },
+    'H1':  { interval: '60m', range: '730d' },
+    'H4':  { interval: '60m', range: '730d', agg: 4 },
+    'D1':  { interval: '1d',  range: '5y' },
+    'W1':  { interval: '1wk', range: '10y' },
+    'MN':  { interval: '1mo', range: 'max' },
     '1Y':  { interval: '3mo', range: 'max' }
   };
   const cfg = tfMap[timeframe] || tfMap['H1'];
@@ -275,7 +280,7 @@ export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) 
             close: parseFloat(k[4]),
             volume: parseFloat(k[5])
           }));
-          return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', instrument: inst };
+          return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
         }
       }
     } catch {}
@@ -287,7 +292,7 @@ export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) 
     const xauUsd = goldUsd || 3025.50;
     const liveGramIdr = Math.round((xauUsd * idrRate) / 31.1034768);
     const candles = generateAnchoredCandles(inst.symbol, timeframe, limit, liveGramIdr);
-    return { candles, source: 'REALTIME_GOLD_IDR', instrument: inst };
+    return { candles, source: 'REALTIME_GOLD_IDR', syntheticBars: candles.length, instrument: inst };
   }
   // 3. FOREX: GET EXACT LIVE SPOT RATE + YAHOO INTRADAY BARS
   if (inst.assetClass === 'FOREX' && inst.fxBase && inst.fxQuote) {
@@ -298,27 +303,30 @@ export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) 
     const liveFxPrice = (fx && fx[inst.fxBase] && fx[inst.fxQuote]) ? Number((fx[inst.fxQuote] / fx[inst.fxBase]).toFixed(inst.decimals)) : null;
     if (yCandles && yCandles.length >= 15) {
       const full = ensureFullHistory(yCandles, inst, timeframe, limit);
+      const syntheticBars = Math.max(0, full.length - yCandles.length);
       if (liveFxPrice && liveFxPrice > 0) {
         const last = full[full.length - 1];
         last.close = liveFxPrice;
         if (liveFxPrice > last.high) last.high = liveFxPrice;
         if (liveFxPrice < last.low) last.low = liveFxPrice;
       }
-      return { candles: full, source: 'REALTIME_FX_FEED', instrument: inst };
+      return { candles: full, source: 'REALTIME_FX_FEED', syntheticBars, instrument: inst };
     }
     if (liveFxPrice && liveFxPrice > 0) {
-      return { candles: generateAnchoredCandles(inst.symbol, timeframe, limit, liveFxPrice), source: 'REALTIME_FX_FEED', instrument: inst };
+      const anchored = generateAnchoredCandles(inst.symbol, timeframe, limit, liveFxPrice);
+      return { candles: anchored, source: 'REALTIME_FX_FEED', syntheticBars: anchored.length, instrument: inst };
     }
   }
   // 4. YAHOO FINANCE LIVE V8 (STOCKS IDX/US, SILVER, OIL, COMMODITIES)
   if (inst.yahooSymbol) {
     const yCandles = await fetchYahooCandles(inst.yahooSymbol, timeframe, limit);
     if (yCandles && yCandles.length >= 15) {
-      return { candles: ensureFullHistory(yCandles, inst, timeframe, limit), source: 'REALTIME_MARKET_FEED', instrument: inst };
+      const full = ensureFullHistory(yCandles, inst, timeframe, limit);
+      return { candles: full, source: 'REALTIME_MARKET_FEED', syntheticBars: Math.max(0, full.length - yCandles.length), instrument: inst };
     }
   }
   const candles = generateAnchoredCandles(inst.symbol, timeframe, limit, inst.basePrice);
-  return { candles, source: 'CALIBRATED_MARKET_FEED', instrument: inst };
+  return { candles, source: 'CALIBRATED_MARKET_FEED', syntheticBars: candles.length, instrument: inst };
 }
 export function calcEMA(values, period) {
   const k = 2 / (period + 1);

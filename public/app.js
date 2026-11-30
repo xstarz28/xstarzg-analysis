@@ -9792,6 +9792,7 @@ if (document.readyState === 'loading') {
         state.livePrice = Number(data.price) || lastBar.close;
         state.liveChangePct = Number(data.changePct) || 0.25;
         state.feedSource = data.source || 'LIVE_BROKER';
+        state.syntheticBars = Number(data.syntheticBars) || 0;
         if (!feedIsEstimate(state.feedSource) && feedReconnectTimer) {
           try { clearInterval(feedReconnectTimer); feedReconnectTimer = null; } catch (e) {}
         }
@@ -9799,6 +9800,11 @@ if (document.readyState === 'loading') {
         const analysis = computeQuantEngine(state.candles, reqSymbol, reqTf, forceRecalc, 'create', data.source || 'LIVE_BROKER');
         if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
         renderAllVisuals(analysis, true);
+        // Paritas data: bila histori ditambal bar estimasi, katakan apa adanya
+        // supaya trader tahu bagian mana yang bukan harga pasar nyata.
+        if (state.syntheticBars > 0) {
+          setTxt('lblEngineStatus', '⚠ ' + state.syntheticBars + '/' + state.candles.length + ' bar histori estimasi — metrik jangka panjang kurang akurat');
+        }
         drawCanvasFallbackChart(state.candles, analysis);
         if (chartInstance) chartInstance.timeScale().fitContent();
         // Isi feed native D1/H4/M15/M5 di latar belakang; analisis berikutnya
