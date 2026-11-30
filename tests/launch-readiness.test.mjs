@@ -105,10 +105,19 @@ test('pembatas laju berbasis D1 menolak permintaan ke-(max+1)', async () => {
         bind(...args) { this.args = args; return this; },
         async run() {
           if (/^CREATE/i.test(sql)) return { success: true };
-          if (/^INSERT/i.test(sql)) {
+          if (/^UPDATE/i.test(sql)) {
             const [key, slot] = this.args;
             const prev = rows.get(key);
-            rows.set(key, { slot, count: prev && prev.slot === slot ? prev.count + 1 : 1 });
+            if (prev && prev.slot === slot) {
+              prev.count += 1;
+              rows.set(key, prev);
+              return { success: true, meta: { changes: 1 } };
+            }
+            return { success: true, meta: { changes: 0 } };
+          }
+          if (/^INSERT/i.test(sql)) {
+            const [key, slot] = this.args;
+            rows.set(key, { slot, count: 1 });
             return { success: true };
           }
           if (/^DELETE/i.test(sql)) {

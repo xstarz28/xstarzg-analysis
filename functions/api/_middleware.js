@@ -47,9 +47,16 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
   let row = null;
   try {
     await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
-    await db.prepare('INSERT INTO rate_limit (key, slot, count) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN slot = ?2 THEN count + 1 ELSE 1 END, slot = ?2')
+    // Dua langkah deterministik: naikkan bila masih jendela yang sama, selain itu mulai dari 1.
+    const bumped = await db.prepare('UPDATE rate_limit SET count = count + 1 WHERE key = ?1 AND slot = ?2')
       .bind(key, slot)
       .run();
+    const changes = Number((bumped && (bumped.meta ? bumped.meta.changes : bumped.changes)) || 0);
+    if (!changes) {
+      await db.prepare('INSERT INTO rate_limit (key, slot, count) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET slot = ?2, count = 1')
+        .bind(key, slot)
+        .run();
+    }
     row = await db.prepare('SELECT slot, count FROM rate_limit WHERE key = ?1').bind(key).first();
     if (row && Number(row.slot) === slot && Number(row.count) > max) {
       return {
