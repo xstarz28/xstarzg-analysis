@@ -19,20 +19,23 @@ test('aggregatePerformance menghitung win rate, R, profit factor, dan drawdown s
   assert.equal(s.invalid, 1); // struktur batal sebelum terisi = bukan loss
   assert.equal(s.decided, 3);
   assert.equal(s.winRate, 67);
-  // Urut kronologis: TP(+2) -> SL(-1) -> TP(+2) -> BE(0) -> invalid(0) -> expired(0)
-  assert.equal(s.totalR, 3);
-  assert.equal(s.avgR, 0.5);
-  assert.equal(s.profitFactor, 4); // grossWin 4 / grossLoss 1
+  assert.equal(s.filled, 4); // W + L + BE = setup yang benar-benar terisi
+  assert.equal(s.expired, 1);
+  assert.equal(s.tp1HitRate, 75); // 3 dari 4 posisi terisi menyentuh TP1 (2 TP + 1 BE)
+  // Urut kronologis: TP(+1.1) -> SL(-1) -> TP(+1.1) -> BE(+0.55) -> invalid(0) -> expired(0)
+  assert.equal(s.totalR, 1.75);
+  assert.equal(s.avgR, 0.29);
+  assert.equal(s.profitFactor, 2.75); // grossWin 2.75 / grossLoss 1
   assert.deepEqual(s.curve, [
     { i: 0, r: 0 },
-    { i: 1, r: 2 },
-    { i: 2, r: 1 },
-    { i: 3, r: 3 },
-    { i: 4, r: 3 },
-    { i: 5, r: 3 },
-    { i: 6, r: 3 }
+    { i: 1, r: 1.1 },
+    { i: 2, r: 0.1 },
+    { i: 3, r: 1.2 },
+    { i: 4, r: 1.75 },
+    { i: 5, r: 1.75 },
+    { i: 6, r: 1.75 }
   ]);
-  assert.equal(s.maxDD, 1); // puncak 3 -> 2
+  assert.equal(s.maxDD, 1); // puncak 1.1 -> 0.1
   assert.equal(s.byStatus.SL_HIT, 1);
 });
 
@@ -45,6 +48,26 @@ test('aggregatePerformance menampilkan kerugian murni tanpa menyembunyikannya', 
   assert.equal(s.totalR, -2);
   assert.equal(s.profitFactor, 0);
   assert.equal(s.maxDD, 2);
+  assert.equal(s.tp1HitRate, 0);
+  assert.equal(s.filled, 2);
+});
+
+test('setup yang tidak pernah terisi tidak boleh menaikkan win rate maupun R', () => {
+  const s = aggregatePerformance([
+    { status: 'SL_HIT', at: 1 },
+    { status: 'EXPIRED', at: 2 },
+    { status: 'CANCELLED', at: 3 },
+    { status: 'MISSED', at: 4 },
+    { status: 'STRUCTURE_INVALID', at: 5 }
+  ]);
+  assert.equal(s.total, 5);
+  assert.equal(s.decided, 1);
+  assert.equal(s.filled, 1);
+  assert.equal(s.expired, 1);
+  assert.equal(s.cancelled, 1);
+  assert.equal(s.missed, 1);
+  assert.equal(s.winRate, 0);
+  assert.equal(s.totalR, -1);
 });
 
 test('aggregatePerformance menangani riwayat kosong tanpa NaN', () => {
@@ -53,5 +76,7 @@ test('aggregatePerformance menangani riwayat kosong tanpa NaN', () => {
   assert.equal(s.winRate, 0);
   assert.equal(s.avgR, 0);
   assert.equal(s.totalR, 0);
+  assert.equal(s.tp1HitRate, 0);
+  assert.equal(s.filled, 0);
   assert.deepEqual(s.curve, [{ i: 0, r: 0 }]);
 });

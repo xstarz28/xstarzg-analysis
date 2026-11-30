@@ -13,12 +13,18 @@ const CORS = {
   'Cache-Control': 'public, max-age=300'
 };
 
-/* R multiple per hasil akhir. TP memakai target 1:2 yang memang dipublikasikan.
-   STRUCTURE_INVALID = setup ditolak/diinvalidasi SEBELUM terisi (proteksi data),
-   jadi BUKAN loss trading: 0R dan tidak dihitung sebagai kekalahan. */
+/* R multiple per hasil akhir, diselaraskan dengan manajemen posisi yang memang
+   diajarkan ke pengguna: TP1 adalah target struktural pertama (~1.1R pada doktrin
+   SNIPER), 50% posisi ditutup di TP1 dan sisanya digeser ke Break-Even.
+     TP_HIT   = +1.1R   (seluruh posisi ditutup di TP1)
+     BE_SAVED = +0.55R  (50% di TP1, sisa ditutup di entry — bukan 0R)
+     SL_HIT   = -1R
+   Setup yang tidak pernah terisi (EXPIRED / CANCELLED / MISSED) dan invalidasi
+   struktur bernilai 0R: itu bukan trade, jadi tidak mengubah win rate. Angka ini
+   lebih konservatif daripada label "1:2" lama yang tidak pernah dipublikasikan. */
 const R_BY_STATUS = {
-  TP_HIT: 2,
-  BE_SAVED: 0,
+  TP_HIT: 1.1,
+  BE_SAVED: 0.55,
   SL_HIT: -1,
   STRUCTURE_INVALID: 0,
   EXPIRED: 0,
@@ -55,6 +61,12 @@ export function aggregatePerformance(rows = []) {
     curve.push({ i: index + 1, r: Number(equity.toFixed(2)) });
   });
   const decided = wins + losses;
+  /* Metrik yang jujur untuk dipakai sebagai alat analisa:
+     - filled  : setup yang benar-benar terisi lalu diputuskan (W/L/BE)
+     - tp1HitRate : berapa persen posisi terisi yang menyentuh TP1 (W + BE),
+       karena BE_SAVED berarti TP1 tercapai lalu sisa posisi ditutup di entry.
+     - expired/cancelled/missed : setup yang tidak pernah jadi trade. */
+  const filled = wins + losses + be;
   return {
     total: chronological.length,
     wins,
@@ -63,6 +75,11 @@ export function aggregatePerformance(rows = []) {
     invalid,
     byStatus,
     decided,
+    filled,
+    expired: byStatus.EXPIRED || 0,
+    cancelled: byStatus.CANCELLED || 0,
+    missed: byStatus.MISSED || 0,
+    tp1HitRate: filled ? Math.round(((wins + be) / filled) * 100) : 0,
     winRate: decided ? Math.round((wins / decided) * 100) : 0,
     totalR: Number(totalR.toFixed(2)),
     avgR: chronological.length ? Number((totalR / chronological.length).toFixed(2)) : 0,

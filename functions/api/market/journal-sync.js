@@ -91,6 +91,135 @@ function scopeId(scope, symbol, tf) {
   return scope.channel === 'sentinel' ? key : `user:${scope.email}:${key}`;
 }
 
+/* ==================== NOTIFIKASI ENTRY SAAT SETUP DITERBITKAN ====================
+   Sebelumnya notifikasi entry hanya dikirim oleh sentinel GitHub Actions yang
+   dijadwalkan tiap 5 menit. Antrean cron GitHub sering tertunda berjam-jam, jadi
+   entry tidak pernah diumumkan sementara notifikasi SL/TP tetap datang ketika bot
+   akhirnya berjalan — persis keluhan "ada notif SL tapi tidak ada notif entry".
+   Sekarang pengumuman dikirim langsung dari server saat lock disimpan, dan baru
+   menjadi cadangan bila gagal (sentinel tetap mengumumkan lock tanpa flag ini). */
+function fmtPrice(value, symbol) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '-';
+  const s = String(symbol || '').toUpperCase();
+  if (s.includes('JPY')) return n.toFixed(3);
+  if (n >= 100) return n.toFixed(2);
+  if (n < 1) return n.toFixed(5);
+  return n.toFixed(4);
+}
+
+async function telegramBotTokenFor(env) {
+  let token = String((env && env.TELEGRAM_BOT_TOKEN) || '').trim().replace(/^bot/i, '');
+  if (!token && env && env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'telegram_bot_token'").first();
+      if (row && row.value) token = String(row.value).trim().replace(/^bot/i, '');
+    } catch (e) {}
+  }
+  return token;
+}
+
+async function telegramTargetsFor(env) {
+  if (!env || !env.DB) return [];
+  const now = Date.now();
+  try {
+    const res = await env.DB.prepare(`
+      SELECT chat_id, email, lang FROM telegram_subscribers
+      WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP'
+        OR (vip_until IS NOT NULL AND vip_until > ?1)
+    `).bind(now).all();
+    return ((res && res.results) || [])
+      .filter(row => row && row.chat_id)
+      .map(row => ({
+        chatId: String(row.chat_id),
+        lang: String(row.lang || '').toLowerCase().trim() === 'id' ? 'id' : 'en'
+      }));
+  } catch (e) {
+    return [];
+  }
+}
+
+export function buildEntryAlert(lock, lang) {
+  const sym = String(lock.symbol).toUpperCase();
+  const tf = String(lock.tf);
+  const isLong = String(lock.direction).toUpperCase() === 'LONG';
+  const score = Number(lock.score) || 0;
+  const entry = fmtPrice(lock.entry, sym);
+  const sl = fmtPrice(lock.sl, sym);
+  const tp1 = fmtPrice(lock.tp1, sym);
+  const tp2 = Number(lock.tp2) > 0 ? fmtPrice(lock.tp2, sym) : null;
+  const tp3 = Number(lock.tp3) > 0 ? fmtPrice(lock.tp3, sym) : null;
+  const dirId = isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT';
+  const orderType = lock.orderType || (isLong ? 'BUY LIMIT' : 'SELL LIMIT');
+  if (lang === 'id') {
+    return '🎯 <b>[XSTARZG — SETUP BARU MASUK JURNAL]</b>\n\n' +
+      `Aset: <b>${sym}</b> (${tf} • 🎯 SNIPER)\n` +
+      `Setup: <b>${dirId}</b>\n` +
+      `Skor Konfluensi: <b>${score}%</b>\n\n` +
+      `📌 <b>Tipe Order:</b> <code>${orderType}</code>\n` +
+      `🎯 <b>Entry:</b> <code>${entry}</code>\n` +
+      `🛡️ <b>Stop Loss:</b> <code>${sl}</code>\n` +
+      `✅ <b>TP1:</b> <code>${tp1}</code> (~1.1R)\n` +
+      (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>\n` : '') +
+      (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>\n` : '') +
+      '\nℹ️ <i>Notifikasi ini dikirim saat setup disimpan ke jurnal cloud, bukan menunggu cron. Bot memantau 24/7 dan akan mengirim SL+/TP/SL bila level tersentuh.</i>';
+  }
+  return '🎯 <b>[XSTARZG — NEW SETUP ADDED TO JOURNAL]</b>\n\n' +
+    `Asset: <b>${sym}</b> (${tf} • 🎯 SNIPER)\n` +
+    `Setup: <b>${isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT'}</b>\n` +
+    `Confluence Score: <b>${score}%</b>\n\n` +
+    `📌 <b>Order Type:</b> <code>${orderType}</code>\n` +
+    `🎯 <b>Entry:</b> <code>${entry}</code>\n` +
+    `🛡️ <b>Stop Loss:</b> <code>${sl}</code>\n` +
+    `✅ <b>TP1:</b> <code>${tp1}</code> (~1.1R)\n` +
+    (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>\n` : '') +
+    (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>\n` : '') +
+    '\nℹ️ <i>Sent the moment the setup was saved to the cloud journal, not waiting for a cron run. The bot monitors 24/7 and will alert SL+/TP/SL when a level is touched.</i>';
+}
+
+async function announceEntryLock(env, lock) {
+  try {
+    const token = await telegramBotTokenFor(env);
+    if (!token) return false;
+    const targets = await telegramTargetsFor(env);
+    if (!targets.length) return false;
+    const idText = buildEntryAlert(lock, 'id');
+    const enText = buildEntryAlert(lock, 'en');
+    let sent = 0;
+    for (const target of targets) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: target.chatId,
+            text: target.lang === 'id' ? idText : enText,
+            parse_mode: 'HTML'
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) sent++;
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 40));
+    }
+    return sent > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* Tandai lock sudah diumumkan agar sentinel (cadangan) tidak mengirim ulang
+   pesan entry yang sama pada siklus berikutnya. */
+async function markEntryAnnounced(env, id) {
+  try {
+    await env.DB.prepare("UPDATE cloud_signal_locks SET payload = json_set(payload, '$.announcedHighScoreAt', ?1) WHERE id = ?2")
+      .bind(Date.now(), String(id)).run();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function onRequestGet(context) {
   const req = context.request;
   const env = context.env || {};
@@ -303,6 +432,16 @@ export async function onRequestPost(context) {
           return response({ ok: false, error: 'Journal was cleared after this entry was created' }, 409);
         }
       }
+      /* Deteksi entri BARU (bukan update posisi yang sudah berjalan): hanya entri
+         baru yang diumumkan, supaya Telegram tidak menerima entry berulang setiap
+         kali bot memperbarui filled/SL+ pada lock yang sama. */
+      let firstInsert = false;
+      if (scope.channel === 'user') {
+        try {
+          const existing = await env.DB.prepare('SELECT id FROM cloud_signal_locks WHERE id = ?1').bind(id).first();
+          firstInsert = !existing;
+        } catch (e) {}
+      }
       await env.DB.prepare(`
         INSERT INTO cloud_signal_locks (
           id, symbol, tf, direction, entry, sl, tp1, tp2, tp3, sl_plus,
@@ -321,6 +460,20 @@ export async function onRequestPost(context) {
         item.bePlusActive ? 1 : 0, item.filled ? 1 : 0, Number(item.score) || 75,
         issuedAt, JSON.stringify(item), scope.channel === 'sentinel' ? null : scope.email, scope.channel
       ).run();
+
+      if (firstInsert) {
+        const alertLock = {
+          ...item,
+          id,
+          score: Number(item.score) || Number(item.analysis && (item.analysis.confluenceScore || item.analysis.convictionScore)) || 0
+        };
+        const announce = (async () => {
+          const delivered = await announceEntryLock(env, alertLock);
+          if (delivered) await markEntryAnnounced(env, id);
+        })();
+        if (context && typeof context.waitUntil === 'function') context.waitUntil(announce);
+        else await announce;
+      }
     } else {
       // Sentinel boleh menutup lock miliknya sendiri (channel sentinel) sekaligus
       // entri manual owner — tanpa itu, jurnal bot tidak pernah punya hasil akhir.

@@ -1685,7 +1685,10 @@ async function runSentinel() {
 
   // 1. Umumkan entri jurnal manual skor tinggi yang belum pernah dikirim.
   let announced = 0;
-  const announceWindowMs = 2 * 3600 * 1000;
+  // Server sudah mengumumkan entry begitu lock disimpan; ini hanya cadangan bila
+  // pengiriman langsung gagal. Jendela 24 jam = masa hidup lock, supaya cron yang
+  // terlambat berjam-jam tidak lagi melewatkan pengumuman.
+  const announceWindowMs = 24 * 3600 * 1000;
   for (const [, lock] of activeLocks) {
     if (!lock || lock.announcedHighScoreAt) continue;
     if (Number(lock.score) < MIN_SCORE) continue;

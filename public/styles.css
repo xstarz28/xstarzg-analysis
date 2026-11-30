@@ -466,7 +466,10 @@ select option, select optgroup { background: #0f172a; color: #e2e8f0; }
   .front-hero { padding: 34px 14px 22px; }
   .front-hero p { font-size: 13px; }
   .hero-cta-row .btn-primary-glow, .hero-cta-row .btn-secondary-outline { width: 100%; }
-  .topbar { top: 0; padding: 8px 10px; }
+  /* Header workspace TIDAK boleh sticky di HP: ia membungkus 4-5 baris tombol
+     sehingga tingginya ~390px. Dulu sticky top:0 membuat header itu menutupi
+     layar dan konten menggulir di belakangnya (tampak tumpang tindih/nyangkut). */
+  .topbar { position: static; top: auto; padding: 8px 10px; }
   .topbar-modes { order: 3; width: 100%; gap: 5px; }
   #traderSubModeWrap { width: 100%; margin-left: 0 !important; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .mode-btn, .submode-btn { font-size: 10.5px; padding: 6px 9px; flex: 1 1 auto; text-align: center; }
@@ -477,7 +480,7 @@ select option, select optgroup { background: #0f172a; color: #e2e8f0; }
   .tv-chart-box { height: 320px; }
   .live-price-big { font-size: 20px; }
   .asset-title-block h2 { font-size: 14px; }
-  .control-bar { padding: 9px 10px; position: static; }
+  .control-bar { padding: 9px 10px; position: static; top: auto; }
   .control-group { width: 100%; gap: 6px; }
   .control-group .ctrl-input,
   .control-group .ctrl-select,

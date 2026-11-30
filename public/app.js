@@ -125,6 +125,18 @@ function ensureChartSized() {
 }
 function renderSeedCandlesPreview(candles) {
   if (!Array.isArray(candles) || !candles.length) return;
+  /* Jangan pernah menggambar candle milik simbol lain. Saat pindah instrumen,
+     state.candles masih berisi candle lama (mis. BTC ~100.000) selama feed baru
+     dimuat; dulu chart menampilkan skala itu di bawah judul XAU/USD 2.680. */
+  try {
+    var previewSym = (typeof state !== 'undefined' && state && state.symbol) ? state.symbol : '';
+    var previewLast = candles[candles.length - 1];
+    if (previewSym && previewLast && typeof isPriceCompatibleWithSymbol === 'function' &&
+        !isPriceCompatibleWithSymbol(previewLast.close, previewSym)) {
+      if (candleSeries) { try { candleSeries.setData([]); } catch (eClear) {} }
+      return;
+    }
+  } catch (eGuard) {}
   try {
     if (candleSeries && typeof mainSeriesPayload === 'function') {
       candleSeries.setData(mainSeriesPayload(candles));
@@ -1978,7 +1990,10 @@ function computeQuickAnalysis(candles, symbol, tf) {
     entryType: liteEligible ? 'MARKET' : null, lockedSignal: false,
     gating: {
       minScore: 62, minWinRate: 50, score: score,
-      winRate: liteEligible ? (score >= 84 ? 82.5 : 68.0) : 48.0,
+      // Mode ringan tidak punya sampel walk-forward: jangan pernah mengarang
+      // win rate (dulu 82.5/68/48) yang membuat alat ini tampak lebih akurat
+      // daripada buktinya. 0 + weakEvidence = "belum ada bukti".
+      winRate: 0,
       vetoLong: [], vetoShort: [],
       active: liteEligible ? [] : ['LOW_SCORE'],
       htfBias: bull ? 1 : bear ? -1 : 0
@@ -9025,6 +9040,7 @@ function renderBotPerformance() {
   var cards = [
     { label: isEn ? 'Published & decided' : 'Terbit & Diputuskan', value: String(s.total), note: (isEn ? 'signals' : 'sinyal') },
     { label: 'Win Rate', value: s.decided ? s.winRate + '%' : '—', note: s.wins + 'W / ' + s.losses + 'L / ' + s.be + 'BE', col: s.winRate >= 50 ? '#34d399' : '#fb7185' },
+    { label: isEn ? 'TP1 reached' : 'TP1 Tersentuh', value: s.filled && Number.isFinite(s.tp1HitRate) ? s.tp1HitRate + '%' : '—', note: (s.wins + s.be) + (isEn ? ' of ' + s.filled + ' filled' : ' dari ' + s.filled + ' terisi'), col: '#38bdf8' },
     { label: isEn ? 'Average R' : 'Rata-rata R', value: (s.avgR >= 0 ? '+' : '') + s.avgR + 'R', note: (isEn ? 'per signal' : 'per sinyal'), col: s.avgR >= 0 ? '#34d399' : '#fb7185' },
     { label: 'Profit Factor', value: s.profitFactor === null ? '∞' : String(s.profitFactor), note: (s.totalR >= 0 ? '+' : '') + s.totalR + 'R total', col: (s.profitFactor === null || s.profitFactor >= 1) ? '#34d399' : '#fb7185' },
     { label: 'Max Drawdown', value: '-' + s.maxDD + 'R', note: isEn ? 'peak to trough' : 'puncak ke lembah', col: '#f59e0b' }
@@ -9036,9 +9052,14 @@ function renderBotPerformance() {
       '<div style="font-size:10px;color:#64748b;">' + escH(c.note) + '</div></div>';
   }).join('');
   if (note) {
-    note.textContent = isEn
+    var unfilledNote = Number.isFinite(s.expired)
+      ? (isEn
+        ? ' R = +1.1R at TP1, +0.55R when half is booked at TP1 and the rest stops at breakeven, -1R at SL. ' + s.expired + ' setup never filled (expired) and are excluded from win rate.'
+        : ' R = +1.1R di TP1, +0.55R bila separuh ditutup di TP1 dan sisanya stop di break-even, -1R di SL. ' + s.expired + ' setup tidak pernah terisi (kedaluwarsa) dan tidak dihitung dalam win rate.')
+      : '';
+    note.textContent = (isEn
       ? 'Aggregated from every signal the cloud bot actually published and later closed. Losses and invalidations are included; nothing is filtered out.'
-      : 'Dihitung dari seluruh sinyal yang benar-benar diterbitkan bot cloud lalu ditutup. Loss dan invalidasi ikut dihitung; tidak ada yang difilter.';
+      : 'Dihitung dari seluruh sinyal yang benar-benar diterbitkan bot cloud lalu ditutup. Loss dan invalidasi ikut dihitung; tidak ada yang difilter.') + unfilledNote;
   }
 }
 function renderPerformancePage() {
@@ -9752,7 +9773,9 @@ if (document.readyState === 'loading') {
       // Initial workspace entry only: draw a lightweight seed preview without running
       // computeQuantEngine/renderAllVisuals. A timeframe switch retains the prior bars
       // and therefore skips this branch entirely.
-      if (!state.candles || state.candles.length === 0 || (state.lastAnalysis && state.lastAnalysis.symbol !== reqSymbol)) {
+      var staleCandle = state.candles && state.candles.length &&
+        !isPriceCompatibleWithSymbol(state.candles[state.candles.length - 1].close, reqSymbol);
+      if (!state.candles || state.candles.length === 0 || staleCandle || (state.lastAnalysis && state.lastAnalysis.symbol !== reqSymbol)) {
         const seeded = generateSeedCandles(reqSymbol, reqTf);
         if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
         state.candles = seeded.candles;

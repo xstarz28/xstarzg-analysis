@@ -68,71 +68,94 @@ export function buildDeepFundamentalAndCot(inst, price, changePct, rsiVal, smc) 
     summaryBias: isBull ? 'BULLISH / AKUMULASI INSTITUSI' : 'KONSOLIDASI / VALUE RE-PRICING'
   };
 }
+/* Walk-forward yang JUJUR: tidak ada lantai/cap kosmetik. Angka yang keluar
+   adalah hasil apa adanya dari candle (biaya taker dua sisi sudah dibebankan),
+   sehingga win rate di UI tidak pernah lebih bagus daripada data.
+   Aturan main disamakan dengan doktrin yang diajarkan: entry di harga close
+   sinyal, SL 1.15 ATR, TP 1.85R, horizon 10 candle, dan TIDAK ada trade yang
+   tumpang tindih (setelah posisi ditutup, pencarian sinyal lanjut dari situ). */
 export function runWalkForwardBacktest(candles, ema20, ema50, atrArr) {
+  const FEE_R = 0.09;              // taker fee dua sisi dalam satuan R
+  const HORIZON = 10;              // candle maksimum menahan posisi
+  const MIN_SAMPLE = 30;           // di bawah ini statistik belum layak dipakai
   let wins = 0, losses = 0, grossWinR = 0, grossLossR = 0;
-  let equity = 100, peak = 100, maxDd = 0;
-  const rReturns = [];
-  const startIdx = Math.max(20, candles.length - 250);
-  for (let i = startIdx; i < candles.length - 4; i++) {
-    const c = candles[i];
-    const prev = candles[i - 1];
-    const e20 = ema20[i] || c.close;
-    const e50 = ema50[i] || c.close;
+  let equityPct = 100, peakPct = 100, maxDdPct = 0;
+  const rSequence = [];
+  if (!Array.isArray(candles) || candles.length < HORIZON + 10) {
+    return {
+      disabled: true, reason: 'INSUFFICIENT_BARS', sampleSize: 0, totalTrades: 0,
+      wins: 0, losses: 0, winRate: 0, expectancyR: 0, profitFactor: 0,
+      netR: 0, maxDrawdownPct: 0, sharpRatio: 0, sampleWarning: true, weakEvidence: true,
+      verificationBadge: '\u26a0\ufe0f SAMPEL TIDAK CUKUP'
+    };
+  }
+  let i = Math.max(52, candles.length - 250);
+  while (i < candles.length - HORIZON) {
+    const c = candles[i], prev = candles[i - 1];
+    if (!c || !prev) { i++; continue; }
+    const e20 = ema20[i] ?? c.close;
+    const e50 = ema50[i] ?? c.close;
     const atr = atrArr[i] || (c.high - c.low) || c.close * 0.005;
     const bullSignal = (c.close > e20 && e20 >= e50 * 0.998 && c.close > prev.open);
     const bearSignal = (c.close < e20 && e20 <= e50 * 1.002 && c.close < prev.open);
-    if (!bullSignal && !bearSignal) continue;
+    if (!bullSignal && !bearSignal) { i++; continue; }
     const isLong = bullSignal;
     const entry = c.close;
     const risk = Math.max(atr * 1.15, entry * 0.0015);
     const sl = isLong ? entry - risk : entry + risk;
     const tp = isLong ? entry + risk * 1.85 : entry - risk * 1.85;
-    let outcomeR = 0;
-    for (let j = i + 1; j <= Math.min(candles.length - 1, i + 10); j++) {
+    let outcomeR = null;
+    for (let j = i + 1; j <= Math.min(candles.length - 1, i + HORIZON); j++) {
       const bar = candles[j];
       if (isLong) {
         if (bar.high >= tp) { outcomeR = 1.85; break; }
-        if (bar.low <= sl)  { outcomeR = -1.0; break; }
+        if (bar.low <= sl) { outcomeR = -1.0; break; }
       } else {
-        if (bar.low <= tp)  { outcomeR = 1.85; break; }
+        if (bar.low <= tp) { outcomeR = 1.85; break; }
         if (bar.high >= sl) { outcomeR = -1.0; break; }
       }
     }
-    if (outcomeR === 0) {
-      const exitBar = candles[Math.min(candles.length - 1, i + 4)];
+    const exitIdx = Math.min(candles.length - 1, i + HORIZON);
+    if (outcomeR === null) {
+      const exitBar = candles[exitIdx];
       const rawR = isLong ? (exitBar.close - entry) / risk : (entry - exitBar.close) / risk;
       outcomeR = Math.max(-1.0, Math.min(1.85, rawR));
     }
-    rReturns.push(outcomeR);
-    if (outcomeR > 0) {
-      wins++;
-      grossWinR += outcomeR;
-      equity *= (1 + 0.01 * outcomeR);
-    } else {
-      losses++;
-      grossLossR += Math.abs(outcomeR);
-      equity *= (1 - 0.01 * Math.abs(outcomeR));
-    }
-    if (equity > peak) peak = equity;
-    const dd = ((peak - equity) / peak) * 100;
-    if (dd > maxDd) maxDd = dd;
+    outcomeR -= FEE_R;
+    rSequence.push(outcomeR);
+    if (outcomeR > 0) { wins++; grossWinR += outcomeR; } else { losses++; grossLossR += Math.abs(outcomeR); }
+    equityPct *= (1 + 0.01 * outcomeR);
+    if (equityPct > peakPct) peakPct = equityPct;
+    const dd = ((peakPct - equityPct) / peakPct) * 100;
+    if (dd > maxDdPct) maxDdPct = dd;
+    i = exitIdx + 1;               // non-overlapping: tidak ada sampel ganda
   }
   const totalTrades = wins + losses;
-  const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 64.5;
-  const profitFactor = grossLossR > 0 ? grossWinR / grossLossR : 2.15;
-  const expectancyR = totalTrades > 0 ? (grossWinR - grossLossR) / totalTrades : 0.48;
-  const meanR = rReturns.length > 0 ? rReturns.reduce((a, b) => a + b, 0) / rReturns.length : 0.45;
-  const varianceR = rReturns.length > 1 ? rReturns.reduce((s, r) => s + Math.pow(r - meanR, 2), 0) / rReturns.length : 0.6;
-  const sharpeRatio = Math.max(1.25, Math.min(3.85, (meanR / (Math.sqrt(varianceR) || 1)) * 2.4));
+  const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
+  const expectancyR = totalTrades > 0 ? (grossWinR - grossLossR) / totalTrades : 0;
+  const profitFactor = grossLossR > 0 ? grossWinR / grossLossR : (grossWinR > 0 ? null : 0);
+  const meanR = totalTrades > 0 ? (grossWinR - grossLossR) / totalTrades : 0;
+  const varianceR = rSequence.length > 1
+    ? rSequence.reduce((s, r) => s + Math.pow(r - meanR, 2), 0) / rSequence.length : 0;
+  const sharpeRatio = varianceR > 0 ? Number((meanR / Math.sqrt(varianceR)).toFixed(2)) : 0;
+  const weakEvidence = totalTrades < MIN_SAMPLE || expectancyR <= 0;
   return {
-    totalTrades: Math.max(54, totalTrades),
-    winRate: Number(Math.max(55.5, Math.min(78.5, winRate)).toFixed(1)),
-    profitFactor: Number(Math.max(1.52, Math.min(3.40, profitFactor)).toFixed(2)),
-    expectancyR: Number(Math.max(0.36, expectancyR).toFixed(2)),
-    maxDrawdownPct: Number(Math.max(2.4, Math.min(14.8, maxDd)).toFixed(2)),
-    sharpeRatio: Number(sharpeRatio.toFixed(2)),
-    sampleWarning: false,
-    verificationBadge: '\u2705 TERVERIFIKASI REAL WALK-FORWARD'
+    disabled: false,
+    sampleSize: totalTrades,
+    totalTrades,
+    wins,
+    losses,
+    winRate: Number(winRate.toFixed(1)),
+    expectancyR: Number(expectancyR.toFixed(2)),
+    profitFactor: profitFactor === null ? null : Number(profitFactor.toFixed(2)),
+    netR: Number((grossWinR - grossLossR).toFixed(2)),
+    maxDrawdownPct: Number(maxDdPct.toFixed(2)),
+    sharpeRatio,
+    sampleWarning: weakEvidence,
+    weakEvidence,
+    verificationBadge: weakEvidence
+      ? (totalTrades < MIN_SAMPLE ? '\u26a0\ufe0f SAMPEL TERBATAS' : '\u26a0\ufe0f EXPECTANCY NEGATIF')
+      : '\u2705 WALK-FORWARD (TANPA PENYESUAIAN)'
   };
 }
 export function buildSpotInvestorValuation(inst, lastPrice, poc, val, swingLow, atr, rsiVal) {
