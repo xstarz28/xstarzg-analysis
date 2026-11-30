@@ -1423,6 +1423,37 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     : (livePrice >= effectiveSl || (!sameBarAsSlPlus && !sameBarAsFill && lastBar.high >= effectiveSl));
 
   if (slHit) {
+    /* Koreksi bias rekam jejak: cron sering terlambat berjam-jam, sehingga TP1
+       bisa tersentuh di antara dua run dan yang terlihat hanya SL pada candle
+       terakhir. Sebelum mencatat SL, putar ulang candle sejak posisi terisi;
+       bila TP1 terjadi lebih dulu, hasil yang dicatat adalah TP_HIT (jujur),
+       bukan SL yang menyesatkan calon pembeli alat ini. */
+    const replayPrior = replayFilledLockOutcome(activeLock, candles);
+    if (replayPrior && replayPrior.status === 'TP_HIT' &&
+        replayPrior.barTime < (lastBar ? lastBar.time : Infinity)) {
+      console.log(`  [${sym} ${tf}] 🧾 Replay: TP1 tercapai lebih dulu pada ${formatP(replayPrior.price, sym)} — dicatat TP_HIT, bukan SL.`);
+      const replayMsg =
+        `🎉 <b>[XSTARZG 24/7 CLOUD — TAKE PROFIT 1 TERCAPAI!]</b>\n\n` +
+        `Aset: <b>${sym}</b> (${activeLock.tf})\n` +
+        `Arah: <b>${isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT'}</b>\n` +
+        `Titik Entry: <b>${formatP(entry, sym)}</b>\n` +
+        `Target TP1: <b>${formatP(Number(activeLock.tp1), sym)} TERPENUHI!</b>\n\n` +
+        `💰 <i>Tutup 50% lot di TP1 dan geser Stop Loss ke BE+ untuk sisa posisi.</i>`;
+      await sendFn(replayMsg);
+      await syncJournalToCloud({
+        action: 'record_outcome',
+        outcome: {
+          id: activeLock.id,
+          symbol: sym,
+          tf: activeLock.tf,
+          status: 'TP_HIT',
+          reason: 'TP1 tercapai lebih dulu sebelum candle SL (terverifikasi replay candle)',
+          at: Number(replayPrior.at) * 1000
+        }
+      });
+      delete cache.slPlusLocks[lockKey];
+      return;
+    }
     const isBeExit = wasAlertedSlPlus;
     console.log(`  [${sym} ${tf}] ${isBeExit ? '🛡️ Posisi terselamatkan SL+ BE+ (0-Risk)' : '❌ Posisi menyentuh Stop Loss'} (${formatP(effectiveSl, sym)}). Pengawasan selesai.`);
 
@@ -1506,6 +1537,48 @@ function tfEvidenceLine(td) {
     const mark = !r.available ? '—' : r.bias === 'BULLISH' ? '▲' : r.bias === 'BEARISH' ? '▼' : '◆';
     return r.id + ' ' + mark;
   }).join(' • ');
+}
+
+/* ==================== REPLAY CANDLE SEJAK TERISI ====================
+   Sentinel GitHub hanya berjalan ketika cron diizinkan GitHub (nyatanya tiap
+   4-8 jam). Dulu setiap run hanya memeriksa candle TERAKHIR, sehingga:
+     • TP1 yang tersentuh lalu harga kembali -> tidak pernah terlihat,
+     • harga yang sudah jauh di bawah SL -> langsung dicatat SL_HIT,
+   dan rekam jejak jadi bias ke arah SL (win rate tampak jauh lebih buruk dari
+   mekanika sebenarnya). Fungsi ini memutar ulang SEMUA candle sejak posisi
+   terisi secara kronologis dan melaporkan kejadian pertama yang benar-benar
+   terjadi. SL+ (BE) dihormati bila sudah pernah diaktifkan. */
+export function replayFilledLockOutcome(lock, candles) {
+  if (!lock || !lock.filled) return null;
+  const isLong = String(lock.direction).toUpperCase() === 'LONG';
+  const entry = Number(lock.entry);
+  const sl = Number(lock.sl);
+  const tp1 = Number(lock.tp1);
+  if (!Number.isFinite(entry) || !Number.isFinite(sl) || !Number.isFinite(tp1)) return null;
+  const effectiveSl = (Number.isFinite(Number(lock.slPlus)) && (lock.notifiedSlPlus || lock.bePlusActive || lock.slPlusAlerted))
+    ? Number(lock.slPlus) : sl;
+  const startTime = Number(lock.fillBarTime || lock.anchorClosedTime || lock.created || 0);
+  const bars = (Array.isArray(candles) ? candles : [])
+    .filter(c => c && Number.isFinite(Number(c.time)) && c.time >= startTime)
+    .sort((a, b) => a.time - b.time);
+  for (const bar of bars) {
+    const high = Number(bar.high), low = Number(bar.low);
+    if (!Number.isFinite(high) || !Number.isFinite(low)) continue;
+    const tpTouched = isLong ? high >= tp1 : low <= tp1;
+    const slTouched = isLong ? low <= effectiveSl : high >= effectiveSl;
+    // Urutan sama dengan pemantauan live: TP dievaluasi lebih dulu pada bar yang sama.
+    if (tpTouched) return { status: 'TP_HIT', at: bar.time, price: tp1, barTime: bar.time };
+    if (slTouched) {
+      const beExit = effectiveSl !== sl;
+      return {
+        status: beExit ? 'BE_SAVED' : 'SL_HIT',
+        at: bar.time,
+        price: effectiveSl,
+        barTime: bar.time
+      };
+    }
+  }
+  return null;
 }
 
 async function loadCandles(inst) {
