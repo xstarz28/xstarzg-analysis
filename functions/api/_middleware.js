@@ -45,22 +45,20 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
   const windowMs = windowSec * 1000;
   const slot = Math.floor(nowMs / windowMs);
   let row = null;
+  let changes = 0;
   try {
     await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
     // Dua langkah deterministik: naikkan bila masih jendela yang sama, selain itu mulai dari 1.
     const bumped = await db.prepare('UPDATE rate_limit SET count = count + 1 WHERE key = ?1 AND slot = ?2')
       .bind(key, slot)
       .run();
-    const changes = Number((bumped && (bumped.meta ? bumped.meta.changes : bumped.changes)) || 0);
+    changes = Number((bumped && (bumped.meta ? bumped.meta.changes : bumped.changes)) || 0);
     if (!changes) {
       await db.prepare('INSERT INTO rate_limit (key, slot, count) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET slot = ?2, count = 1')
         .bind(key, slot)
         .run();
     }
     row = await db.prepare('SELECT slot, count FROM rate_limit WHERE key = ?1').bind(key).first();
-    if (typeof globalThis !== 'undefined') {
-      globalThis.__rateDebug = { slot, changes, rowSlot: row ? Number(row.slot) : null, count: row ? Number(row.count) : null };
-    }
     if (row && Number(row.slot) === slot && Number(row.count) > max) {
       return {
         blocked: true,
@@ -77,7 +75,12 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
     // DB bermasalah: jangan blokir pengguna, tetapi laporkan sebabnya lewat header.
     return { blocked: false, limit: max, count: null, error: String((e && e.message) || e).slice(0, 120) };
   }
-  return { blocked: false, limit: max, count: row ? Number(row.count) : null, debug: globalThis.__rateDebug || null };
+  return {
+    blocked: false,
+    limit: max,
+    count: row ? Number(row.count) : null,
+    debug: { slot, changes, rowSlot: row ? Number(row.slot) : null }
+  };
 }
 
 export async function checkRateLimit(options) {
@@ -124,7 +127,7 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
   try {
     const limited = await exceeded(context, url);
-    if (limited && (limited.blocked || limited.limit)) {
+    if (limited && limited.blocked) {
       return Response.json(
         { ok: false, error: 'Terlalu banyak permintaan dari jaringan ini. Coba lagi sebentar.', retryAfter: limited.retryAfter },
         {
@@ -134,7 +137,6 @@ export async function onRequest(context) {
             'Retry-After': String(limited.retryAfter || 30),
             'X-RateLimit-Limit': String(limited.limit),
             'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Debug': JSON.stringify({ limit: limited.limit, count: limited.count, debug: limited.debug || null }),
             'X-Content-Type-Options': 'nosniff'
           }
         }
