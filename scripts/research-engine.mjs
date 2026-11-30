@@ -62,7 +62,7 @@ function summarize(name, s) {
 
 /* Simulasi produksi: entry limit, SL+ di 38% jarak TP (lalu BE), TP di level
    yang diberikan. tfSec dipakai untuk masa berlaku order 24 jam. */
-function simulate({ direction, entry, sl, tp }, candles, i, tfSec, horizonBars) {
+function simulate({ direction, entry, sl, tp }, candles, i, tfSec, horizonBars, beAt = 0.38) {
   const isLong = direction === 'LONG';
   const risk = Math.abs(entry - sl);
   if (!(risk > 0) || !Number.isFinite(entry) || !Number.isFinite(sl) || !Number.isFinite(tp)) return null;
@@ -79,11 +79,13 @@ function simulate({ direction, entry, sl, tp }, candles, i, tfSec, horizonBars) 
   }
   if (!filled) return { status: 'EXPIRED', tpR };
   let alerted = false;
-  const trigger = isLong ? entry + 0.38 * (tp - entry) : entry - 0.38 * (entry - tp);
+  const trigger = beAt > 0
+    ? (isLong ? entry + beAt * (tp - entry) : entry - beAt * (entry - tp))
+    : null;
   const endBar = Math.min(candles.length - 1, entryBar + horizonBars);
   for (let k = entryBar + 1; k <= endBar; k++) {
     const b = candles[k];
-    if (!alerted) {
+    if (!alerted && trigger !== null) {
       const reached = isLong ? b.high >= trigger : b.low <= trigger;
       if (reached) alerted = true;
     }
@@ -103,9 +105,13 @@ async function main() {
     engine_base: stats(),
     engine_tp1R: stats(),
     engine_regime: stats(),
-    engine_score85: stats()
+    engine_score85: stats(),
+    engine_sl_asli: stats(),
+    engine_score85_sl_asli: stats(),
+    engine_score90_sl_asli: stats()
   };
   const rows = [];
+  const seriesCandidate = [];
   const started = Date.now();
 
   for (const symbol of SYMBOLS) {
@@ -148,6 +154,16 @@ async function main() {
           variants.engine_score85.signals++;
           tally(variants.engine_score85, base);
         }
+        // Tanpa pemindahan SL ke BE: biarkan SL asli bekerja sampai TP/SL.
+        const noBe = simulate({ direction: dir, entry: L.entry, sl: L.sl, tp: L.tp1 }, candles, i, tfSec, horizonBars, 0);
+        if (noBe) { variants.engine_sl_asli.signals++; tally(variants.engine_sl_asli, noBe); }
+        if (score >= 85 && noBe) { variants.engine_score85_sl_asli.signals++; tally(variants.engine_score85_sl_asli, noBe); }
+        if (score >= 90 && noBe) { variants.engine_score90_sl_asli.signals++; tally(variants.engine_score90_sl_asli, noBe); }
+        if (score >= 85 && noBe) {
+          const mid = Math.floor((260 + candles.length) / 2);
+          const half = i < mid ? 'first' : 'second';
+          seriesCandidate.push({ symbol, interval, half, r: noBe.status === 'CANCELLED' || noBe.status === 'EXPIRED' || noBe.status === 'OPEN' ? null : noBe.r - FEE_R });
+        }
       }
       const partial = summarize(`${symbol} ${interval}`, variants.engine_base);
       console.log(`  · ${symbol} ${interval}: sinyal=${partial.signals} terisi=${partial.fills} TP=${partial.tp} BE=${partial.be} SL=${partial.sl}`);
@@ -160,6 +176,26 @@ async function main() {
     console.log(`${name.padEnd(14)} sinyal=${String(r.signals).padStart(4)} isi=${String(r.fills).padStart(4)} TP=${String(r.tp).padStart(3)} BE=${String(r.be).padStart(3)} SL=${String(r.sl).padStart(3)} WR=${String(r.winRate).padStart(5)}% TP1=${String(r.tp1Rate).padStart(5)}% exp=${String(r.expectancyR).padStart(7)}R total=${String(r.totalR).padStart(7)}R avgTP=${r.avgTpR}R`);
     rows.push(r);
   }
+  // Validasi kandidat: skor >= 85 TANPA pemindahan BE dini, dipecah per paruh data.
+  const agg = (list) => {
+    const filled = list.filter(x => x.r !== null);
+    const total = filled.reduce((a, b) => a + b.r, 0);
+    return { n: filled.length, exp: filled.length ? total / filled.length : 0, total };
+  };
+  console.log('\n=== VALIDASI KANDIDAT (skor>=85, SL asli tanpa BE dini) ===');
+  const halves = ['first', 'second'];
+  for (const half of halves) {
+    const a = agg(seriesCandidate.filter(x => x.half === half));
+    console.log(`paruh ${half.padEnd(7)} trades=${String(a.n).padStart(4)} exp=${a.exp.toFixed(3)}R total=${a.total.toFixed(1)}R`);
+  }
+  const seriesKeys = [...new Set(seriesCandidate.map(x => `${x.symbol} ${x.interval}`))];
+  let positiveSeries = 0;
+  for (const key of seriesKeys) {
+    const [symbol, interval] = key.split(' ');
+    const a = agg(seriesCandidate.filter(x => x.symbol === symbol && x.interval === interval));
+    if (a.n >= 10 && a.exp > 0) positiveSeries++;
+  }
+  console.log(`seri dengan expectancy positif (min 10 trade): ${positiveSeries}/${seriesKeys.length}`);
   return rows;
 }
 
