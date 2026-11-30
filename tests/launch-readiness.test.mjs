@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const read = (rel) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+
+test('halaman legal lengkap dan bisa diakses dari seluruh situs', () => {
+  const html = read('public/legal/index.html');
+  const js = read('public/legal/legal.js');
+  ['terms', 'privacy', 'refund', 'risk', 'contact'].forEach((id) => {
+    assert.match(html, new RegExp(`id="legal-${id}"`), `bagian ${id} harus ada`);
+  });
+  // Dua bahasa harus berisi kelima bagian yang sama.
+  ['id', 'en'].forEach((lang) => {
+    const block = js.split(`    ${lang}: {`)[1] || '';
+    ['terms', 'privacy', 'refund', 'risk', 'contact', 'note'].forEach((key) => {
+      assert.match(block, new RegExp(`${key}: \\[`), `bagian ${key} pada bahasa ${lang} harus ada`);
+    });
+  });
+  assert.match(html, /noindex|canonical/);
+  assert.match(read('public/sitemap.xml'), /\/legal\//);
+  ['public/funding/index.html', 'public/risk/index.html', 'public/fundamentals/index.html'].forEach((page) => {
+    assert.match(read(page), /href="\/legal\//, `${page} harus menautkan halaman legal`);
+  });
+});
+
+test('alur pembayaran menampilkan syarat, pengembalian dana, dan risiko', () => {
+  const html = read('public/index.html');
+  assert.match(html, /href="\/legal\/#terms"/);
+  assert.match(html, /href="\/legal\/#refund"/);
+  assert.match(html, /href="\/legal\/#risk"/);
+  assert.match(html, /3 hari sejak pembayaran terverifikasi/);
+  // Harga di markup dan di server harus sama.
+  const markupPrice = Number((html.match(/id="vipPriceLabel"[^>]*>\$([0-9.]+)/) || [])[1]);
+  const serverPrice = Number((read('functions/lib/auth.js').match(/VIP_PRICE_USDT\s*=\s*([0-9.]+)/) || [])[1]);
+  assert.equal(markupPrice, serverPrice, 'harga di UI harus sama dengan harga faktur server');
+});
+
+test('health check melaporkan kesiapan tanpa membocorkan rahasia', async () => {
+  const mod = await import('../functions/api/health.js');
+  const env = {
+    DB: null,
+    JWT_SECRET: 'super-rahasia-jwt',
+    GOOGLE_CLIENT_ID: 'client-id-public',
+    TELEGRAM_BOT_TOKEN: '123:token-rahasia'
+  };
+  const res = await mod.onRequestGet({ env });
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.ready, false, 'tanpa DB situs belum siap');
+  assert.ok(body.missing.includes('DB'));
+  assert.equal(body.checks.db, 'missing');
+  assert.equal(body.checks.jwt, 'configured');
+  const raw = JSON.stringify(body);
+  assert.doesNotMatch(raw, /super-rahasia-jwt/);
+  assert.doesNotMatch(raw, /token-rahasia/);
+});
+
+test('pembatas laju membagi endpoint mahal dengan kuota ketat', async () => {
+  const mod = await import('../functions/api/_middleware.js');
+  const dex = mod.limitFor('/api/dex/analysis');
+  const fund = mod.limitFor('/api/market/fundamentals');
+  const bg = mod.limitFor('/api/market/ohlcv');
+  const other = mod.limitFor('/api/news');
+  assert.ok(dex.max <= 30, 'endpoint DEX harus dibatasi ketat');
+  assert.ok(fund.max <= 20, 'fundamental memanggil SEC, batas harus ketat');
+  assert.ok(bg.max > fund.max, 'OHLCV cache-friendly boleh lebih longgar');
+  assert.equal(other.label, 'default');
+  assert.ok(other.max >= 60);
+});
