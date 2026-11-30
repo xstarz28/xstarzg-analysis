@@ -934,19 +934,12 @@
         <button type="button" id="btnCloseGoogleModal" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">&times;</button>
       </div>
       <p style="margin:0 0 14px;font-size:12.5px;color:#94a3b8;" data-i18n="ui.gDesc">
-        Masukkan alamat email Google Anda untuk mengaktifkan sesi analisis & kuota instrumen Anda.
+        Masuk dengan akun Google Anda untuk mengaktifkan sesi analisis & kuota instrumen. Identitas diverifikasi server; mengetik email saja tidak lagi membuat sesi.
       </p>
-      <div style="margin-bottom:12px;">
-        <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;" data-i18n="ui.gEmailLbl">Alamat Email Google</label>
-        <input type="email" id="googleEmailInput" class="ctrl-input" placeholder="nama@gmail.com" style="width:100%;padding:10px 12px;" />
-      </div>
-      <div style="margin-bottom:18px;">
-        <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;" data-i18n="ui.gNameLbl">Nama Tampilan (Opsional)</label>
-        <input type="text" id="googleNameInput" class="ctrl-input" placeholder="Trader / Investor" data-i18n-ph="ui.gNamePh" style="width:100%;padding:10px 12px;" />
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <div id="googleGsiMountModal" style="display:flex;justify-content:center;margin-bottom:12px;min-height:44px;"></div>
+      <div id="googleGsiNoteModal" class="hidden" style="font-size:11.5px;color:#fbbf24;line-height:1.5;margin-bottom:10px;"></div>
+      <div style="display:flex;justify-content:flex-end;">
         <button type="button" id="btnCancelGoogleModal" class="btn-secondary-outline" style="padding:9px 16px;font-size:12.5px;" data-i18n="ui.gCancel">Batal</button>
-        <button type="button" id="btnSubmitGoogleEmail" class="btn-primary-glow" style="padding:9px 18px;font-size:12.5px;" data-i18n="ui.gSubmit">Lanjutkan & Masuk</button>
       </div>
       <div id="googleAuthError" style="font-size:12px;color:#f43f5e;margin-top:10px;min-height:14px;"></div>
       <!-- Jalur OWNER sengaja DISEMBUNYIKAN dari UI publik: hanya muncul lewat

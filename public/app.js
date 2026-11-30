@@ -8151,11 +8151,11 @@ function bindUiEvents() {
   bind('btnBrandLogoHome', function () { showScreen('front'); });
   bind('btnTriggerGooglePopup', function () {
     var gm = $id('googleAuthModal');
-    if (gm) {
-      gm.classList.remove('hidden');
-      var inp = $id('googleEmailInput');
-      if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 80);
-    }
+    if (gm) gm.classList.remove('hidden');
+    /* Modal ini hanya berisi tombol Google yang diverifikasi server. Jalur
+       "ketik email + nama" sudah dihapus: dulu ia membuat sesi FREE palsu di
+       browser (tanpa verifikasi), lalu seluruh panggilan API ditolak 401. */
+    try { startGoogleSignIn(); } catch (e) {}
   });
   bind('btnInstantPreview', function () {
     state.user = { email: 'guest@xstarzg.local', name: T('ui.guestName', 'Tamu'), tier: 'GUEST' };
@@ -8177,37 +8177,10 @@ function bindUiEvents() {
   var closeGoogle = function () { var gm = $id('googleAuthModal'); if (gm) gm.classList.add('hidden'); };
   bind('btnCloseGoogleModal', closeGoogle);
   bind('btnCancelGoogleModal', closeGoogle);
-  bind('btnSubmitGoogleEmail', function () {
-    var emailEl = $id('googleEmailInput');
-    var nameEl = $id('googleNameInput');
-    var email = (emailEl && emailEl.value || '').trim().toLowerCase();
-    if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) {
-      if (emailEl) { emailEl.style.borderColor = '#f43f5e'; emailEl.focus(); }
-      setTxt('googleAuthError', T('ui.gErrInvalid', 'Masukkan alamat Google yang valid (cth: nama@gmail.com)'));
-      return;
-    }
-    if (emailEl) emailEl.style.borderColor = '#334155';
-    var name = (nameEl && nameEl.value || '').trim() || email.split('@')[0];
-    // Semua jalur login Google publik = FREE. Tier OWNER_VIP hanya dari server:
-    // jalur Owner terpisah (email + kode rahasia) divalidasi /api/auth/owner.
-    var tier = 'FREE';
-    var prevP = loadSession();
-    var prev = prevP && prevP.user ? prevP.user : null;
-    state.user = {
-      email: email, name: name.charAt(0).toUpperCase() + name.slice(1), tier: tier,
-      vipUntil: (prev && prev.email === email) ? prev.vipUntil : null
-    };
-    if (prev && prev.email === email && prev.tier === 'VIP' && prev.vipUntil && Date.now() < prev.vipUntil) {
-      state.user.tier = 'VIP';
-    }
-    saveSession();
-    closeGoogle();
-    enterWorkspace();
-    // v2026.66: terbitkan sesi JWT server sunyi-2 (dibutuhkan untuk verifikasi
-    // pembayaran VIP yang mengikat identitas). Gagal jaringan = ditoleransi,
-    // akan dicoba ulang otomatis saat user menekan tombol verifikasi.
-    try { ensureAuthToken().then(function () { updateUserUi(); }).catch(function () {}); } catch (e) {}
-  });
+  /* Handler `btnSubmitGoogleEmail` DIHAPUS. Tombol lama itu hanya memvalidasi
+     format email di browser lalu menyusun state.user sendiri — sesi tanpa bukti
+     identitas yang tidak diakui server (/api/auth/register kini 401). Satu-satunya
+     jalan masuk publik sekarang Google Identity Services di bawah. */
   /* ---- Jalur khusus OWNER: email + kode rahasia, divalidasi penuh di server ----
      Toggle blok owner sengaja HANYA ditangani delegated click guard di bagian atas
      berkas. Dulu id yang sama juga di-bind di sini, sehingga satu tap men-toggle
@@ -10063,6 +10036,11 @@ if (document.readyState === 'loading') {
     if (n) { n.textContent = msg; n.classList.remove('hidden'); }
   }
 
+  function showModalNote(msg) {
+    var n = byId('googleGsiNoteModal');
+    if (n) { n.textContent = msg; n.classList.remove('hidden'); }
+  }
+
   function acceptSession(d) {
     if (!d || !d.ok || !d.user) return;
     state.user = {
@@ -10098,11 +10076,12 @@ if (document.readyState === 'loading') {
     fetch('/api/auth/config', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (cfg) {
-        var mount = byId('googleGsiMount');
+        var mounts = [byId('googleGsiMount'), byId('googleGsiMountModal')].filter(Boolean);
         var legacy = byId('btnTriggerGooglePopup');
         if (!cfg || !cfg.googleClientId) {
           if (legacy) legacy.classList.add('hidden');
           showNote('Sign in with Google belum dikonfigurasi di server (GOOGLE_CLIENT_ID kosong). Login dinonaktifkan; Owner tetap bisa masuk lewat jalur khusus.');
+          showModalNote('Sign in with Google belum dikonfigurasi di server. Log in dinonaktifkan sementara.');
           revealOwnerPath();
           return;
         }
@@ -10124,14 +10103,17 @@ if (document.readyState === 'loading') {
               }).catch(function () { showNote('Koneksi ke server otentikasi gagal. Coba lagi.'); });
             }
           });
-          if (mount) {
-            window.google.accounts.id.renderButton(mount, {
-              theme: 'filled_black', size: 'large', text: 'continue_with',
-              shape: 'pill', width: 320, logo_alignment: 'center'
-            });
+          for (var mi = 0; mi < mounts.length; mi++) {
+            try {
+              window.google.accounts.id.renderButton(mounts[mi], {
+                theme: 'filled_black', size: 'large', text: 'continue_with',
+                shape: 'pill', width: 320, logo_alignment: 'center'
+              });
+            } catch (eRender) {}
           }
         }).catch(function () {
           showNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
+          showModalNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
         });
       })
       .catch(function () {});
