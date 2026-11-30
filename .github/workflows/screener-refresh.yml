@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'public/**'
+      - 'functions/**'
       - 'scripts/build-screener.mjs'
       - '.github/workflows/screener-refresh.yml'
   workflow_dispatch:
