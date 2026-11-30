@@ -134,6 +134,7 @@ export async function onRequest(context) {
             'Retry-After': String(limited.retryAfter || 30),
             'X-RateLimit-Limit': String(limited.limit),
             'X-RateLimit-Remaining': '0',
+            'X-RateLimit-Debug': JSON.stringify({ limit: limited.limit, count: limited.count, debug: limited.debug || null }),
             'X-Content-Type-Options': 'nosniff'
           }
         }
