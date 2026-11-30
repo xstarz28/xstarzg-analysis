@@ -55,6 +55,7 @@
   .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .sym { font-weight: 700; }
   .sub { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .only-sm { display: none; }
   .pos { color: var(--pos); font-weight: 700; }
   .neg { color: var(--neg); font-weight: 700; }
   .muted { color: var(--muted); }
@@ -79,7 +80,8 @@
     body { padding: 14px 10px 44px; }
     .brand h1 { font-size: 16.5px; }
     .brand p { font-size: 11.5px; }
-    .col-7d { display: none; }
+    .col-7d, .col-next { display: none; }
+    .only-sm { display: block; font-size: 10.5px; color: #64748b; margin-top: 1px; }
     table { min-width: 0; font-size: 12.5px; }
     thead th { padding: 8px 8px; font-size: 9.5px; letter-spacing: .5px; }
     tbody td { padding: 9px 8px; }
@@ -127,7 +129,7 @@
             <th class="num">Funding 8 jam</th>
             <th class="num">Estimasi APR</th>
             <th class="num col-7d">Rata-rata 7 hari</th>
-            <th class="num">Feedback berikutnya</th>
+            <th class="num col-next">Feedback berikutnya</th>
             <th>Riwayat 7 hari</th>
           </tr>
         </thead>

@@ -114,11 +114,12 @@
     body.innerHTML = sorted.map(function (row) {
       var tone = row.apr >= 0 ? 'pos' : 'neg';
       return '<tr>' +
-        '<td><span class="sym">' + row.symbol + '</span><span class="sub">' + row.inst + '</span></td>' +
+        '<td><span class="sym">' + row.symbol + '</span><span class="sub">' + row.inst + '</span>' +
+          '<span class="sub only-sm" data-next="' + (Number.isFinite(row.nextAt) ? row.nextAt : '') + '">Funding ' + countdown(row.nextAt) + '</span></td>' +
         '<td class="num ' + tone + '">' + ratePct(row.rate) + '</td>' +
         '<td class="num ' + tone + '">' + pct(row.apr) + '</td>' +
         '<td class="num col-7d ' + (row.avg7dApr >= 0 ? 'pos' : 'neg') + '">' + pct(row.avg7dApr) + '</td>' +
-        '<td class="num muted" data-next="' + (Number.isFinite(row.nextAt) ? row.nextAt : '') + '">' + countdown(row.nextAt) + '</td>' +
+        '<td class="num muted col-next" data-next="' + (Number.isFinite(row.nextAt) ? row.nextAt : '') + '">' + countdown(row.nextAt) + '</td>' +
         '<td>' + sparkline(row.history) + '</td>' +
         '</tr>';
     }).join('');
@@ -134,7 +135,9 @@
     var cells = document.querySelectorAll('[data-next]');
     for (var i = 0; i < cells.length; i++) {
       var raw = Number(cells[i].getAttribute('data-next'));
-      if (Number.isFinite(raw) && raw > 0) cells[i].textContent = countdown(raw);
+      if (!Number.isFinite(raw) || raw <= 0) continue;
+      var prefix = cells[i].classList.contains('only-sm') ? 'Funding ' : '';
+      cells[i].textContent = prefix + countdown(raw);
     }
   }
 
