@@ -119,10 +119,11 @@ function ensureChartSized() {
     var h = el.clientHeight || 0;
     if (w < 40) return;
     var cv = el.querySelector('canvas');
-    var cvW = cv ? (cv.clientWidth || 0) : 0;
-    /* Kanvas yang lebih sempit dari kontainer membuat chart tampak terpotong dan
-       sisanya kosong; bandingkan lebarnya, bukan hanya cek nol. */
-    if (!cv || cv.width === 0 || cv.height === 0 || Math.abs(cvW - w) > 2) {
+    /* Sengaja hanya cek kanvas nol: lebar kanvas pane selalu lebih kecil dari
+       kontainer sebesar sumbu harga (~60px), jadi membandingkan keduanya akan
+       memicu applyOptions berulang tanpa perbaikan. Perubahan lebar ditangani
+       ResizeObserver di initChart(). */
+    if (!cv || cv.width === 0 || cv.height === 0) {
       chartInstance.applyOptions({ width: w, height: h || 470 });
     }
   } catch (e) {}
