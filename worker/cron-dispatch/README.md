@@ -86,10 +86,18 @@ npx wrangler@3 secret put TRIGGER_KEY
 - Cron Trigger gratis.
 - Run GitHub memakai repo publik: tanpa biaya menit.
 
-## Setelah aktif
+## Status
 
-Kurangi jadwal GitHub `*/5` di `market-sentinel.yml` menjadi cadangan (mis.
-`7 * * * *`) supaya tidak dobel-dispatch dan tidak menumpuk di antrean.
+Aktif sejak 2026-12-01 (Worker `xstarzg-cron`, Cron Trigger `*/5 * * * *`).
+Terverifikasi berturut-turut pada 05:35, 05:40, 05:45 UTC — jarak 5,0 menit,
+semua `success`. Jadwal `schedule:` di `market-sentinel.yml` sudah diturunkan
+menjadi `7 * * * *` (cadangan per jam) supaya tidak dobel-dispatch.
+
+Catatan penting saat memasang: header `user-agent` **wajib** dikirim ke
+`api.github.com`. GitHub menjawab `403` untuk permintaan tanpa User-Agent dan
+memeriksanya sebelum token dibaca, sedangkan `fetch` di Workers tidak menambah
+header itu sendiri — gejalanya sangat mirip "token kurang izin" padahal token
+benar.
 
 ## Kalau macet di dashboard Cloudflare
 

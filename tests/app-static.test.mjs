@@ -431,7 +431,8 @@ chk('Cloud Sentinel hanya memantau posisi manual aktif dan tidak melakukan disco
   sentinelScript.includes('const monitorTargets = activeLocks.map') &&
   sentinelScript.includes('WATCHLIST.find(inst => inst.sym === lock.symbol && inst.tf === lock.tf)') &&
   sentinelWorkflow.includes('XStarZG 24/7 Manual Position Monitor') &&
-  sentinelWorkflow.includes("cron: '*/5 * * * *'") &&
+  sentinelWorkflow.includes("cron: '7 * * * *'") &&
+  sentinelWorkflow.includes('workflow_dispatch:') &&
   sentinelWorkflow.includes('TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}') &&
   sentinelWorkflow.includes('TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}'));
 chk('kredensial Sentinel tidak di-hardcode dan hanya dibaca dari environment secret',
@@ -510,7 +511,8 @@ chk('endpoint otentikasi & deep-link telegram vip serta webhook proteksi orang l
 
 chk('market sentinel hanya berjalan via cron/manual, bukan setiap push kode',
   !sentinelWorkflow.includes('  push:') &&
-  sentinelWorkflow.includes("cron: '*/5 * * * *'") &&
+  sentinelWorkflow.includes("cron: '7 * * * *'") &&
+  sentinelWorkflow.includes('workflow_dispatch:') &&
   !sentinelWorkflow.includes("cron: '*/15 * * * *'") &&
   !sentinelWorkflow.includes("cron: '*/30 * * * *'") &&
   !sentinelWorkflow.includes("cron: '15,45 * * * *'") &&
