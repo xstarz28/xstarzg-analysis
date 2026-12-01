@@ -285,33 +285,93 @@ function mapBinanceKlines(data) {
   }));
 }
 
-/* Cadangan terakhir bila SEMUA host Binance menolak (mis. blokir geografis):
-   OKX menyediakan OHLC publik tanpa kunci API. Urutan candle OKX = terbaru dulu. */
+/* Cadangan bila SEMUA host Binance menolak (mis. blokir egress Cloudflare):
+   beberapa bursa lain menyediakan OHLC publik tanpa kunci API. Semua hasil
+   diurutkan naik berdasarkan waktu, dan hanya dipakai kalau benar-benar cukup
+   panjang — bukan tambalan candle sintetis. */
+function normalizeCandles(rows) {
+  const candles = rows
+    .filter(c => c && Number.isFinite(c.time) && Number.isFinite(c.close) && c.close > 0)
+    .sort((a, b) => a.time - b.time);
+  if (candles.length <= 20) return null;
+  return candles;
+}
+
 async function fetchOkxCandles(inst, timeframe, limit) {
   const pair = String(inst.binanceSymbol || '').replace(/USDT$/, '-USDT');
   if (!/-USDT$/.test(pair)) return null;
   const barMap = { M1: '1m', M5: '5m', M15: '15m', M30: '30m', H1: '1H', H4: '4H', D1: '1Dutc', W1: '1Wutc', MN: '1Mutc', '1Y': '1Mutc' };
-  const bar = barMap[timeframe] || '1H';
   try {
-    const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(pair)}&bar=${bar}&limit=${Math.min(limit, 300)}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'XStarZG/1.0' } });
+    const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(pair)}&bar=${barMap[timeframe] || '1H'}&limit=${Math.min(limit, 300)}`;
+    const res = await fetch(url);
     if (!res.ok) return null;
     const body = await res.json();
-    const rows = body && Array.isArray(body.data) ? body.data : [];
-    if (rows.length <= 20) return null;
-    const candles = rows.map(r => ({
+    const rows = (body && Array.isArray(body.data) ? body.data : []).map(r => ({
       time: Math.floor(Number(r[0]) / 1000),
-      open: parseFloat(r[1]),
-      high: parseFloat(r[2]),
-      low: parseFloat(r[3]),
-      close: parseFloat(r[4]),
-      volume: parseFloat(r[5])
-    })).sort((a, b) => a.time - b.time);
-    return candles;
-  } catch {
-    return null;
-  }
+      open: parseFloat(r[1]), high: parseFloat(r[2]), low: parseFloat(r[3]),
+      close: parseFloat(r[4]), volume: parseFloat(r[5])
+    }));
+    return normalizeCandles(rows);
+  } catch { return null; }
 }
+
+async function fetchBybitCandles(inst, timeframe, limit) {
+  const symbol = String(inst.binanceSymbol || '');
+  if (!symbol.endsWith('USDT')) return null;
+  const map = { M1: '1', M5: '5', M15: '15', M30: '30', H1: '60', H4: '240', D1: 'D', W1: 'W', MN: 'M', '1Y': 'M' };
+  try {
+    const url = `https://api.bybit.com/v5/market/kline?category=spot&symbol=${symbol}&interval=${map[timeframe] || '60'}&limit=${Math.min(limit, 300)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const body = await res.json();
+    const list = body && body.result && Array.isArray(body.result.list) ? body.result.list : [];
+    const rows = list.map(r => ({
+      time: Math.floor(Number(r[0]) / 1000),
+      open: parseFloat(r[1]), high: parseFloat(r[2]), low: parseFloat(r[3]),
+      close: parseFloat(r[4]), volume: parseFloat(r[5])
+    }));
+    return normalizeCandles(rows);
+  } catch { return null; }
+}
+
+async function fetchBitgetCandles(inst, timeframe, limit) {
+  const symbol = String(inst.binanceSymbol || '');
+  if (!symbol.endsWith('USDT')) return null;
+  const map = { M1: '1min', M5: '5min', M15: '15min', M30: '30min', H1: '1h', H4: '4h', D1: '1day', W1: '1week', MN: '1M', '1Y': '1M' };
+  try {
+    const url = `https://api.bitget.com/api/v2/spot/market/candles?symbol=${symbol}&granularity=${map[timeframe] || '1h'}&limit=${Math.min(limit, 300)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const body = await res.json();
+    const rows = (body && Array.isArray(body.data) ? body.data : []).map(r => ({
+      time: Math.floor(Number(r[0]) / 1000),
+      open: parseFloat(r[1]), high: parseFloat(r[2]), low: parseFloat(r[3]),
+      close: parseFloat(r[4]), volume: parseFloat(r[5])
+    }));
+    return normalizeCandles(rows);
+  } catch { return null; }
+}
+
+async function fetchGateCandles(inst, timeframe, limit) {
+  const symbol = String(inst.binanceSymbol || '');
+  if (!symbol.endsWith('USDT')) return null;
+  const pair = symbol.replace(/USDT$/, '_USDT');
+  const map = { M1: '1m', M5: '5m', M15: '15m', M30: '30m', H1: '1h', H4: '4h', D1: '1d', W1: '7d', MN: '30d', '1Y': '30d' };
+  try {
+    const url = `https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${encodeURIComponent(pair)}&interval=${map[timeframe] || '1h'}&limit=${Math.min(limit, 500)}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const body = await res.json();
+    const rows = (Array.isArray(body) ? body : []).map(r => ({
+      time: Math.floor(Number(r[0]) / 1000),
+      volume: parseFloat(r[1]), close: parseFloat(r[2]), high: parseFloat(r[3]),
+      low: parseFloat(r[4]), open: parseFloat(r[5])
+    }));
+    return normalizeCandles(rows);
+  } catch { return null; }
+}
+
+const ALT_EXCHANGES = [fetchOkxCandles, fetchBybitCandles, fetchBitgetCandles, fetchGateCandles];
 
 export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) {
   const inst = resolveInstrument(symbol);
@@ -322,16 +382,18 @@ export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) 
     for (const host of BINANCE_HOSTS) {
       try {
         const url = `${host}/api/v3/klines?symbol=${inst.binanceSymbol}&interval=${bInt}&limit=${Math.min(limit, 500)}`;
-        const res = await fetch(url, { headers: { 'User-Agent': 'XStarZG/1.0' } });
+        const res = await fetch(url);
         if (!res.ok) continue;
         const candles = mapBinanceKlines(await res.json());
         if (!candles) continue;
         return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
       } catch {}
     }
-    const okx = await fetchOkxCandles(inst, timeframe, limit);
-    if (okx) {
-      return { candles: ensureFullHistory(okx, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
+    for (const provider of ALT_EXCHANGES) {
+      const candles = await provider(inst, timeframe, limit);
+      if (candles) {
+        return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
+      }
     }
   }
   // 2. XAU/IDR REAL-TIME GRAM CALCULATION

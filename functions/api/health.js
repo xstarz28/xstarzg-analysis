@@ -44,11 +44,43 @@ export async function onRequestGet(context) {
   const critical = ['db', 'jwt', 'googleLogin'];
   const ready = critical.every((key) => checks[key] === 'ok' || checks[key] === 'configured');
 
+  /* ?probe=feeds — diagnostik konektivitas feed dari egress Cloudflare.
+     Dipakai untuk memastikan candle crypto benar-benar berasal dari bursa:
+     kalau semua host ditolak dari sini, situs akan menampilkan candle estimasi
+     dan itu harus ketahuan, bukan ditebak. Hanya menampilkan status HTTP. */
+  let feeds = null;
+  try {
+    const probe = new URL(context.request.url).searchParams.get('probe');
+    if (probe === 'feeds') {
+      const targets = {
+        binanceVision: 'https://data-api.binance.vision/api/v3/ping',
+        binanceCom: 'https://api.binance.com/api/v3/ping',
+        okx: 'https://www.okx.com/api/v5/public/time',
+        bybit: 'https://api.bybit.com/v5/market/time',
+        bitget: 'https://api.bitget.com/api/v2/public/time',
+        gate: 'https://api.gateio.ws/api/v4/spot/time',
+        yahoo: 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=1d&interval=5m'
+      };
+      feeds = {};
+      await Promise.all(Object.entries(targets).map(async ([name, url]) => {
+        try {
+          const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+          feeds[name] = res.status;
+        } catch (error) {
+          feeds[name] = 'ERR:' + String((error && error.message) || error).slice(0, 60);
+        }
+      }));
+    }
+  } catch (error) {
+    feeds = { error: String((error && error.message) || error).slice(0, 80) };
+  }
+
   return Response.json({
     ok: true,
     ready,
     missing,
     checks,
+    feeds,
     time: new Date().toISOString()
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
