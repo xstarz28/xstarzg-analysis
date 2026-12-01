@@ -1222,6 +1222,20 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   const rsi = rsiArr[lastIdx] ?? 50;
   const atr = atrArr[lastIdx] || (lastPrice * 0.012);
   const atrPct = (atr / lastPrice) * 100;
+  /* PENJAGA INTEGRITAS DATA.
+     Kalau deret candle tercampur skala (mis. harga PEPE terkini 0,0000038
+     bercampur bar lama 0,0000197), ATR dan Bollinger meledak — di layar
+     sempat muncul "ATR 1371%" dan "BBW 7,75%" lalu mesin tetap memberi skor
+     seolah data itu sah. Sekarang deret seperti itu ditolak, bukan diberi skor. */
+  const atrCeiling = { M1: 6, M5: 8, M15: 10, M30: 12, H1: 15, H4: 20, D1: 25, W1: 35, MN: 40, '1Y': 40 }[timeframe] || 15;
+  if (!Number.isFinite(atrPct) || atrPct > atrCeiling) {
+    return {
+      error: 'INCONSISTENT_CANDLES',
+      symbol: meta.symbol,
+      timeframe,
+      detail: { atrPct: Number(atrPct.toFixed(2)), atr, lastPrice, ceiling: atrCeiling }
+    };
+  }
   const macdHist = macdObj.hist[lastIdx] || 0;
   const prevMacdHist = macdObj.hist[Math.max(0, lastIdx - 1)] || 0;
   const bbUpper = bbObj.upper[lastIdx] ?? (lastPrice + atr * 2);

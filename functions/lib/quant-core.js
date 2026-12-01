@@ -260,30 +260,79 @@ function ensureFullHistory(candles, inst, timeframe, minCount = 260) {
   }
   return [...prefix, ...candles];
 }
+/* Host Binance publik. Cloudflare (egress Pages Functions) kadang ditolak oleh
+   data-api.binance.vision, dan dulu kegagalan itu langsung jatuh ke candle
+   sintetis — chart PEPE menampilkan 0,0000075 (basePrice katalog) padahal
+   harga nyata ~0,0000038. Sekarang dicoba beberapa host sebelum menyerah. */
+const BINANCE_HOSTS = [
+  'https://data-api.binance.vision',
+  'https://api.binance.com',
+  'https://api1.binance.com',
+  'https://api2.binance.com',
+  'https://api3.binance.com',
+  'https://api4.binance.com'
+];
+
+function mapBinanceKlines(data) {
+  if (!Array.isArray(data) || data.length <= 20) return null;
+  return data.map(k => ({
+    time: Math.floor(k[0] / 1000),
+    open: parseFloat(k[1]),
+    high: parseFloat(k[2]),
+    low: parseFloat(k[3]),
+    close: parseFloat(k[4]),
+    volume: parseFloat(k[5])
+  }));
+}
+
+/* Cadangan terakhir bila SEMUA host Binance menolak (mis. blokir geografis):
+   OKX menyediakan OHLC publik tanpa kunci API. Urutan candle OKX = terbaru dulu. */
+async function fetchOkxCandles(inst, timeframe, limit) {
+  const pair = String(inst.binanceSymbol || '').replace(/USDT$/, '-USDT');
+  if (!/-USDT$/.test(pair)) return null;
+  const barMap = { M1: '1m', M5: '5m', M15: '15m', M30: '30m', H1: '1H', H4: '4H', D1: '1Dutc', W1: '1Wutc', MN: '1Mutc', '1Y': '1Mutc' };
+  const bar = barMap[timeframe] || '1H';
+  try {
+    const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(pair)}&bar=${bar}&limit=${Math.min(limit, 300)}`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'XStarZG/1.0' } });
+    if (!res.ok) return null;
+    const body = await res.json();
+    const rows = body && Array.isArray(body.data) ? body.data : [];
+    if (rows.length <= 20) return null;
+    const candles = rows.map(r => ({
+      time: Math.floor(Number(r[0]) / 1000),
+      open: parseFloat(r[1]),
+      high: parseFloat(r[2]),
+      low: parseFloat(r[3]),
+      close: parseFloat(r[4]),
+      volume: parseFloat(r[5])
+    })).sort((a, b) => a.time - b.time);
+    return candles;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) {
   const inst = resolveInstrument(symbol);
-  // 1. BINANCE SPOT LIVE KLINES (CRYPTO & GOLD XAU/USD via PAXGUSDT)
+  // 1. CRYPTO & GOLD XAU/USD (PAXGUSDT): klines bursa asli, multi-host.
   if (inst.binanceSymbol) {
     const intervalMap = { 'M1': '1m', 'M5': '5m', 'M15': '15m', 'M30': '30m', 'H1': '1h', 'H4': '4h', 'D1': '1d', 'W1': '1w', 'MN': '1M', '1Y': '1M' };
     const bInt = intervalMap[timeframe] || '1h';
-    try {
-      const url = `https://data-api.binance.vision/api/v3/klines?symbol=${inst.binanceSymbol}&interval=${bInt}&limit=${Math.min(limit, 500)}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 20) {
-          const candles = data.map(k => ({
-            time: Math.floor(k[0] / 1000),
-            open: parseFloat(k[1]),
-            high: parseFloat(k[2]),
-            low: parseFloat(k[3]),
-            close: parseFloat(k[4]),
-            volume: parseFloat(k[5])
-          }));
-          return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
-        }
-      }
-    } catch {}
+    for (const host of BINANCE_HOSTS) {
+      try {
+        const url = `${host}/api/v3/klines?symbol=${inst.binanceSymbol}&interval=${bInt}&limit=${Math.min(limit, 500)}`;
+        const res = await fetch(url, { headers: { 'User-Agent': 'XStarZG/1.0' } });
+        if (!res.ok) continue;
+        const candles = mapBinanceKlines(await res.json());
+        if (!candles) continue;
+        return { candles: ensureFullHistory(candles, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
+      } catch {}
+    }
+    const okx = await fetchOkxCandles(inst, timeframe, limit);
+    if (okx) {
+      return { candles: ensureFullHistory(okx, inst, timeframe, limit), source: 'REALTIME_EXCHANGE', syntheticBars: 0, instrument: inst };
+    }
   }
   // 2. XAU/IDR REAL-TIME GRAM CALCULATION
   if (inst.symbol === 'XAU/IDR') {

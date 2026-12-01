@@ -63,6 +63,10 @@ function classify(title) {
 function buildImpacts(ccy, dirPct) {
   const up = dirPct.dir === 1;
   const pct = dirPct.pct;
+  /* Kalau tidak ada angka dampak yang benar-benar dihitung (mis. berita headline
+     yang arahnya hanya ditebak dari kata kunci), jangan tampilkan chip dampak.
+     Dulu headline crypto selalu diberi "~58%" seolah probabilitas terukur. */
+  if (!Number.isFinite(Number(pct))) return [];
   const L = [];
   const add = (sym, dir, w) => L.push({ sym, dir, pct: Math.max(51, Math.min(80, w)), why: w >= 62 ? 'dampak langsung line utama' : 'dampak spillover' });
   if (ccy === 'USD') {
@@ -198,7 +202,7 @@ function parseCryptoRss(text) {
       title, ccy: 'CRYPTO', impact: 'MEDIUM', ts: isFinite(ts) ? ts : Date.now(),
       date: new Date(isFinite(ts) ? ts : Date.now()).toISOString(),
       forecast: '', previous: '', kind: 'headline', dirCcy: dir,
-      impacts: buildImpacts('CRYPTO', { dir, pct: dir ? 58 : 58 }),
+      impacts: buildImpacts('CRYPTO', { dir, pct: null, why: 'arah dari kata kunci judul (heuristik, bukan probabilitas terukur)' }),
       src: 'COINDESK', link
     });
   }
@@ -210,8 +214,7 @@ export const __testHooks = { parseFx, parseCryptoRss, etToUtc, buildImpacts, cla
 export function generateInstitutionalEvents(now) {
   const ref = typeof now === 'number' && isFinite(now) ? now : Date.now();
   const d = new Date(ref);
-  const curDay = d.getUTCDay(); // 0 Sun, 1 Mon ... 6 Sat
-  // Awal minggu (Senin 00:00 UTC)
+  const curDay = d.getUTCDay();
   const mondayOffset = curDay === 0 ? -6 : 1 - curDay;
   const monday = new Date(ref);
   monday.setUTCDate(d.getUTCDate() + mondayOffset);
@@ -219,126 +222,37 @@ export function generateInstitutionalEvents(now) {
   const mTs = monday.getTime();
   const dayMs = 86400e3;
 
-  const evs = [
-    {
-      id: 'INST_PMI_' + mTs,
-      title: 'US ISM Manufacturing PMI',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 0 + 14 * 3600e3,
-      forecast: '50.2', previous: '49.1', actual: ref > (mTs + 14 * 3600e3) ? '50.4' : '',
-      kind: 'growth', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 68 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_RBA_' + mTs,
-      title: 'RBA Cash Rate Statement',
-      ccy: 'AUD', impact: 'HIGH',
-      ts: mTs + dayMs * 1 + 3.5 * 3600e3,
-      forecast: '4.35%', previous: '4.35%', actual: ref > (mTs + dayMs + 3.5 * 3600e3) ? '4.35%' : '',
-      kind: 'hawk', dirCcy: 1,
-      impacts: buildImpacts('AUD', { dir: 1, pct: 65 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_JOLTS_' + mTs,
-      title: 'US JOLTS Job Openings',
-      ccy: 'USD', impact: 'MEDIUM',
-      ts: mTs + dayMs * 1 + 14 * 3600e3,
-      forecast: '7.85M', previous: '7.74M', actual: '',
-      kind: 'jobs', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 60 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_CPI_' + mTs,
-      title: 'US Core CPI Inflation m/m & y/y',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 2 + 13.5 * 3600e3,
-      forecast: '3.1%', previous: '3.3%', actual: '',
-      kind: 'hawk', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 76 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_EIA_' + mTs,
-      title: 'US EIA Crude Oil Inventories',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 2 + 15.5 * 3600e3,
-      forecast: '-1.4M', previous: '+1.8M', actual: '',
-      kind: 'growth', dirCcy: 1,
-      impacts: [
-        { sym: 'WTI', dir: 1, pct: 72, why: 'dampak langsung persediaan minyak' },
-        { sym: 'BRENT', dir: 1, pct: 70, why: 'dampak langsung pasar energi' },
-        { sym: 'USD/CAD', dir: -1, pct: 64, why: 'korelasi petrodollar CAD' }
-      ],
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_FOMC_' + mTs,
-      title: 'FOMC Interest Rate Decision & Fed Press Conference',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 2 + 18 * 3600e3,
-      forecast: '5.25%', previous: '5.50%', actual: '',
-      kind: 'hawk', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 78 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_CLAIMS_' + mTs,
-      title: 'US Initial Jobless Claims',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 3 + 13.5 * 3600e3,
-      forecast: '218K', previous: '221K', actual: '',
-      kind: 'unemp', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 69 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_ECB_' + mTs,
-      title: 'ECB Monetary Policy Decision & Lagarde Press Conference',
-      ccy: 'EUR', impact: 'HIGH',
-      ts: mTs + dayMs * 3 + 12.25 * 3600e3,
-      forecast: '3.65%', previous: '3.75%', actual: '',
-      kind: 'hawk', dirCcy: 1,
-      impacts: buildImpacts('EUR', { dir: 1, pct: 74 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_NFP_' + mTs,
-      title: 'US Non-Farm Payrolls (NFP) & Unemployment Rate',
-      ccy: 'USD', impact: 'HIGH',
-      ts: mTs + dayMs * 4 + 13.5 * 3600e3,
-      forecast: '175K', previous: '160K', actual: '',
-      kind: 'jobs', dirCcy: 1,
-      impacts: buildImpacts('USD', { dir: 1, pct: 80 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_BOJ_' + mTs,
-      title: 'Bank of Japan Policy Rate & Outlook Report',
-      ccy: 'JPY', impact: 'HIGH',
-      ts: mTs + dayMs * 4 + 3 * 3600e3,
-      forecast: '0.25%', previous: '0.25%', actual: '',
-      kind: 'hawk', dirCcy: 1,
-      impacts: buildImpacts('JPY', { dir: 1, pct: 72 }),
-      src: 'INSTITUTIONAL'
-    },
-    {
-      id: 'INST_CRYPTO_ETF_' + mTs,
-      title: 'Institutional Crypto ETF & Macro Liquidity Pulse',
-      ccy: 'CRYPTO', impact: 'MEDIUM',
-      ts: mTs + dayMs * 4 + 16 * 3600e3,
-      forecast: 'Inflow', previous: 'Neutral', actual: '',
-      kind: 'headline', dirCcy: 1,
-      impacts: buildImpacts('CRYPTO', { dir: 1, pct: 64 }),
-      src: 'INSTITUTIONAL'
-    }
+  /* JADWAL PERKIRAAN, BUKAN RILIS RESMI.
+     Versi lama mengarang prakiraan, angka sebelumnya, bahkan "actual" palsu
+     (CPI 3.1%, FOMC 5.25%, PMI 50.4) plus probabilitas dampak 60-78%, lalu
+     mengirimkannya ke klien saat ForexFactory tidak terjangkau. Sekarang yang
+     tersisa hanya kerangka jadwal (judul + jam) yang ditandai estimated:true;
+     klien memberi label ESTIMASI dan tidak menampilkan prakiraan/aktual palsu. */
+  const templates = [
+    ['US ISM Manufacturing PMI', 'USD', 'HIGH', 0, 14],
+    ['RBA Cash Rate Statement', 'AUD', 'HIGH', 1, 3.5],
+    ['US JOLTS Job Openings', 'USD', 'MEDIUM', 1, 14],
+    ['US Core CPI Inflation m/m & y/y', 'USD', 'HIGH', 2, 13.5],
+    ['US EIA Crude Oil Inventories', 'USD', 'HIGH', 2, 15.5],
+    ['FOMC Interest Rate Decision & Fed Press Conference', 'USD', 'HIGH', 2, 18],
+    ['US Initial Jobless Claims', 'USD', 'HIGH', 3, 13.5],
+    ['ECB Monetary Policy Decision & Lagarde Press Conference', 'EUR', 'HIGH', 3, 12.25],
+    ['US Non-Farm Payrolls (NFP) & Unemployment Rate', 'USD', 'HIGH', 4, 13.5],
+    ['Bank of Japan Policy Rate & Outlook', 'JPY', 'HIGH', 4, 3],
+    ['Institutional Crypto ETF Inflow & Liquidity Pulse', 'CRYPTO', 'MEDIUM', 4, 16]
   ];
 
-  return evs.map(e => ({
-    ...e,
-    date: new Date(e.ts).toISOString()
+  return templates.map(t => ({
+    id: 'EST_' + String(t[0]).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 22) + '_' + mTs,
+    title: t[0],
+    ccy: t[1],
+    impact: t[2],
+    ts: mTs + dayMs * t[3] + t[4] * 3600e3,
+    forecast: '', previous: '', actual: '',
+    kind: 'schedule',
+    impacts: [],
+    estimated: true,
+    src: 'INSTITUTIONAL_ESTIMATE'
   }));
 }
 

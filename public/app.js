@@ -1843,6 +1843,13 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
         spotOnly: state.mode === 'investor' || state.subMode === 'spot', candles: candles,
         candlesMap: (typeof timeframeFeedFor === 'function') ? timeframeFeedFor(symbol) : null
       });
+      if (a && a.error) {
+        // INCONSISTENT_CANDLES / INSUFFICIENT_DATA: jangan pura-pura punya skor.
+        state.lastAnalysisError = a.error;
+        try { console.warn('[engine]', a.error, a.detail || ''); } catch (eWarn) {}
+        return null;
+      }
+      state.lastAnalysisError = null;
       if (a && !a.error) {
         a.candles = candles;
         a.lastPrice = a.lastPrice || (candles.length ? candles[candles.length - 1].close : null);
@@ -3904,7 +3911,9 @@ function deskMeasuredSentiment() {
   };
 }
 function deskChip(sym, dir, pct, color) {
-  return '<span style="display:inline-block;font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);color:' +
+  // Angka pada chip = kekuatan bias heuristik dari jadwal/rilis, BUKAN probabilitas
+  // kejadian. Diberi tooltip supaya tidak dibaca sebagai peluang statistik.
+  return '<span title="Bias arah heuristik, bukan probabilitas" style="display:inline-block;font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);color:' +
     (color || (dir > 0 ? '#34d399' : '#fb7185')) + ';margin:2px 4px 0 0;font-weight:700;">' + escH(sym) + ' ' + (dir > 0 ? '▲' : '▼') + (pct ? ' ~' + pct + '%' : '') + '</span>';
 }
 function deskBlock(title, body, accent) {
@@ -9982,6 +9991,18 @@ if (document.readyState === 'loading') {
         // Exactly one full quant pass per successful timeframe response.
         const analysis = computeQuantEngine(state.candles, reqSymbol, reqTf, forceRecalc, 'create', data.source || 'LIVE_BROKER');
         if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
+        /* Deret candle yang tercampur skala ditolak engine (INCONSISTENT_CANDLES).
+           Chart tetap digambar dari candle apa adanya, tapi TIDAK ada skor,
+           tier, maupun sinyal yang diterbitkan dari data rusak itu. */
+        if (!analysis && state.lastAnalysisError === 'INCONSISTENT_CANDLES') {
+          state.lastAnalysis = null;
+          renderSeedCandlesPreview(state.candles);
+          setTxt('lblEngineStatus', '⚠ Data candle tidak konsisten (skala harga bercampur) — skor ditahan. Muat ulang atau pilih TF lain.');
+          setChartStatus('hidden');
+          updateDemoBadge();
+          scheduleChartResize();
+          return;
+        }
         renderAllVisuals(analysis, true);
         setChartStatus('hidden');
         scheduleChartResize();

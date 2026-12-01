@@ -234,6 +234,8 @@ function scanCryptoOnce() {
       levels: a.levels || {},
       vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
       timeframe: 'H1',
+      binanceSymbol: inst.binanceSymbol || String(inst.symbol).replace('/', ''),
+      m5: null,
       source: 'Binance Vision H1',
       at: Date.now()
     };
@@ -247,15 +249,44 @@ function scanCryptoOnce() {
       else failed++;
     });
     state.errors.cex = failed;
-    state.cexRows = rows;
-    state.lastCexAt = Date.now();
-    state.cexScanning = false;
-    renderCex();
-    setLive('Live', 'on');
+    /* Skor H1/H4 hanyalah SETUP. Yang boleh disebut siap entry adalah yang
+       trigger M5-nya searah dan lolos gate — persis yang dipakai sniper di
+       terminal. Tanpa langkah ini, baris "PRO 79" tampil seolah siap ditembak
+       padahal terminal M5 menolaknya. */
+    return enrichTriggers([...rows.values()]).then(() => {
+      state.cexRows = rows;
+      state.lastCexAt = Date.now();
+      state.cexScanning = false;
+      renderCex();
+      setLive('Live', 'on');
+    });
   }).catch(() => {
     state.cexScanning = false;
     setLive('Gagal scan crypto', 'off');
     renderCex();
+  });
+}
+
+/* Cek trigger M5 untuk baris yang lolos gate H1 (maks 12 teratas, 3 paralel). */
+function enrichTriggers(rows) {
+  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
+  return mapLimit(candidates, 3, row => {
+    const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
+    return binanceKlines(bs, '5m', 300).then(candles => {
+      const parsed = analyze(row.symbol, 'M5', candles, null);
+      if (!parsed) { row.m5 = null; return; }
+      const m5 = parsed.analysis;
+      const vetoes = m5.direction === 'SHORT'
+        ? ((m5.gating && m5.gating.vetoShort) || [])
+        : ((m5.gating && m5.gating.vetoLong) || []);
+      row.m5 = {
+        score: m5.confluenceScore,
+        direction: m5.direction,
+        eligible: m5.signalEligible === true,
+        ready: m5.direction === row.direction && m5.signalEligible === true &&
+          vetoes.length === 0 && m5.confluenceScore >= CFG.minScore
+      };
+    }).catch(() => { row.m5 = null; });
   });
 }
 
@@ -505,6 +536,21 @@ function tfCell(row) {
       return '<b>' + r.id + '</b><span class="' + cls + '">' + mark + '</span>';
     }).join(' ') + (row.agreement !== null ? ' · ' + Math.round(row.agreement) + '%' : '');
   }
+  if (row.m5) {
+    const trig = document.createElement('span');
+    trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
+    trig.textContent = row.m5.ready ? 'M5 ✓ READY' : 'M5 ' + row.m5.direction + ' ' + row.m5.score;
+    trig.title = row.m5.ready
+      ? 'Trigger M5 searah dengan setup dan lolos gate — layak dipertimbangkan entry.'
+      : 'SETUP saja, belum siap entry: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100. Tunggu trigger searah.';
+    span.appendChild(trig);
+  } else if (row.pass) {
+    const trig = document.createElement('span');
+    trig.className = 'trig wait';
+    trig.textContent = 'M5 —';
+    trig.title = 'Trigger M5 belum bisa dihitung pada siklus ini.';
+    span.appendChild(trig);
+  }
   td.appendChild(span);
   return td;
 }
@@ -524,12 +570,15 @@ function markSeen(row) {
 
 function renderCex() {
   const all = [...state.cexRows.values()];
-  const rows = all.filter(r => r.pass).sort((a, b) => (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
+  const rows = all.filter(r => r.pass).sort((a, b) =>
+    ((b.m5 && b.m5.ready) ? 1 : 0) - ((a.m5 && a.m5.ready) ? 1 : 0) ||
+    (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
+  const readyCount = rows.filter(r => r.m5 && r.m5.ready).length;
   rows.forEach(markSeen);
 
   const body = el('rowsCex');
   el('cexMeta').textContent = all.length
-    ? `${all.length} dipindai • ${rows.length} lolos • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
+    ? `${all.length} dipindai • ${rows.length} lolos gate H1 • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
     : 'menunggu scan pertama…';
   el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> lolos / ${all.length}`;
 
@@ -553,6 +602,7 @@ function renderCex() {
      body.innerHTML = '' sehingga tinggi halaman berubah dan layar HP
      "ikut bergerak" saat CEX/DEX memindai. */
   const sig = 'cex|' + rows.map(r => [r.symbol, r.score, r.direction, r.action,
+    r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score : '-',
     r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
     r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~');
   if (state.lastSig.cex === sig) return;
@@ -730,6 +780,13 @@ function renderTradFi() {
     tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels && row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
       '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + '</span>';
+    /* Snapshot TradFi hanya satu TF (H4): ini SETUP, bukan trigger entry.
+       Entry tetap harus dikonfirmasi di terminal pada TF lebih kecil. */
+    const setupTag = document.createElement('span');
+    setupTag.className = 'trig wait';
+    setupTag.textContent = 'SETUP ' + (row.timeframe || snap.timeframe || 'H4') + ' — cek M5';
+    setupTag.title = 'Skor ini dihitung pada TF ' + (row.timeframe || snap.timeframe || 'H4') + '. Belum tentu siap entry: konfirmasi trigger M5 di terminal.';
+    tdPlan.appendChild(setupTag);
     tdPlan.appendChild(detailLink(row.symbol, row.timeframe || snap.timeframe || 'H4'));
     tr.appendChild(tdPlan);
 
