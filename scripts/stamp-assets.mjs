@@ -25,6 +25,9 @@ let html = fs.readFileSync(indexPath, 'utf8');
 const before = html;
 html = html.replace(/(\/app\.js\?v=)[\w.-]+/g, `$1${version}`);
 html = html.replace(/(\/styles\.css\?v=)[\w.-]+/g, `$1${version}`);
+// Token versi untuk version-guard.js: perangkat yang masih memegang bundle lama
+// melepas service worker & cache-nya sekali, lalu memuat ulang.
+html = html.replace(/(<meta name="asset-version" content=")[^"]*(")/g, `$1${version}$2`);
 
 if (html !== before) {
   fs.writeFileSync(indexPath, html);
