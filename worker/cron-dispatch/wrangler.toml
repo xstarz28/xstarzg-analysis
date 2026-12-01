@@ -1,0 +1,9 @@
+name = "xstarzg-cron-dispatch"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Setiap 5 menit: dispatch market-sentinel.yml.
+# Menit ke-0/15/30/45 juga men-dispatch screener-refresh.yml (lihat index.js).
+[triggers]
+crons = ["*/5 * * * *"]
