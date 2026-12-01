@@ -49,6 +49,17 @@ async function setSystemSetting(env, key, value) {
   }
 }
 
+async function secretFingerprint(secret) {
+  const value = String(secret || '');
+  if (!value) return 'none';
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest)).slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    return 'len' + value.length;
+  }
+}
+
 // Otomatis daftarkan webhook ke Telegram jika belum terpasang (100% Zero Manual Configuration!)
 async function ensureWebhookRegistered(request, env, botToken) {
   const token = botToken || (env && env.TELEGRAM_BOT_TOKEN);
@@ -58,21 +69,31 @@ async function ensureWebhookRegistered(request, env, botToken) {
     const requestUrl = new URL(request.url);
     const expectedWebhookUrl = `${requestUrl.origin}/api/notify/telegram-webhook`;
 
-    // Cek apakah webhook saat ini sudah sesuai
+    let hookSecret = String((env && env.TELEGRAM_WEBHOOK_SECRET) || '').trim();
+    if (!hookSecret) hookSecret = (await getSystemSetting(env, 'telegram_webhook_secret')) || '';
+    const fingerprint = await secretFingerprint(hookSecret);
+    const registeredFingerprint = (await getSystemSetting(env, 'telegram_webhook_fingerprint')) || '';
+
+    // Cek apakah webhook saat ini sudah sesuai (URL sama DAN secret yang sama).
+    // Tanpa pembanding secret, menambahkan TELEGRAM_WEBHOOK_SECRET belakangan tidak
+    // pernah benar-benar terpasang karena URL-nya sudah dianggap sinkron.
     const infoRes = await fetch(`https://api.telegram.org/bot${cleanToken}/getWebhookInfo`);
     if (infoRes.ok) {
       const info = await infoRes.json();
-      if (info && info.result && info.result.url === expectedWebhookUrl) {
+      if (info && info.result && info.result.url === expectedWebhookUrl && registeredFingerprint === fingerprint) {
         return; // Sudah sinkron, tidak perlu memanggil setWebhook lagi
       }
     }
 
-    // Setel webhook otomatis ke domain website aktif saat ini. Jika
-    // TELEGRAM_WEBHOOK_SECRET dipasang, Telegram akan menyertakan secret_token pada
-    // setiap panggilan sehingga request karangan orang luar ditolak webhook.
-    const hookSecret = String((env && env.TELEGRAM_WEBHOOK_SECRET) || '').trim();
+    // Setel webhook otomatis ke domain website aktif saat ini. Jika secret webhook
+    // tersedia, Telegram menyertakan secret_token sehingga request karangan orang
+    // luar ditolak oleh webhook.
     const secretQuery = hookSecret ? `&secret_token=${encodeURIComponent(hookSecret)}` : '';
-    await fetch(`https://api.telegram.org/bot${cleanToken}/setWebhook?url=${encodeURIComponent(expectedWebhookUrl)}${secretQuery}`);
+    const setRes = await fetch(`https://api.telegram.org/bot${cleanToken}/setWebhook?url=${encodeURIComponent(expectedWebhookUrl)}${secretQuery}`);
+    try {
+      const setBody = await setRes.json();
+      if (setBody && setBody.ok) await setSystemSetting(env, 'telegram_webhook_fingerprint', fingerprint);
+    } catch (e) {}
   } catch (e) {}
 }
 
@@ -288,6 +309,15 @@ export async function onRequest(context) {
         }
         const newBotUsername = String(body.botUsername || '').trim().replace(/^@/, '');
         const newBotToken = String(body.botToken || '').trim().replace(/^bot/i, '');
+        /* Secret webhook opsional: Telegram hanya menerima karakter A-Z a-z 0-9 _ -.
+           Disimpan di D1 agar Owner bisa mengaktifkannya tanpa dashboard Cloudflare. */
+        const newHookSecret = String(body.webhookSecret || '').trim();
+        if (newHookSecret && !/^[A-Za-z0-9_-]{8,256}$/.test(newHookSecret)) {
+          return Response.json({ ok: false, error: 'Secret webhook harus 8-256 karakter: huruf, angka, garis bawah, atau strip.' }, { status: 400, headers: CORS });
+        }
+        if (newHookSecret) {
+          await setSystemSetting(env, 'telegram_webhook_secret', newHookSecret);
+        }
 
         if (!newBotUsername && !newBotToken) {
           return Response.json({ ok: false, error: 'Masukkan username bot atau bot token.' }, { status: 400, headers: CORS });

@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="stylesheet" href="/styles.css?v=f579146dda" />
+  <link rel="stylesheet" href="/styles.css?v=a20ef91508" />
   <!-- SEO & Search Engine Discovery -->
   <meta name="description" content="XStarZG Analysis — Terminal Analisis Kuantitatif, Smart Money Concepts (SMC) & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Komoditas & Saham IDX). Presisi institusional dengan manajemen risiko otomatis." />
   <meta name="keywords" content="XStarZG, XStarZG Analysis, Trading Terminal, Quantitative Analysis, Smart Money Concepts, SMC, ICT Order Block, Fair Value Gap, FVG, Crypto Screener, Forex Signals, XAUUSD, Emas IDR, Saham IDX, Risk Management, Trading Decision Support" />
@@ -37,8 +37,11 @@
   <meta property="og:title" content="XStarZG Analysis — Institutional Multi-Asset Quantitative & Smart Money Terminal" />
   <meta property="og:description" content="Terminal Analisis Kuantitatif, Smart Money Concepts & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Saham IDX). Kuotasi broker live dengan manajemen risiko institusional." />
   <meta property="og:url" content="https://xstarzganalysis.pages.dev/" />
-  <meta property="og:image" content="https://xstarzganalysis.pages.dev/assets/logo.svg" />
-  <meta property="og:image:alt" content="XStarZG Analysis Logo" />
+  <meta property="og:image" content="https://xstarzganalysis.pages.dev/assets/og-cover.jpg" />
+  <meta property="og:image:alt" content="XStarZG Analysis — terminal analisis kuantitatif multi-aset" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:locale" content="id_ID" />
   <meta property="og:locale:alternate" content="en_US" />
 
@@ -46,7 +49,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="XStarZG Analysis — Institutional Quantitative Terminal" />
   <meta name="twitter:description" content="Terminal Analisis Kuantitatif & Smart Money Concepts Multi-Aset (Crypto, Forex, Emas & Saham). Presisi institusional & kalkulator risiko terukur." />
-  <meta name="twitter:image" content="https://xstarzganalysis.pages.dev/assets/logo.svg" />
+  <meta name="twitter:image" content="https://xstarzganalysis.pages.dev/assets/og-cover.jpg" />
+  <meta name="twitter:image:alt" content="XStarZG Analysis — terminal analisis kuantitatif multi-aset" />
 
   <!-- Structured Data (JSON-LD) for Search Engines (Google, Bing) & AI Crawlers (Perplexity, ChatGPT, Gemini) -->
   <script type="application/ld+json">
@@ -350,6 +354,14 @@
     <!-- WORKSPACE 1: TRADER & INVESTOR (SAHAM, FOREX, KRIPTO UTAMA, METALS) -->
     <div id="traderInvestorWorkspaceWrap">
     <section class="control-bar">
+      <div id="firstRunGuide" class="hidden" style="width:100%;display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+        <span style="font-size:18px;">🧭</span>
+        <div style="flex:1 1 220px;min-width:0;font-size:12px;line-height:1.55;color:#cbd5e1;">
+          <strong style="color:#7dd3fc;" data-i18n="ui.firstRunTitle">Baru di sini? 3 langkah singkat:</strong>
+          <span data-i18n="ui.firstRunBody">1) Pilih aset + timeframe. 2) Tunggu skor konfluensi muncul — setup besar (≥80) otomatis masuk Jurnal &amp; Telegram bila kamu sudah login. 3) Pakai kalkulator risiko sebelum entry. Sinyal berlabel CONTOH masih data estimasi, bukan sinyal live.</span>
+        </div>
+        <button type="button" id="btnDismissFirstRun" style="background:none;border:1px solid rgba(148,163,184,0.35);color:#94a3b8;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;" data-i18n="ui.firstRunDismiss">Mengerti</button>
+      </div>
       <div class="control-group">
         <select id="selCategory" class="ctrl-select" title="Filter Asset Category" data-i18n-title="ui.filterCatTitle">
           <option value="ALL" data-i18n="ui.catAll">🌐 Semua Kategori (700+ Aset Aktif)</option>
@@ -419,6 +431,7 @@
                 <h2 id="hdrSymbolTitle">XAU/USD — Gold Spot US Dollar</h2>
                 <span id="hdrAssetCategory" class="brand-tag">METALS</span>
                 <span id="hdrModeChip" class="mode-chip futures">FUTURES • 2-ARAH + LEV</span>
+                <span id="hdrDemoBadge" class="hidden" style="font-size:10px;font-weight:800;letter-spacing:0.4px;padding:3px 9px;border-radius:99px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fbbf24;">CONTOH</span>
               </div>
               <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">
                 <span data-i18n="ui.feedStatus">Status Feed:</span> <span id="lblEngineStatus" style="color:#10b981;font-weight:700;"><span class="pulse-dot"></span>LIVE REAL-TIME • XAU/USD • H1</span>
@@ -442,9 +455,10 @@
             <button type="button" class="tf-btn chart-type-btn" data-ctype="area" data-i18n="ui.ctArea">🏔️ Area</button>
           </div>
           <div id="tvChartContainer" class="tv-chart-box">
-            <div id="tvChartLoadingSkeleton" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#64748b;font-size:12px;pointer-events:none;z-index:2;">
-              <div style="width:26px;height:26px;border:2.5px solid rgba(56,189,248,0.2);border-top-color:#38bdf8;border-radius:50%;animation:xstarzg-spin 0.8s linear infinite;"></div>
-              <span>Menyiapkan grafik kuantitatif real-time...</span>
+            <div id="tvChartLoadingSkeleton" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#64748b;font-size:12px;z-index:2;padding:16px;text-align:center;">
+              <div id="tvChartSkeletonSpinner" style="width:26px;height:26px;border:2.5px solid rgba(56,189,248,0.2);border-top-color:#38bdf8;border-radius:50%;animation:xstarzg-spin 0.8s linear infinite;"></div>
+              <span id="tvChartSkeletonText" data-i18n="ui.chartLoading">Menyiapkan grafik kuantitatif real-time...</span>
+              <button type="button" id="btnChartRetry" class="hidden" style="pointer-events:auto;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-weight:800;font-size:12px;padding:7px 14px;border-radius:9px;cursor:pointer;" data-i18n="ui.chartRetry">Coba lagi</button>
             </div>
           </div>
         </div>
@@ -1277,7 +1291,7 @@
 
   <!-- ================= PERINGATAN RISIKO PERMANEN (20 bahasa) ================= -->
   <div class="risk-disclaimer-bar" data-i18n="ui.eDisclaimer">⚠️ Bukan nasihat keuangan. Semua keputusan & hasil investasi/trading sepenuhnya tanggung jawabmu sendiri — jangan lupa money management (atur risiko per posisi & disiplin stop-loss).</div>
-  <script defer src="/app.js?v=f579146dda"></script>
+  <script defer src="/app.js?v=a20ef91508"></script>
   <script type="module" src="/i18n/boot.js?v=2027.33"></script>
 </body>
 </html>

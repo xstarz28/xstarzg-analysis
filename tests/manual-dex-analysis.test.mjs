@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { onRequestGet } from '../functions/api/dex/analysis.js';
+import { onRequestGet, resetDexCache } from '../functions/api/dex/analysis.js';
 
 const TOKEN = '0x1111111111111111111111111111111111111111';
 const PAIR = '0x2222222222222222222222222222222222222222';
@@ -28,6 +28,9 @@ function pairPayload() {
 }
 
 async function withMockFetch(t, handler) {
+  // Cache 60 detik per pool+TF adalah state modul: bersihkan agar tiap skenario
+  // provider benar-benar memanggil mock-nya sendiri, bukan hasil skenario sebelumnya.
+  resetDexCache();
   const originalFetch = globalThis.fetch;
   globalThis.fetch = handler;
   t.after(() => { globalThis.fetch = originalFetch; });
@@ -124,6 +127,31 @@ test('DEX endpoint rejects malformed provider candles instead of charting them',
   assert.equal(data.candles.length, 0);
   assert.equal(data.marketValidity, 'unverified');
   assert.equal(data.freshness, 'unavailable');
+});
+
+test('DEX analyze results are reused for 60 seconds per pool+timeframe (provider quota guard)', async t => {
+  resetDexCache();
+  let providerCalls = 0;
+  await withMockFetch(t, async url => {
+    const target = String(url);
+    if (target.includes('/latest/dex/pairs/base/' + PAIR)) { providerCalls++; return Response.json({ pairs: [pairPayload()] }); }
+    if (target.includes('geckoterminal.com')) {
+      const start = Math.floor(Date.now() / 300000) * 300 - 24 * 300;
+      const rows = Array.from({ length: 25 }, (_, i) => [start + i * 300, 1.2, 1.3, 1.1, 1.25, 1000]);
+      return Response.json({ data: { attributes: { ohlcv_list: rows } } });
+    }
+    if (target.includes('gopluslabs.io')) return Response.json({ result: { [TOKEN]: { is_honeypot: '0' } } });
+    throw new Error('Unexpected provider URL: ' + target);
+  });
+  const first = await onRequestGet({ request: request({ action: 'analyze', chain: 'base', pairAddress: PAIR, tf: 'M5' }) });
+  const firstCalls = providerCalls;
+  assert.equal(first.headers.get('X-Dex-Cache'), 'miss');
+  const second = await onRequestGet({ request: request({ action: 'analyze', chain: 'base', pairAddress: PAIR, tf: 'M5' }) });
+  assert.equal(second.headers.get('X-Dex-Cache'), 'hit');
+  assert.equal(providerCalls, firstCalls, 'second request must not call the provider again');
+  assert.match(second.headers.get('Cache-Control') || '', /s-maxage=60/);
+  const secondData = await second.json();
+  assert.equal(secondData.candles.length, 25);
 });
 
 test('DEX endpoint rejects unsupported chains, methods, and malformed addresses', async () => {

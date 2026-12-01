@@ -525,6 +525,31 @@ select option, select optgroup { background: #0f172a; color: #e2e8f0; }
 }
 body { padding-bottom: 34px; }
 [dir="rtl"] .risk-disclaimer-bar { direction: rtl; }
+/* Di ponsel teks disclaimer membungkus 2-3 baris (~70px). Bar fixed setinggi itu
+   menutupi tombol & panel terakhir, jadi di layar sempit bar dipindah ke aliran
+   halaman (selalu terlihat di akhir konten) dan ruang padding ekstra dilepas. */
+@media (max-width: 760px) {
+  body { padding-bottom: 0; }
+  .risk-disclaimer-bar {
+    position: static; left: auto; right: auto; bottom: auto;
+    backdrop-filter: none; padding: 8px 12px; font-size: 10px;
+  }
+}
+
+/* ---- Status chart: memuat / gagal / sinyal contoh ---- */
+.tv-chart-box { min-width: 0; }
+#tvChartLoadingSkeleton[data-state="error"] { color: #fca5a5; }
+#tvChartLoadingSkeleton[data-state="error"] #tvChartSkeletonSpinner { display: none; }
+@media (max-width: 760px) {
+  /* Container harus mengikuti lebar layar; chart di-resize ulang oleh app.js
+     setelah layout selesai agar kanvas tidak lebih sempit dari kartunya. */
+  .tv-chart-box { width: 100%; max-width: 100%; height: 360px; min-height: 0; }
+  #tvChartLoadingSkeleton { font-size: 11.5px; }
+}
+
+/* ---- Panduan pengguna baru ---- */
+#firstRunGuide { box-sizing: border-box; }
+#firstRunGuide.hidden { display: none; }
 
 @keyframes xstarzg-spin {
   from { transform: rotate(0deg); }

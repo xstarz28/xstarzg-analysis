@@ -29,6 +29,51 @@ function json(data, status = 200) {
   });
 }
 
+/* Cache hasil analisis DEX 60 detik per pool+timeframe.
+   GeckoTerminal membatasi laju per IP edge; satu halaman meme yang dibuka
+   berkali-kali (atau beberapa pengunjung pada pool yang sama) sebelumnya
+   memicu satu rangkaian permintaan provider setiap kali dan berujung HTTP 429.
+   60 detik cukup segar untuk M5 dan memotong panggilan provider drastis.
+   Disimpan di memori isolate (Cache API tidak persisten di Pages Functions) dan
+   juga di-cache di edge lewat s-maxage agar isolate lain ikut memakai hasilnya. */
+const DEX_CACHE_TTL_MS = 60 * 1000;
+const dexCache = new Map();
+const DEX_CACHE_MAX_ENTRIES = 120;
+
+function cacheGet(key) {
+  const hit = dexCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > DEX_CACHE_TTL_MS) {
+    dexCache.delete(key);
+    return null;
+  }
+  return hit.data;
+}
+
+function cacheSet(key, data) {
+  if (dexCache.size >= DEX_CACHE_MAX_ENTRIES) {
+    const oldest = dexCache.keys().next();
+    if (!oldest.done) dexCache.delete(oldest.value);
+  }
+  dexCache.set(key, { at: Date.now(), data });
+}
+
+/* Dipakai pengujian untuk mengisolasi cache antar-skenario provider. */
+export function resetDexCache() {
+  dexCache.clear();
+}
+
+function jsonCached(data, { cached = false, status = 200 } = {}) {
+  return Response.json(data, {
+    status,
+    headers: {
+      'Cache-Control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=30',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Dex-Cache': cached ? 'hit' : 'miss'
+    }
+  });
+}
+
 async function getJson(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);
@@ -431,7 +476,22 @@ export async function onRequestGet(context) {
     if (action === 'analyze') {
       const tf = url.searchParams.get('tf') || 'M5';
       if (!TIMEFRAMES[tf]) return json({ ok: false, error: 'Unsupported timeframe.' }, 400);
-      return await analyzePair(chain, address, tf);
+      const cacheKey = `${chain}|${address.toLowerCase()}|${tf}`;
+      const cachedPayload = cacheGet(cacheKey);
+      if (cachedPayload) return jsonCached(cachedPayload, { cached: true });
+      const result = await analyzePair(chain, address, tf);
+      /* Hanya hasil yang berhasil (candle tersedia) yang di-cache: pesan galat
+         provider harus dicoba ulang pada permintaan berikutnya. */
+      try {
+        const body = await result.clone().json();
+        if (result.ok && body && body.ok && body.candles) {
+          cacheSet(cacheKey, body);
+          return jsonCached(body);
+        }
+        return result;
+      } catch (e) {
+        return result;
+      }
     }
     return json({ ok: false, error: 'Unsupported action.' }, 400);
   } catch (error) {

@@ -8,11 +8,26 @@ async function d1VipUntil(env, email) {
   } catch (e) { return 0; }
 }
 
+/* Secret webhook boleh datang dari dua tempat: environment variable (paling aman)
+   atau system_settings di D1 yang diisi Owner lewat UI tanpa akses dashboard
+   Cloudflare. Nilainya tidak pernah dikembalikan ke klien. */
+async function resolveWebhookSecret(env) {
+  const fromEnv = String((env && env.TELEGRAM_WEBHOOK_SECRET) || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    if (env && env.DB) {
+      const row = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'telegram_webhook_secret'").first();
+      if (row && row.value) return String(row.value).trim();
+    }
+  } catch (e) {}
+  return '';
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     // Jika TELEGRAM_WEBHOOK_SECRET dipasang, hanya panggilan Telegram yang membawa
     // secret_token tersebut yang diproses — request karangan orang luar ditolak.
-    const hookSecret = String((env && env.TELEGRAM_WEBHOOK_SECRET) || '').trim();
+    const hookSecret = await resolveWebhookSecret(env);
     if (hookSecret && request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== hookSecret) {
       return Response.json({ ok: false, error: 'Unauthorized webhook call.' }, { status: 401 });
     }

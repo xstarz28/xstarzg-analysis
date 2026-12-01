@@ -8,6 +8,7 @@ var state = {
   tf: 'H1', timeframe: 'H1',
   mode: 'trader',            // 'trader' | 'investor'
   manualInstrumentSelection: false,
+  manualSearch: true,        // false = perpindahan otomatis (bukan pilihan pengguna)
   subMode: 'futures',        // 'futures' | 'spot'
   chartType: 'candles',      // 'candles' | 'bars' | 'line' | 'area' (ala TradingView)
   radarHorizon: 'intraday',  // 'scalping' | 'intraday' | 'swing'
@@ -122,6 +123,89 @@ function ensureChartSized() {
       chartInstance.applyOptions({ width: w, height: h || 470 });
     }
   } catch (e) {}
+}
+
+/* ==================== STATUS CHART (memuat / gagal / coba lagi) ====================
+   Sebelumnya container chart hanya hitam kosong saat feed lambat, modul engine
+   gagal dimuat, atau respons 429. Di ponsel itu terlihat seperti aplikasi
+   menggantung tanpa akhir. Sekarang setiap keadaan punya pesan yang jelas dan
+   tombol "Coba lagi" yang benar-benar memuat ulang engine + analisis. */
+function setChartStatus(stateName, message) {
+  var sk = $id('tvChartLoadingSkeleton');
+  if (!sk) return;
+  if (stateName === 'hidden') {
+    sk.style.display = 'none';
+    sk.removeAttribute('data-state');
+    return;
+  }
+  var spin = $id('tvChartSkeletonSpinner');
+  var txt = $id('tvChartSkeletonText');
+  var btn = $id('btnChartRetry');
+  var kind = stateName === 'error' ? 'error' : 'loading';
+  sk.style.display = 'flex';
+  sk.setAttribute('data-state', kind);
+  if (spin) spin.style.display = kind === 'error' ? 'none' : 'block';
+  if (btn) btn.classList.toggle('hidden', kind !== 'error');
+  if (txt) {
+    txt.setAttribute('data-i18n', kind === 'error' ? 'ui.chartFailed' : 'ui.chartLoading');
+    txt.textContent = message || T(kind === 'error' ? 'ui.chartFailed' : 'ui.chartLoading',
+      kind === 'error' ? 'Chart belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.' : 'Menyiapkan grafik kuantitatif real-time...');
+  }
+}
+try { if (typeof window !== 'undefined') window.setChartStatus = setChartStatus; } catch (e) {}
+function retryChartLoad() {
+  setChartStatus('loading');
+  try { ensureQuantEnginesLoaded(); } catch (e) {}
+  try {
+    if (!window.__XS_SE) {
+      var s = document.createElement('script');
+      s.type = 'module';
+      s.src = '/js/engine-boot.js?v=2027.33';
+      document.head.appendChild(s);
+    }
+  } catch (e) {}
+  try { if (typeof initChart === 'function') initChart(); } catch (e) {}
+  try { if (typeof window.runFullAnalysis === 'function') window.runFullAnalysis(true); } catch (e) {}
+  scheduleChartResize();
+}
+try { if (typeof window !== 'undefined') window.retryChartLoad = retryChartLoad; } catch (e) {}
+/* Kanvas chart pernah dibuat sebelum layout selesai (lebar 322px di kartu 385px,
+   atau 0x0 setelah pindah workspace/rotasi). Ukur ulang beberapa kali. */
+function scheduleChartResize() {
+  var delays = [60, 250, 600, 1200, 2500];
+  for (var i = 0; i < delays.length; i++) {
+    setTimeout(function () {
+      try {
+        var el = $id('tvChartContainer');
+        if (!el) return;
+        var w = el.clientWidth || 0;
+        var h = el.clientHeight || 0;
+        if (chartInstance && w > 40) chartInstance.applyOptions({ width: w, height: h || 470 });
+        if (typeof ensureChartSized === 'function') ensureChartSized();
+      } catch (e) {}
+    }, delays[i]);
+  }
+}
+try { if (typeof window !== 'undefined') window.scheduleChartResize = scheduleChartResize; } catch (e) {}
+try {
+  window.addEventListener('orientationchange', function () { setTimeout(scheduleChartResize, 250); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) scheduleChartResize();
+  });
+} catch (e) {}
+
+/* Panduan singkat pengguna baru (sekali saja, bisa ditutup). */
+function initFirstRunGuide() {
+  var el = $id('firstRunGuide');
+  if (!el) return;
+  var seen = false;
+  try { seen = localStorage.getItem('xstarzg_first_run_done') === '1'; } catch (e) {}
+  if (!seen) el.classList.remove('hidden');
+  var btn = $id('btnDismissFirstRun');
+  if (btn) btn.addEventListener('click', function () {
+    el.classList.add('hidden');
+    try { localStorage.setItem('xstarzg_first_run_done', '1'); } catch (e) {}
+  });
 }
 function renderSeedCandlesPreview(candles) {
   if (!Array.isArray(candles) || !candles.length) return;
@@ -1795,6 +1879,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
         var tfA = a.timeframe || tf;
         a.manualSelection = !!(
           state.manualInstrumentSelection === true &&
+          state.manualSearch !== false &&
           scope === 'create' &&
           String(symbol || '').toUpperCase() === String(state.symbol || '').toUpperCase() &&
           String(tfA || '') === String(state.tf || '')
@@ -2320,6 +2405,9 @@ function initChart() {
       if (savedCt && savedCt !== 'candles') applyChartType(savedCt, true);
       else applyChartType('candles', true);
     } catch (e) {}
+    // Kanvas sempat dibuat sebelum layout selesai (322px di kartu 383px). Ukur
+    // ulang setelah chart benar-benar ada, bukan hanya setelah workspace masuk.
+    scheduleChartResize();
     return true;
   } catch (e) {
     chartInstance = null; candleSeries = null;
@@ -2347,15 +2435,20 @@ function drawChartLevels(analysis) {
   if (analysis.lockedSignal) oc = null;
   var L = effectiveLevels(analysis);
   var curP = (state.candles && state.candles.length) ? state.candles[state.candles.length - 1].close : (analysis.lastPrice || 0);
+  /* Di layar sempit label sumbu kanan saling menumpuk (POC/SUPPLY/DEMAND/FIBO
+     menutupi label ENTRY/SL/TP). Garis konteks SMC tetap digambar, tetapi
+     labelnya disembunyikan di ponsel agar level eksekusi tetap terbaca. */
+  var compactLabels = (typeof window !== 'undefined' ? (window.innerWidth || 0) : 0) < 640;
   var add = function (price, color, title, style) {
     var p = num(price);
     if (!p || p <= 0) return;
     if (curP > 0 && (p > curP * 4 || p < curP * 0.25)) return; // anti-scale blowout (cegah chart hilang)
+    var isContextLine = /^(POC|SUPPLY|DEMAND|FIBO)/.test(String(title || ''));
     try {
       var pl = candleSeries.createPriceLine({
         price: p, color: color, lineWidth: 1,
         lineStyle: style === undefined ? 2 : style,
-        axisLabelVisible: true, title: title
+        axisLabelVisible: !(compactLabels && isContextLine), title: title
       });
       drawnPriceLines.push(pl);
     } catch (e) {}
@@ -3079,6 +3172,13 @@ function orderTypeHint(orderType, en) {
   if (isStop) return 'Pasang ' + (isBuy ? 'Buy Stop di atas resistance' : 'Sell Stop di bawah support') + ' — tunggu konfirmasi breakout, jangan masuk lebih awal.';
   return 'Pasang antrian ' + (isBuy ? 'Buy Limit di zona diskon' : 'Sell Limit di zona premium') + ' Order Block / FVG mitigasi (jangan kejar harga!).';
 }
+/* Badge CONTOH pada header kartu: menyala selama feed yang dipakai bukan harga
+   pasar nyata, agar pratinjau seed/estimasi tidak tampak seperti sinyal live. */
+function updateDemoBadge() {
+  var b = $id('hdrDemoBadge');
+  if (!b) return;
+  b.classList.toggle('hidden', !feedIsEstimate(state.feedSource));
+}
 function feedIsEstimate(src) {
   return /ESTIMATE|SYNTHETIC|LOCAL|CALIBRATED|DEFAULT|ANCHOR|SEED|FALLBACK/i.test(String(src || ''));
 }
@@ -3124,7 +3224,10 @@ function renderHeader(a) {
   setTxt('hdrAssetCategory', catLabelOf(getMeta(a.symbol)));
   updateModeChip();
   syncTfBarForMode();
+  /* Penanda jujur: analisis yang berdiri di atas bar estimasi/seed TIDAK boleh
+     tampak seperti sinyal live. Badge CONTOH muncul selama feed belum nyata. */
   var src = state.feedSource || 'LIVE';
+  updateDemoBadge();
   var el = $id('lblEngineStatus');
   if (el) {
     if (feedIsEstimate(src)) {
@@ -6404,6 +6507,10 @@ function gotoInstrument(sym, tf) {
   if (state.mode === 'news' || state.mode === 'journal' || state.mode === 'meme') setMode('trader');
   if (feedReconnectTimer) { try { clearInterval(feedReconnectTimer); feedReconnectTimer = null; } catch (e) {} }
   state.manualInstrumentSelection = true;
+  /* manualSearch: cap "pengguna memilih instrumen ini sendiri". Hanya sinyal dari
+     pencarian/pilihan manual yang boleh masuk jurnal cloud & notifikasi Telegram;
+     instrumen default yang dimuat otomatis saat situs dibuka tidak. */
+  state.manualSearch = true;
   state.symbol = sym;
   if (tf && TF_SECONDS[tf]) {
     state.tf = tf;
@@ -7513,6 +7620,7 @@ function saveSession() {
       // Instrumen yang SUDAH dipilih manual juga dipulihkan; tanpa flag ini engine
       // menolak menghitung setelah refresh dan chart tertahan di candle seed sintetis.
       manualSelection: state.manualInstrumentSelection === true,
+      manualSearch: state.manualSearch === true,
       at: Date.now()
     }));
     var tok = (state.user && (state.user.ownerToken || state.user.authToken)) || '';
@@ -7549,6 +7657,9 @@ function applyWorkspacePrefs(saved) {
       (typeof saved.symbol === 'string' && saved.symbol.length > 1 && !!saved.tf)) {
     state.manualInstrumentSelection = true;
   }
+  // Sesi tersimpan berarti instrumen itu pernah dipilih pengguna sendiri;
+  // jangan kehilangan hak publikasi jurnal karena sekadar refresh halaman.
+  if (saved.manualSearch === true) state.manualSearch = true;
   var btns, i, on;
   var tfBar = $id('timeframeBar');
   if (tfBar && saved.tf) {
@@ -7998,6 +8109,27 @@ function enterWorkspace() {
         if (tries < 60) setTimeout(function () { autoRunWhenReady(tries + 1); }, 250);
       };
       autoRunWhenReady(0);
+      scheduleChartResize();
+      /* Watchdog: chart tidak boleh tetap kosong tanpa penjelasan. Bila 9 dtk
+         setelah masuk workspace belum ada analisis (modul engine gagal dimuat,
+         feed 429, koneksi lambat), tampilkan status + tombol Coba lagi. */
+      var firstRunTries = 0;
+      var ensureFirstAnalysis = function () {
+        // Chart yang sudah punya candle (termasuk pratinjau seed) tidak dianggap
+        // kosong: jangan tutup grafik dengan overlay galat hanya karena feed live
+        // belum tersambung.
+        if (state.lastAnalysis || (state.candles && state.candles.length >= 5)) return;
+        var workEl = document.getElementById('appWorkspaceWrapper');
+        if (!workEl || workEl.classList.contains('hidden')) return;
+        firstRunTries++;
+        if (firstRunTries > 3) {
+          setChartStatus('error');
+          return;
+        }
+        retryChartLoad();
+        setTimeout(ensureFirstAnalysis, 7000);
+      };
+      setTimeout(ensureFirstAnalysis, 9000);
     }
   } catch (e) { console.error('enterWorkspace error:', e); }
 }
@@ -9172,6 +9304,8 @@ function setMode(mode) {
         try { syncInvestorCatalogFilters(); } catch (e) {}
         if (typeof gotoInstrument === 'function') gotoInstrument(targetSym, state.timeframe);
         else state.symbol = targetSym;
+        // Perpindahan otomatis (bukan pilihan pengguna) tidak boleh menerbitkan jurnal.
+        state.manualSearch = false;
       }
     } catch (e) {}
   }
@@ -9246,6 +9380,10 @@ function selectSymbol(sym) {
   }
   if (feedReconnectTimer) { try { clearInterval(feedReconnectTimer); feedReconnectTimer = null; } catch (e) {} }
   state.manualInstrumentSelection = true;
+  /* manualSearch: cap "pengguna memilih instrumen ini sendiri". Hanya sinyal dari
+     pencarian/pilihan manual yang boleh masuk jurnal cloud & notifikasi Telegram;
+     instrumen default yang dimuat otomatis saat situs dibuka tidak. */
+  state.manualSearch = true;
   state.symbol = sym;
   state.candles = [];
   state.lastAnalysis = null;
@@ -9270,6 +9408,11 @@ function bootCore() {
   if (__xsBootCoreStarted) return;
   __xsBootCoreStarted = true;
   try { bindUiEvents(); } catch (e) {}
+  try { initFirstRunGuide(); } catch (e) {}
+  try {
+    var retryBtn = $id('btnChartRetry');
+    if (retryBtn) retryBtn.addEventListener('click', function () { try { retryChartLoad(); } catch (e) {} });
+  } catch (e) {}
   try { loadPersistedTelegramConfig(); } catch (e) {}
   var saved = null;
   try { saved = loadSession(); } catch (e) {}
@@ -9752,9 +9895,17 @@ if (document.readyState === 'loading') {
   // Seed candles are only a visual placeholder; the complete engine runs once real data arrives.
   window.runFullAnalysis = async function (forceRecalc = false) {
     if (!state.manualInstrumentSelection) {
-      setTxt('lblEngineStatus', 'Pilih instrumen secara manual, lalu tekan Analisis.');
-      return null;
+      var activeWorkspace = document.getElementById('appWorkspaceWrapper');
+      if (!activeWorkspace || activeWorkspace.classList.contains('hidden')) {
+        setTxt('lblEngineStatus', 'Pilih instrumen secara manual, lalu tekan Analisis.');
+        return null;
+      }
+      /* Terminal terbuka = instrumen default memang sedang ditampilkan; tanpa
+         flag ini chart tetap kosong selamanya pada beberapa jalur masuk (PWA,
+         refresh sesi lama). Publikasi jurnal tetap dijaga state.manualSearch. */
+      state.manualInstrumentSelection = true;
     }
+    setChartStatus('loading', T('ui.chartLoading', 'Menyiapkan grafik kuantitatif real-time...'));
     const mySeq = ++analysisRequestSeq;
     const reqSymbol = state.symbol;
     const reqTf = state.tf;
@@ -9801,6 +9952,9 @@ if (document.readyState === 'loading') {
         state.lastAnalysis = null;
         renderSeedCandlesPreview(state.candles);
         setTxt('lblEngineStatus', '⚠ FEED ESTIMASI — preview saja; sinyal belum diverifikasi');
+        setChartStatus('hidden');
+        updateDemoBadge();
+        scheduleChartResize();
         connectRealtimeStream();
         scheduleFeedReconnect();
         return;
@@ -9821,6 +9975,8 @@ if (document.readyState === 'loading') {
         const analysis = computeQuantEngine(state.candles, reqSymbol, reqTf, forceRecalc, 'create', data.source || 'LIVE_BROKER');
         if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
         renderAllVisuals(analysis, true);
+        setChartStatus('hidden');
+        scheduleChartResize();
         // Paritas data: bila histori ditambal bar estimasi, katakan apa adanya
         // supaya trader tahu bagian mana yang bukan harga pasar nyata.
         if (state.syntheticBars > 0) {
@@ -9833,6 +9989,8 @@ if (document.readyState === 'loading') {
         try { prefetchTimeframeFeeds(reqSymbol); } catch (e) {}
         connectRealtimeStream();
         if (feedIsEstimate(state.feedSource)) scheduleFeedReconnect();
+      } else if (!(state.candles && state.candles.length >= 5)) {
+        setChartStatus('error', T('ui.chartNoData', 'Data candle belum tersedia untuk timeframe ini. Coba lagi sebentar.'));
       }
     } catch (err) {
       if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
@@ -9846,6 +10004,11 @@ if (document.readyState === 'loading') {
       state.lastAnalysis = null;
       renderSeedCandlesPreview(state.candles);
       setTxt('lblEngineStatus', '⚠ FEED ' + reqTf + ' TIDAK TERSEDIA — pratinjau lokal, sinyal belum diverifikasi');
+      updateDemoBadge();
+      // Overlay galat hanya untuk chart yang benar-benar kosong; pratinjau seed
+      // tetap terlihat dengan peringatan "sinyal belum diverifikasi" di atasnya.
+      if (state.candles && state.candles.length >= 5) setChartStatus('hidden');
+      else setChartStatus('error', T('ui.chartFailed', 'Chart belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.'));
       scheduleFeedReconnect();
       connectRealtimeStream();
     } finally {

@@ -7,6 +7,9 @@
 
   var CONTACT = {
     instagram: 'https://instagram.com/xstarzganalysis',
+    // Kanal email resmi untuk tagihan, pengembalian dana, dan permintaan hapus data.
+    // Ganti satu baris ini bila kelak memakai alamat khusus (mis. support@domain).
+    email: 'sevenfoldarmy2822@gmail.com',
     terminal: '/'
   };
 
@@ -65,8 +68,8 @@
         '<p><strong>Bukan nasihat keuangan.</strong> Seluruh isi layanan bersifat informasi dan edukasi. Untuk keputusan besar, konsultasikan dengan penasihat keuangan berlisensi di wilayahmu.</p>'
       ],
       contact: [
-        '<p>Dukungan, pertanyaan tagihan, dan permintaan penghapusan data dilayani lewat:</p>',
-        '<div class="kv"><span>Instagram</span><span><a href="' + CONTACT.instagram + '" target="_blank" rel="noopener">@xstarzganalysis</a> (kanal utama)</span><span>Terminal</span><span><a href="/">xstarzganalysis.pages.dev</a></span><span>Waktu respons</span><span>Maksimal 2 hari kerja</span></div>',
+        '<p>Dukungan, pertanyaan tagihan, dan permintaan penghapusan data dilayani lewat email resmi (balasan maksimal 2 hari kerja) atau DM Instagram:</p>',
+        '<div class="kv"><span>Email</span><span><a href="mailto:' + CONTACT.email + '?subject=XStarZG%20Support">' + CONTACT.email + '</a> (tagihan, refund, hapus data)</span><span>Instagram</span><span><a href="' + CONTACT.instagram + '" target="_blank" rel="noopener">@xstarzganalysis</a> (DM cepat)</span><span>Terminal</span><span><a href="/">xstarzganalysis.pages.dev</a></span><span>Waktu respons</span><span>Maksimal 2 hari kerja</span></div>',
         '<p>Sertakan bukti pembayaran (hash transaksi) bila pertanyaanmu menyangkut langganan. Jangan pernah mengirim seed phrase atau private key kepada siapa pun, termasuk kepada kami.</p>'
       ],
       note: [
@@ -127,8 +130,8 @@
         '<p><strong>Not financial advice.</strong> All content is informational and educational. For major decisions, consult a licensed financial adviser in your jurisdiction.</p>'
       ],
       contact: [
-        '<p>Support, billing questions and data deletion requests are handled via:</p>',
-        '<div class="kv"><span>Instagram</span><span><a href="' + CONTACT.instagram + '" target="_blank" rel="noopener">@xstarzganalysis</a> (primary channel)</span><span>Terminal</span><span><a href="/">xstarzganalysis.pages.dev</a></span><span>Response time</span><span>Within 2 business days</span></div>',
+        '<p>Support, billing questions and data deletion requests are handled by email (reply within 2 business days) or Instagram DM:</p>',
+        '<div class="kv"><span>Email</span><span><a href="mailto:' + CONTACT.email + '?subject=XStarZG%20Support">' + CONTACT.email + '</a> (billing, refunds, data deletion)</span><span>Instagram</span><span><a href="' + CONTACT.instagram + '" target="_blank" rel="noopener">@xstarzganalysis</a> (fast DM)</span><span>Terminal</span><span><a href="/">xstarzganalysis.pages.dev</a></span><span>Response time</span><span>Within 2 business days</span></div>',
         '<p>Include proof of payment (transaction hash) for subscription questions. Never send a seed phrase or private key to anyone, including us.</p>'
       ],
       note: [
