@@ -20,15 +20,23 @@ async function trigger(env, workflow) {
     {
       method: 'POST',
       headers: {
+        // Wajib: GitHub menjawab 403 untuk permintaan tanpa User-Agent,
+        // dan Workers tidak mengirim header ini sendiri.
+        'user-agent': 'xstarzg-cron-dispatch',
         authorization: 'Bearer ' + token,
         accept: 'application/vnd.github+json',
-        'content-type': 'application/json'
+        'content-type': 'application/json',
+        'x-github-api-version': '2022-11-28'
       },
       body: JSON.stringify({ ref: 'main' })
     }
   );
 
-  return { workflow, ok: res.status === 204, status: res.status };
+  if (res.status === 204) return { workflow, ok: true };
+
+  let detail = '';
+  try { detail = (await res.text()).slice(0, 240); } catch (e) { detail = ''; }
+  return { workflow, ok: false, status: res.status, detail };
 }
 
 export default {
