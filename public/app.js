@@ -2277,6 +2277,18 @@ function sanitizeSeriesPoints(points) {
   }
   return out;
 }
+/* Setel ulang zoom HANYA saat kumpulan data berganti (simbol/TF/tipe chart).
+   Tanpa ini, setData pada aset baru memakai rentang lama sehingga candle baru
+   menumpuk di kanan dan separuh kiri chart kosong. Zoom manual pengguna tidak
+   disentuh karena kunci yang sama tidak memicu fit ulang. */
+var lastFittedChartKey = '';
+function fitChartIfDatasetChanged() {
+  if (!chartInstance || !chartInstance.timeScale) return;
+  var key = (state.symbol || '') + '|' + (state.tf || '') + '|' + (state.chartType || 'candles');
+  if (key === lastFittedChartKey) return;
+  lastFittedChartKey = key;
+  try { chartInstance.timeScale().fitContent(); } catch (e) {}
+}
 function mainSeriesPayload(candles) {
   var clean = sanitizeChartBars(candles);
   if (state.chartType === 'line' || state.chartType === 'area') {
@@ -3324,6 +3336,7 @@ function renderAllVisuals(analysis) {
   try {
     if (candleSeries && state.candles && state.candles.length) {
       candleSeries.setData(mainSeriesPayload(state.candles));
+      fitChartIfDatasetChanged();
     }
   } catch (e) {}
   try { syncIndicatorOverlays(analysis); } catch (e) {}
