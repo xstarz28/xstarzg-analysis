@@ -140,6 +140,7 @@ export default {
     "ovLines": "Einstiegs-/SL-/TP-Linien",
     "btnRecalc": "⚡ Neu berechnen",
     "chartLoading": "Echtzeit-Quant-Chart wird vorbereitet...",
+    "feedConnecting": "Verbindung zum Feed…",
     "chartRetry": "Erneut versuchen",
     "chartFailed": "Das Chart konnte nicht geladen werden. Prüfe die Verbindung und tippe auf Erneut versuchen.",
     "chartNoData": "Für diesen Zeitrahmen liegen noch keine Kerzen vor. Versuche es gleich noch einmal.",

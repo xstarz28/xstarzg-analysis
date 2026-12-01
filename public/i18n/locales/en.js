@@ -140,6 +140,7 @@ export default {
     "ovLines": "Entry/SL/TP Lines",
     "btnRecalc": "⚡ Recalculate",
     "chartLoading": "Preparing the real-time quant chart...",
+    "feedConnecting": "Connecting to the feed…",
     "chartRetry": "Try again",
     "chartFailed": "The chart could not load. Check your connection, then tap Try again.",
     "chartNoData": "Candles are not available for this timeframe yet. Try again shortly.",

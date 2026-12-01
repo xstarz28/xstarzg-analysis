@@ -140,6 +140,7 @@ export default {
     "ovLines": "入场/止损/止盈线",
     "btnRecalc": "⚡ 重新计算",
     "chartLoading": "正在准备实时量化图表...",
+    "feedConnecting": "正在连接行情源…",
     "chartRetry": "重试",
     "chartFailed": "图表无法加载。请检查网络后点击重试。",
     "chartNoData": "该周期暂无K线数据，请稍后再试。",

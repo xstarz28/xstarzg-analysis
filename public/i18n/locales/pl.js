@@ -140,6 +140,7 @@ export default {
     "ovLines": "Linie wejścia/SL/TP",
     "btnRecalc": "⚡ Przelicz ponownie",
     "chartLoading": "Przygotowuję wykres kwantowy w czasie rzeczywistym...",
+    "feedConnecting": "Łączenie z feedem…",
     "chartRetry": "Spróbuj ponownie",
     "chartFailed": "Nie udało się wczytać wykresu. Sprawdź połączenie i naciśnij Spróbuj ponownie.",
     "chartNoData": "Brak jeszcze świec dla tego interwału. Spróbuj ponownie za chwilę.",

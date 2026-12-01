@@ -95,10 +95,17 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     assert.ok(indexHtml.includes('<option value="id" selected>🇮🇩 Bahasa Indonesia</option>'), 'data-lang-select memuat fallback option ID');
   });
 
-  await t.test('14. index.html menyediakan harga dan level terkalibrasi realistis bukan placeholder strip kosong', () => {
+  await t.test('14. harga & level diisi engine, bukan angka statis yang bisa basi', () => {
     const indexHtml = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf8');
-    assert.ok(indexHtml.includes('id="hdrLivePrice" class="live-price-big">2,680.00</span>'), 'hdrLivePrice memuat kuotasi terkalibrasi');
-    assert.ok(indexHtml.includes('id="valEntry" class="val" style="color:#38bdf8;font-size:16px;">2,680.00</span>'), 'valEntry memuat level terkalibrasi');
+    /* Dulu index.html membawa kuotasi hardcode 2,680.00. Saat feed gagal atau
+       lambat, pengguna melihat harga emas yang salah (spot nyata bisa 3.600+)
+       dan mengira aplikasi menggantung. Sekarang HTML netral dan engine yang
+       mengisi angka nyata pada kedua elemen. */
+    assert.ok(indexHtml.includes('id="hdrLivePrice" class="live-price-big">--</span>'), 'hdrLivePrice tidak memuat kuotasi hardcode');
+    assert.ok(indexHtml.includes('id="valEntry" class="val" style="color:#38bdf8;font-size:16px;">--</span>'), 'valEntry tidak memuat level hardcode');
+    assert.ok(!indexHtml.includes('>2,680.00</span>'), 'tidak ada harga emas statis yang bisa basi');
+    assert.ok(appJs.includes("setTxt('hdrLivePrice', formatPrice(price, a.symbol))"), 'engine mengisi harga live');
+    assert.ok(appJs.includes("setTxt('valEntry', isEst ? '--' : formatPrice(L.entry, a.symbol))"), 'engine mengisi level entry / -- saat estimasi');
   });
 
   await t.test('15. enterWorkspace memuat katalog dan menginisialisasi chart dengan aman', () => {

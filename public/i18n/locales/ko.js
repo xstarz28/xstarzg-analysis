@@ -140,6 +140,7 @@ export default {
     "ovLines": "진입/손절/익절 라인",
     "btnRecalc": "⚡ 재계산",
     "chartLoading": "실시간 퀀트 차트를 준비 중...",
+    "feedConnecting": "피드에 연결 중…",
     "chartRetry": "다시 시도",
     "chartFailed": "차트를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.",
     "chartNoData": "이 시간대의 캔들이 아직 없습니다. 잠시 후 다시 시도하세요.",

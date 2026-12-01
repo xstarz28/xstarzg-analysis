@@ -140,6 +140,7 @@ export default {
     "ovLines": "Instap/SL/TP-lijnen",
     "btnRecalc": "⚡ Herberekenen",
     "chartLoading": "Realtime kwantitatieve grafiek wordt voorbereid...",
+    "feedConnecting": "Verbinden met de feed…",
     "chartRetry": "Opnieuw proberen",
     "chartFailed": "De grafiek kon niet laden. Controleer je verbinding en tik op Opnieuw proberen.",
     "chartNoData": "Nog geen candles voor dit tijdsframe. Probeer het zo opnieuw.",

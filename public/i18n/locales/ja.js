@@ -140,6 +140,7 @@ export default {
     "ovLines": "エントリー/SL/TPライン",
     "btnRecalc": "⚡ 再計算",
     "chartLoading": "リアルタイム定量チャートを準備中...",
+    "feedConnecting": "フィードに接続中…",
     "chartRetry": "再試行",
     "chartFailed": "チャートを読み込めませんでした。接続を確認して再試行してください。",
     "chartNoData": "この時間足のローソク足はまだありません。しばらくして再試行してください。",

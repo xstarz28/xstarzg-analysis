@@ -140,6 +140,7 @@ export default {
     "ovLines": "入場/停損/停利線",
     "btnRecalc": "⚡ 重新計算",
     "chartLoading": "正在準備即時量化圖表...",
+    "feedConnecting": "正在連線行情來源…",
     "chartRetry": "重試",
     "chartFailed": "圖表無法載入。請檢查網路後點擊重試。",
     "chartNoData": "此週期尚無 K 線資料，請稍後再試。",

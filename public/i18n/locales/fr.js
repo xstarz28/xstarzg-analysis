@@ -140,6 +140,7 @@ export default {
     "ovLines": "Lignes Entrée/SL/TP",
     "btnRecalc": "⚡ Recalculer",
     "chartLoading": "Préparation du graphique quantitatif en temps réel...",
+    "feedConnecting": "Connexion au flux…",
     "chartRetry": "Réessayer",
     "chartFailed": "Le graphique n'a pas pu se charger. Vérifiez votre connexion puis appuyez sur Réessayer.",
     "chartNoData": "Aucune bougie disponible pour cette unité de temps pour le moment. Réessayez bientôt.",

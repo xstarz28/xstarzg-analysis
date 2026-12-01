@@ -140,6 +140,7 @@ export default {
     "ovLines": "Garis Masuk/SL/TP",
     "btnRecalc": "⚡ Kirakan Semula",
     "chartLoading": "Menyediakan carta kuant masa nyata...",
+    "feedConnecting": "Menyambung suapan…",
     "chartRetry": "Cuba lagi",
     "chartFailed": "Carta tidak dapat dimuatkan. Semak sambungan anda kemudian tekan Cuba lagi.",
     "chartNoData": "Lilin untuk rangka masa ini belum tersedia. Cuba lagi sebentar lagi.",

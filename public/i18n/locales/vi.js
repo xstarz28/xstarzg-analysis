@@ -140,6 +140,7 @@ export default {
     "ovLines": "Đường Vào/SL/TP",
     "btnRecalc": "⚡ Tính lại",
     "chartLoading": "Đang chuẩn bị biểu đồ định lượng thời gian thực...",
+    "feedConnecting": "Đang kết nối nguồn dữ liệu…",
     "chartRetry": "Thử lại",
     "chartFailed": "Không tải được biểu đồ. Kiểm tra kết nối rồi nhấn Thử lại.",
     "chartNoData": "Chưa có nến cho khung thời gian này. Hãy thử lại sau ít phút.",

@@ -140,6 +140,7 @@ export default {
     "ovLines": "Giriş/SL/TP Çizgileri",
     "btnRecalc": "⚡ Yeniden Hesapla",
     "chartLoading": "Gerçek zamanlı kant grafiği hazırlanıyor...",
+    "feedConnecting": "Veri akışına bağlanılıyor…",
     "chartRetry": "Tekrar dene",
     "chartFailed": "Grafik yüklenemedi. Bağlantını kontrol edip Tekrar dene'ye bas.",
     "chartNoData": "Bu zaman dilimi için henüz mum yok. Birazdan tekrar dene.",

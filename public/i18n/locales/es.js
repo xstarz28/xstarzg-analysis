@@ -140,6 +140,7 @@ export default {
     "ovLines": "Líneas de Entrada/SL/TP",
     "btnRecalc": "⚡ Recalcular",
     "chartLoading": "Preparando el gráfico cuantitativo en tiempo real...",
+    "feedConnecting": "Conectando con el feed…",
     "chartRetry": "Reintentar",
     "chartFailed": "No se pudo cargar el gráfico. Revisa tu conexión y pulsa Reintentar.",
     "chartNoData": "Aún no hay velas para este marco temporal. Inténtalo en un momento.",

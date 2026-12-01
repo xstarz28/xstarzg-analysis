@@ -140,6 +140,7 @@ export default {
     "ovLines": "Garis Entry/SL/TP",
     "btnRecalc": "⚡ Kalkulasi Ulang",
     "chartLoading": "Menyiapkan grafik kuantitatif real-time...",
+    "feedConnecting": "Menghubungkan feed…",
     "chartRetry": "Coba lagi",
     "chartFailed": "Grafik belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.",
     "chartNoData": "Candle untuk timeframe ini belum tersedia. Coba lagi sebentar.",

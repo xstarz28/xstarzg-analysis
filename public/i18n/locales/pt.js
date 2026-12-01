@@ -140,6 +140,7 @@ export default {
     "ovLines": "Linhas de Entrada/SL/TP",
     "btnRecalc": "⚡ Recalcular",
     "chartLoading": "Preparando o gráfico quant em tempo real...",
+    "feedConnecting": "Conectando ao feed…",
     "chartRetry": "Tentar novamente",
     "chartFailed": "O gráfico não carregou. Verifique a conexão e toque em Tentar novamente.",
     "chartNoData": "Ainda não há candles para este timeframe. Tente novamente em instantes.",
