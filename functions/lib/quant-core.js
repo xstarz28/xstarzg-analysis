@@ -371,7 +371,9 @@ async function fetchGateCandles(inst, timeframe, limit) {
   } catch { return null; }
 }
 
-const ALT_EXCHANGES = [fetchOkxCandles, fetchBybitCandles, fetchBitgetCandles, fetchGateCandles];
+/* Urutan berdasarkan hasil probe dari egress Cloudflare: OKX & Gate menjawab
+   200, sedangkan Bybit/Bitget membalas 403 dan Binance 403/451. */
+const ALT_EXCHANGES = [fetchOkxCandles, fetchGateCandles, fetchBybitCandles, fetchBitgetCandles];
 
 export async function fetchMarketCandles(symbol, timeframe = 'H1', limit = 260) {
   const inst = resolveInstrument(symbol);
