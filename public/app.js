@@ -119,7 +119,10 @@ function ensureChartSized() {
     var h = el.clientHeight || 0;
     if (w < 40) return;
     var cv = el.querySelector('canvas');
-    if (!cv || cv.width === 0 || cv.height === 0) {
+    var cvW = cv ? (cv.clientWidth || 0) : 0;
+    /* Kanvas yang lebih sempit dari kontainer membuat chart tampak terpotong dan
+       sisanya kosong; bandingkan lebarnya, bukan hanya cek nol. */
+    if (!cv || cv.width === 0 || cv.height === 0 || Math.abs(cvW - w) > 2) {
       chartInstance.applyOptions({ width: w, height: h || 470 });
     }
   } catch (e) {}
@@ -2233,18 +2236,58 @@ function fetchRealMarketCandles(symbol, tf, requestController) {
 /* Payload seri utama sesuai tipe chart: candlestick/bar = OHLC penuh;
    line/area = titik close saja. Semua jalur data (setData & tick live) WAJIB
    lewat helper ini supaya chart selalu konsisten dengan harga. */
+/* Penyaring data chart. Candle datang dari tiga sumber (feed bursa, Yahoo, tick
+   WebSocket). Satu bar duplikat/urutan mundur/NaN saja membuat lightweight-charts
+   menolak SELURUH seri: chart kosong, candle gepeng, atau berhenti bergerak.
+   Semua data yang masuk ke chart wajib lewat penyaring ini. */
+function sanitizeChartBars(candles) {
+  if (!Array.isArray(candles) || !candles.length) return [];
+  var out = [];
+  var prevClose = 0;
+  for (var i = 0; i < candles.length; i++) {
+    var c = candles[i] || {};
+    var t = Number(c.time), o = Number(c.open), h = Number(c.high), l = Number(c.low), cl = Number(c.close);
+    if (!Number.isFinite(t) || t <= 0) continue;
+    if (!Number.isFinite(o) || !Number.isFinite(h) || !Number.isFinite(l) || !Number.isFinite(cl)) continue;
+    if (o <= 0 || h <= 0 || l <= 0 || cl <= 0) continue;
+    if (h < l || cl > h || cl < l) continue;
+    // Lonjakan >25% antar-candle = skala/instumen campur, bukan harga nyata.
+    if (prevClose > 0 && Math.abs(cl - prevClose) / prevClose > 0.25) continue;
+    if (out.length && out[out.length - 1].time >= t) continue; // duplikat / urutan mundur
+    out.push({ time: t, open: o, high: h, low: l, close: cl, volume: Number(c.volume) || 0 });
+    prevClose = cl;
+  }
+  return out;
+}
+function sanitizeSeriesPoints(points) {
+  if (!Array.isArray(points) || !points.length) return [];
+  var out = [];
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i] || {};
+    var t = Number(p.time), v = Number(p.value);
+    if (!Number.isFinite(t) || !Number.isFinite(v)) continue;
+    if (out.length && out[out.length - 1].time >= t) continue;
+    out.push({ time: t, value: v });
+  }
+  return out;
+}
 function mainSeriesPayload(candles) {
+  var clean = sanitizeChartBars(candles);
   if (state.chartType === 'line' || state.chartType === 'area') {
     var out = [];
-    for (var q = 0; q < candles.length; q++) out.push({ time: candles[q].time, value: candles[q].close });
+    for (var q = 0; q < clean.length; q++) out.push({ time: clean[q].time, value: clean[q].close });
     return out;
   }
-  return candles;
+  return clean;
 }
 function updateMainSeries(bar) {
   if (!candleSeries || !bar) return;
   var p = (state.chartType === 'line' || state.chartType === 'area') ? { time: bar.time, value: bar.close } : bar;
-  try { candleSeries.update(p); } catch (e) {}
+  try { candleSeries.update(p); } catch (e) {
+    /* update mundur/dobel ditolak library. Dulu error ini ditelan diam-diam dan
+       chart membeku; sekarang seri dibangun ulang dari data bersih. */
+    try { candleSeries.setData(mainSeriesPayload(state.candles)); } catch (e2) {}
+  }
 }
 /* Ganti tipe chart ala TradingView: seri harga utama dibongkar & dibangun ulang
    sesuai pilihan; overlay indikator & garis level digambar ulang di seri baru. */
@@ -2522,10 +2565,10 @@ function syncIndicatorOverlays(analysis) {
   var showEMA = $id('chkEMA') ? $id('chkEMA').checked : true;
   var showVWAP = $id('chkVWAP') ? $id('chkVWAP').checked : true;
   try {
-    if (ema20Line) ema20Line.setData(showEMA ? analysis.series.ema20 : []);
-    if (ema50Line) ema50Line.setData(showEMA ? analysis.series.ema50 : []);
-    if (ma200Line) ma200Line.setData(showEMA ? analysis.series.ema200 : []);
-    if (vwapLine) vwapLine.setData(showVWAP ? analysis.series.vwap : []);
+    if (ema20Line) ema20Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema20) : []);
+    if (ema50Line) ema50Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema50) : []);
+    if (ma200Line) ma200Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema200) : []);
+    if (vwapLine) vwapLine.setData(showVWAP ? sanitizeSeriesPoints(analysis.series.vwap) : []);
   } catch (e) {}
 }
 
@@ -3270,13 +3313,15 @@ function renderAllVisuals(analysis) {
   state.lastAnalysis = analysis;
   try { renderHeader(analysis); } catch (e) {}
   syncChartPriceFormat();
+  /* Tiap langkah dipisah: sebelumnya satu overlay bermasalah (mis. NaN di EMA)
+     membatalkan seluruh blok, sehingga candle dan garis level tidak pernah digambar. */
   try {
     if (candleSeries && state.candles && state.candles.length) {
       candleSeries.setData(mainSeriesPayload(state.candles));
     }
-    syncIndicatorOverlays(analysis);
-    drawChartLevels(analysis);
   } catch (e) {}
+  try { syncIndicatorOverlays(analysis); } catch (e) {}
+  try { drawChartLevels(analysis); } catch (e) {}
   try { renderPanels(analysis); } catch (e) {}
   try { renderNarrative(analysis); } catch (e) {}
   try { renderPillars(analysis); } catch (e) {}
@@ -9699,6 +9744,11 @@ if (document.readyState === 'loading') {
     const skeleton = document.getElementById('tvChartLoadingSkeleton');
     if (skeleton) { try { skeleton.style.display = 'none'; } catch (e) {} }
     if (!container || (chartInstance && typeof LightweightCharts !== 'undefined')) return;
+    /* Data mentah yang rusak membuat renderer cadangan menggambar skala kosong. */
+    if (typeof sanitizeChartBars === 'function') {
+      candles = sanitizeChartBars(candles);
+      if (!candles || !candles.length) return;
+    }
     let canvas = container.querySelector('canvas.xstarzg-fallback-canvas');
     if (!canvas) {
       canvas = document.createElement('canvas');

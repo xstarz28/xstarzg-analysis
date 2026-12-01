@@ -106,6 +106,14 @@ chk('autopilot rekomendasi browser dinonaktifkan', /function startRadarAutoPilot
 chk('ticker realtime lewat bucket waktu resmi (bukan timpa candle terakhir)', !app.includes('lastBar.close = liveP') && app.includes('applyLiveTick(liveP'));
 chk('pemilih tipe chart (candlestick/bar/line/area) ter-wire', html.includes('chartTypeBar') && html.includes('data-ctype="area"') && app.includes('applyChartType') && app.includes('mainSeriesPayload') && app.includes('updateMainSeries'));
 chk('chart responsif HP (ResizeObserver + defer lebar 0)', app.includes('ResizeObserver') && app.includes('__chartInitPending'));
+chk('chart hanya menggambar bar bersih (tidak kosong/membeku karena satu bar rusak)',
+  app.includes('function sanitizeChartBars(') &&
+  app.includes('function sanitizeSeriesPoints(') &&
+  app.includes('if (out.length && out[out.length - 1].time >= t) continue;') &&
+  app.includes('if (h < l || cl > h || cl < l) continue;') &&
+  app.includes('try { candleSeries.setData(mainSeriesPayload(state.candles)); } catch (e2) {}') &&
+  app.includes('try { drawChartLevels(analysis); } catch (e) {}') &&
+  app.includes('if (typeof sanitizeChartBars === \'function\') {'));
 chk('jadwal scan radar dan kurasi otomatis dinonaktifkan', /function startRadarAutoPilot\(\) \{\s*return;/.test(app) && /function scheduleBestTfScan\(\) \{\s*return;/.test(app));
 chk('snapshot rekomendasi lama tidak dapat dipakai ulang', !app.includes('primeFromRadarPool(sym, tf)'));
 chk('klik jurnal memicu analisis manual pada instrumen yang dipilih', app.includes('function gotoInstrument(sym, tf)') && app.includes('state.manualInstrumentSelection = true') && !app.includes('primeFromRadarPool(sym, tf)'));
