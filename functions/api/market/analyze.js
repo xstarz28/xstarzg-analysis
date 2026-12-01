@@ -323,12 +323,15 @@ async function fetchYahooCandles(symbol, tf) {
         candles = candles.map(c => {
           let maxP = Math.max(c.high, c.open, c.close);
           let minP = Math.min(c.low, c.open, c.close);
-          let minSpread = Math.max(c.close * 0.0016, 0.0001);
-          if (isForex) minSpread = Math.max(c.close * 0.00008, 0.00004);
+          // Lebar minimum bar harus relatif terhadap harga aset. Lantai absolut
+          // 0,0001 membuat PEPE (0,0000037) mendapat high 15x harga -> ATR 1414%
+          // -> mesin menolak deret & panel analisa kosong.
+          let minSpread = c.close * 0.0016;
+          if (isForex) minSpread = c.close * 0.00008;
           if ((maxP - minP) < minSpread) {
             const pad = (minSpread - (maxP - minP)) * 0.5;
             maxP = Math.max(c.open, c.close) + pad;
-            minP = Math.max(0.000001, Math.min(c.open, c.close) - pad);
+            minP = Math.max(Math.min(c.open, c.close) * 0.5, Math.min(c.open, c.close) - pad);
           }
           return { time: c.time, open: c.open, high: maxP, low: minP, close: c.close, volume: c.volume };
         });
@@ -722,11 +725,11 @@ function buildBrokerAnchoredCandles(symbol, tf, liveQuote) {
   const rawL = Number(liveQuote?.tfLow);
   last.high = Math.max(last.open, last.close, (rawH > 0 && rawH <= maxAllowedHigh && rawH > endPrice) ? rawH : (endPrice + atr * 0.45));
   last.low = Math.min(last.open, last.close, (rawL > 0 && rawL >= minAllowedLow && rawL < endPrice) ? rawL : (endPrice - atr * 0.45));
-  const minSpread = Math.max(endPrice * 0.0016, 0.0001);
+  const minSpread = endPrice * 0.0016;
   if ((last.high - last.low) < minSpread) {
     const pad = (minSpread - (last.high - last.low)) * 0.5;
     last.high = Math.max(last.open, last.close) + pad;
-    last.low = Math.max(0.000001, Math.min(last.open, last.close) - pad);
+    last.low = Math.max(Math.min(last.open, last.close) * 0.5, Math.min(last.open, last.close) - pad);
   }
   return {
     // v2026.48: candle di fungsi ini DIFABRIKASI (anchored random path) — provenance

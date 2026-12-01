@@ -106,6 +106,11 @@ chk('autopilot rekomendasi browser dinonaktifkan', /function startRadarAutoPilot
 chk('ticker realtime lewat bucket waktu resmi (bukan timpa candle terakhir)', !app.includes('lastBar.close = liveP') && app.includes('applyLiveTick(liveP'));
 chk('pemilih tipe chart (candlestick/bar/line/area) ter-wire', html.includes('chartTypeBar') && html.includes('data-ctype="area"') && app.includes('applyChartType') && app.includes('mainSeriesPayload') && app.includes('updateMainSeries'));
 chk('chart responsif HP (ResizeObserver + defer lebar 0)', app.includes('ResizeObserver') && app.includes('__chartInitPending'));
+chk('lebar minimum bar mengikuti harga aset (PEPE tidak lagi ATR 1414%)',
+  app.includes('var minSp = cl * 0.0016;') &&
+  !app.includes('Math.max(cl * 0.0016, 0.0001)') &&
+  !app.includes('Math.max(cl * 0.00008, 0.00004)') &&
+  !app.includes('minP = Math.max(0.000001, Math.min(o, cl) - pad);'));
 chk('chart hanya menggambar bar bersih (tidak kosong/membeku karena satu bar rusak)',
   app.includes('function sanitizeChartBars(') &&
   app.includes('function sanitizeSeriesPoints(') &&
@@ -344,9 +349,10 @@ chk('ticker komoditas kapas COTTON terpetakan lengkap di TradingView dan Yahoo',
 
 chk('anti-dot spread floor & validasi skala harga di analyze.js dan app.js',
   edgeAnalyze.includes('flatCount > candles.length * 0.35') &&
-  edgeAnalyze.includes('minSpread = Math.max(c.close * 0.0016, 0.0001)') &&
+  edgeAnalyze.includes('let minSpread = c.close * 0.0016;') &&
+  !edgeAnalyze.includes('Math.max(c.close * 0.0016, 0.0001)') &&
   edgeAnalyze.includes('live > expectedP * 3.5 || live < expectedP * 0.28') &&
-  app.includes('var minSp = Math.max(cl * 0.0016, 0.0001);') &&
+  app.includes('var minSp = cl * 0.0016;') &&
   app.includes('baseP = (meta && Number(meta.basePrice) > 0) ? Number(meta.basePrice) : (SEED_PRICES[sym] || 100);'));
 
 chk('COTTON M5 masuk daftar radar scalping & dipantau aktif',

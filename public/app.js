@@ -2167,16 +2167,20 @@ function fetchRealMarketCandles(symbol, tf, requestController) {
             var h = num(c.high);
             var l = num(c.low);
             var cl = num(c.close);
-            var minSp = Math.max(cl * 0.0016, 0.0001);
+            /* Lebar minimum bar harus RELATIF terhadap harga. Lantai absolut
+               0,0001 dulu dipakai untuk semua aset, sehingga PEPE (harga
+               0,0000037) mendapat high 0,0000534 dan low 0,000001: ATR jadi
+               1414%, guard menolak deret itu, analisa batal, dan panel kosong. */
+            var minSp = cl * 0.0016;
             if (symbol && symbol.indexOf('/') > -1 && symbol.indexOf('/USDT') === -1 && symbol.indexOf('XAU/') === -1 && symbol.indexOf('XAG/') === -1) {
-              minSp = Math.max(cl * 0.00008, 0.00004);
+              minSp = cl * 0.00008;
             }
             var maxP = Math.max(h, o, cl);
             var minP = Math.min(l, o, cl);
             if ((maxP - minP) < minSp) {
               var pad = (minSp - (maxP - minP)) * 0.5;
               maxP = Math.max(o, cl) + pad;
-              minP = Math.max(0.000001, Math.min(o, cl) - pad);
+              minP = Math.max(Math.min(o, cl) * 0.5, Math.min(o, cl) - pad);
             }
             return { time: num(c.time), open: o, high: maxP, low: minP, close: cl, volume: num(c.volume, 0) };
           })
@@ -2216,12 +2220,13 @@ function fetchRealMarketCandles(symbol, tf, requestController) {
         var arr = []; var cur = base;
         for (i = 199; i >= 0; i--) {
           var o = cur; var cl = Math.max(base * 0.4, o + (rnd() - 0.496) * base * 0.005);
-          var minSp = Math.max(cl * 0.0016, 0.0001);
+          var minSp = cl * 0.0016;
           if (symbol && symbol.indexOf('/') > -1 && symbol.indexOf('/USDT') === -1 && symbol.indexOf('XAU/') === -1 && symbol.indexOf('XAG/') === -1) {
-            minSp = Math.max(cl * 0.00008, 0.00004);
+            minSp = cl * 0.00008;
           }
-          var h = Math.max(o, cl) + Math.max(rnd() * base * 0.002, minSp * 0.5);
-          var l = Math.max(0.000001, Math.min(o, cl) - Math.max(rnd() * base * 0.002, minSp * 0.5));
+          var wickPad = Math.max(rnd() * cl * 0.002, minSp * 0.5);
+          var h = Math.max(o, cl) + wickPad;
+          var l = Math.max(Math.min(o, cl) * 0.5, Math.min(o, cl) - wickPad);
           arr.push({ time: now - i * step, open: o, high: h, low: l, close: cl, volume: Math.round(200 + rnd() * 700) });
           cur = cl;
         }
