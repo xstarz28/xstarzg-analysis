@@ -3659,55 +3659,40 @@ function getClientInstitutionalEvents(now) {
   var mTs = monday.getTime();
   var dayMs = 86400e3;
 
-  function mkImp(ccy, up, pct) {
-    var L = [];
-    var add = function (s, dir, w) { L.push({ sym: s, dir: dir, pct: Math.max(51, Math.min(80, w)), why: 'katalis makro' }); };
-    if (ccy === 'USD') {
-      var s = up ? 1 : -1;
-      add('XAU/USD', -s, pct + 4);
-      add('EUR/USD', -s, pct + 2);
-      add('GBP/USD', -s, pct);
-      add('USD/JPY', s, pct + 2);
-      add('USD/IDR', s, pct - 2);
-      add('BTC/USDT', -s, pct - 2);
-      add('ETH/USDT', -s, pct - 2);
-      add('WTI', -s, pct - 2);
-    } else if (ccy === 'EUR') {
-      add('EUR/USD', up ? 1 : -1, pct + 4);
-      add('DE40', up ? 1 : -1, pct);
-    } else if (ccy === 'GBP') {
-      add('GBP/USD', up ? 1 : -1, pct + 4);
-      add('UK100', up ? -1 : 1, pct);
-    } else if (ccy === 'JPY') {
-      add('USD/JPY', up ? -1 : 1, pct + 4);
-      add('JP225', up ? -1 : 1, pct);
-    } else if (ccy === 'AUD') {
-      add('AUD/USD', up ? 1 : -1, pct + 4);
-    } else if (ccy === 'CAD') {
-      add('WTI', up ? 1 : -1, pct);
-      add('USD/CAD', up ? -1 : 1, pct + 2);
-    } else if (ccy === 'CRYPTO') {
-      add('BTC/USDT', up ? 1 : -1, pct);
-      add('ETH/USDT', up ? 1 : -1, pct);
-      add('SOL/USDT', up ? 1 : -1, pct - 2);
-    }
-    return L;
-  }
 
-  var list = [
-    { id: 'C_PMI_' + mTs, title: 'US ISM Manufacturing PMI', ccy: 'USD', impact: 'HIGH', ts: mTs + 14 * 3600e3, forecast: '50.2', previous: '49.1', actual: ref > (mTs + 14 * 3600e3) ? '50.4' : '', impacts: mkImp('USD', true, 68), src: 'SCHEDULE' },
-    { id: 'C_RBA_' + mTs, title: 'RBA Cash Rate Statement', ccy: 'AUD', impact: 'HIGH', ts: mTs + dayMs * 1 + 3.5 * 3600e3, forecast: '4.35%', previous: '4.35%', actual: ref > (mTs + dayMs + 3.5 * 3600e3) ? '4.35%' : '', impacts: mkImp('AUD', true, 65), src: 'SCHEDULE' },
-    { id: 'C_JOLTS_' + mTs, title: 'US JOLTS Job Openings', ccy: 'USD', impact: 'MEDIUM', ts: mTs + dayMs * 1 + 14 * 3600e3, forecast: '7.85M', previous: '7.74M', actual: '', impacts: mkImp('USD', true, 60), src: 'SCHEDULE' },
-    { id: 'C_CPI_' + mTs, title: 'US Core CPI Inflation m/m & y/y', ccy: 'USD', impact: 'HIGH', ts: mTs + dayMs * 2 + 13.5 * 3600e3, forecast: '3.1%', previous: '3.3%', actual: '', impacts: mkImp('USD', true, 76), src: 'SCHEDULE' },
-    { id: 'C_EIA_' + mTs, title: 'US EIA Weekly Crude Oil Inventories', ccy: 'USD', impact: 'HIGH', ts: mTs + dayMs * 2 + 15.5 * 3600e3, forecast: '-1.4M', previous: '+1.8M', actual: '', impacts: mkImp('CAD', true, 72), src: 'SCHEDULE' },
-    { id: 'C_FOMC_' + mTs, title: 'FOMC Interest Rate Decision & Fed Press Conference', ccy: 'USD', impact: 'HIGH', ts: mTs + dayMs * 2 + 18 * 3600e3, forecast: '5.25%', previous: '5.50%', actual: '', impacts: mkImp('USD', true, 78), src: 'SCHEDULE' },
-    { id: 'C_CLAIMS_' + mTs, title: 'US Initial Jobless Claims', ccy: 'USD', impact: 'HIGH', ts: mTs + dayMs * 3 + 13.5 * 3600e3, forecast: '218K', previous: '221K', actual: '', impacts: mkImp('USD', true, 69), src: 'SCHEDULE' },
-    { id: 'C_ECB_' + mTs, title: 'ECB Monetary Policy Decision & Press Conference', ccy: 'EUR', impact: 'HIGH', ts: mTs + dayMs * 3 + 12.25 * 3600e3, forecast: '3.65%', previous: '3.75%', actual: '', impacts: mkImp('EUR', true, 74), src: 'SCHEDULE' },
-    { id: 'C_NFP_' + mTs, title: 'US Non-Farm Payrolls (NFP) & Unemployment Rate', ccy: 'USD', impact: 'HIGH', ts: mTs + dayMs * 4 + 13.5 * 3600e3, forecast: '175K', previous: '160K', actual: '', impacts: mkImp('USD', true, 80), src: 'SCHEDULE' },
-    { id: 'C_BOJ_' + mTs, title: 'Bank of Japan Policy Rate & Outlook', ccy: 'JPY', impact: 'HIGH', ts: mTs + dayMs * 4 + 3 * 3600e3, forecast: '0.25%', previous: '0.25%', actual: '', impacts: mkImp('JPY', true, 72), src: 'SCHEDULE' },
-    { id: 'C_CRYPTO_' + mTs, title: 'Institutional Crypto ETF Inflow & Liquidity Pulse', ccy: 'CRYPTO', impact: 'MEDIUM', ts: mTs + dayMs * 4 + 16 * 3600e3, forecast: 'Inflow', previous: 'Neutral', actual: '', impacts: mkImp('CRYPTO', true, 64), src: 'SCHEDULE' }
+
+  /* JADWAL PERKIRAAN, BUKAN KALENDER RESMI.
+     Dulu fungsi ini mengarang prakiraan, angka sebelumnya, bahkan "actual" palsu
+     (mis. CPI 3.1%) dan probabilitas dampak 68%, lalu menampilkannya di Catatan
+     Desk seolah rilis resmi. Sekarang hanya kerangka jadwal (judul + jam) yang
+     tersisa; semua angka dan chip dampak dikosongkan dan event ditandai
+     estimated:true agar UI memberi label ESTIMASI. */
+  var templates = [
+    ['US ISM Manufacturing PMI', 'USD', 'HIGH', 0, 14],
+    ['RBA Cash Rate Statement', 'AUD', 'HIGH', 1, 3.5],
+    ['US JOLTS Job Openings', 'USD', 'MEDIUM', 1, 14],
+    ['US Core CPI Inflation m/m & y/y', 'USD', 'HIGH', 2, 13.5],
+    ['US EIA Weekly Crude Oil Inventories', 'USD', 'HIGH', 2, 15.5],
+    ['FOMC Interest Rate Decision & Fed Press Conference', 'USD', 'HIGH', 2, 18],
+    ['US Initial Jobless Claims', 'USD', 'HIGH', 3, 13.5],
+    ['ECB Monetary Policy Decision & Press Conference', 'EUR', 'HIGH', 3, 12.25],
+    ['US Non-Farm Payrolls (NFP) & Unemployment Rate', 'USD', 'HIGH', 4, 13.5],
+    ['Bank of Japan Policy Rate & Outlook', 'JPY', 'HIGH', 4, 3],
+    ['Institutional Crypto ETF Inflow & Liquidity Pulse', 'CRYPTO', 'MEDIUM', 4, 16]
   ];
-  return list;
+  return templates.map(function (tpl) {
+    return {
+      id: 'C_' + String(tpl[0]).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 22) + '_' + mTs,
+      title: tpl[0],
+      ccy: tpl[1],
+      impact: tpl[2],
+      ts: mTs + dayMs * tpl[3] + tpl[4] * 3600e3,
+      forecast: '', previous: '', actual: '',
+      impacts: [],
+      estimated: true,
+      src: 'SCHEDULE_ESTIMATED'
+    };
+  });
 }
 
 function fetchNewsCalendar(force) {
@@ -3952,6 +3937,10 @@ function renderDeskNote() {
 
   // 1. Agenda hari ini (WIB) — jadwal, prakiraan, dan potensi per instrumen.
   var agendaBody = '';
+  if (agenda.some(function (ev) { return ev.estimated === true || ev.src === 'SCHEDULE_ESTIMATED'; })) {
+    agendaBody += '<div style="font-size:10.3px;color:#fbbf24;margin:0 0 5px;line-height:1.45;">' +
+      T('ui.deskEstimated', 'Jadwal perkiraan internal — bukan kalender resmi. Prakiraan/aktual hanya ditampilkan bila datang dari sumber resmi.') + '</div>';
+  }
   if (!agenda.length) {
     agendaBody = '<span style="color:#94a3b8;">' + T('ui.deskAgendaNone', 'No mapped agenda for today — showing the next catalysts.') + '</span>';
   } else {
@@ -3962,6 +3951,9 @@ function renderDeskNote() {
       var ver = evalNewsPredictionOutcome(ev);
       agendaBody += '<div style="padding:6px 0;border-bottom:1px solid rgba(51,65,85,0.35);">' +
         '<div style="font-size:11.5px;color:#f8fafc;font-weight:700;">' + newsWibTime(ev.ts) + ' WIB • ' + escH(ev.title) +
+          (ev.estimated === true || ev.src === 'SCHEDULE_ESTIMATED'
+            ? ' <span style="font-size:9px;color:#fbbf24;border:1px solid rgba(251,191,36,0.45);border-radius:4px;padding:0 3px;">ESTIMASI</span>'
+            : '') +
           ' <span style="font-size:9.5px;color:' + impCol + ';">' + escH(ev.impact) + '</span>' +
           ' <span style="font-size:9.5px;color:#94a3b8;">' + escH(ev.ccy) + '</span></div>' +
         ((ev.forecast || ev.previous || ev.actual) ? '<div style="font-size:10.3px;color:#94a3b8;">' +
@@ -8082,6 +8074,22 @@ function enterWorkspace() {
     if (sk) { try { sk.style.display = 'none'; } catch (e) {} }
     updateUserUi();
     syncModeSections();
+    /* Deep link dari screener: /?symbol=GBP%2FJPY&tf=H4. Skor di screener
+       TradFi dihitung pada TF snapshot (H4); tanpa ini terminal selalu terbuka
+       di M5 sehingga skornya terlihat berbeda/"ngaco". */
+    try {
+      if (!state.__deepLinkApplied) {
+        state.__deepLinkApplied = true;
+        var deep = new URLSearchParams(location.search);
+        var deepSym = String(deep.get('symbol') || '').trim().toUpperCase();
+        var deepTf = String(deep.get('tf') || '').trim().toUpperCase();
+        if (deepSym) {
+          setTimeout(function () {
+            try { gotoInstrument(deepSym, TF_SECONDS[deepTf] ? deepTf : state.tf); } catch (e) {}
+          }, 300);
+        }
+      }
+    } catch (e) {}
     try { renderGroupAnalysis(); } catch (e) {}
     try { renderInstrumentCatalog(); } catch (e) {}
     if (!state.manualInstrumentSelection) {

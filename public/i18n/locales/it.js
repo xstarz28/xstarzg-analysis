@@ -745,6 +745,7 @@ export default {
     "deskSentimentNone": "Run an analysis to fill measured sentiment — no invented index.",
     "deskAudit": "Pre-news vs post-news audit",
     "deskAuditLine": "{ok} of {n} official releases matched the pre-news direction ({pct}%) · {surprise} surprises · {inline} in line.",
+    "deskEstimated": "Calendario stimato interno — non è un calendario ufficiale. Previsioni e dati effettivi sono mostrati solo se provengono da fonti ufficiali.",
     "deskAuditEmpty": "No official release number yet — the audit fills in automatically after the data lands.",
     "deskAuditHit": "✅ matched the bias",
     "deskAuditMiss": "❌ went against the bias",

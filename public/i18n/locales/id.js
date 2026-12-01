@@ -745,6 +745,7 @@ export default {
     "deskSentimentNone": "Jalankan analisis untuk mengisi sentimen terukur — tidak ada indeks karangan.",
     "deskAudit": "Audit sebelum vs sesudah news",
     "deskAuditLine": "{ok} dari {n} rilis resmi sesuai arah pra-news ({pct}%) · {surprise} kejutan · {inline} sesuai ekspektasi.",
+    "deskEstimated": "Jadwal perkiraan internal — bukan kalender resmi. Prakiraan/aktual hanya ditampilkan bila datang dari sumber resmi.",
     "deskAuditEmpty": "Belum ada angka rilis resmi — audit terisi otomatis setelah data masuk.",
     "deskAuditHit": "✅ sesuai bias",
     "deskAuditMiss": "❌ berlawanan dengan bias",

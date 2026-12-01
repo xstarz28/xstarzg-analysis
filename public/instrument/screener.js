@@ -46,6 +46,8 @@ const state = {
   dexEnriched: 0,
   dexCandleCache: new Map(),   // pool address -> { at, feed }
   dexRateLimited: false,
+  catalogError: false,
+  lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
 
@@ -231,6 +233,7 @@ function scanCryptoOnce() {
       winRate: a.gating && isFinite(a.gating.winRate) ? a.gating.winRate : null,
       levels: a.levels || {},
       vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
+      timeframe: 'H1',
       source: 'Binance Vision H1',
       at: Date.now()
     };
@@ -420,6 +423,20 @@ function guessDex(network) {
 
 /* ------------------------------- render ----------------------------------- */
 
+/* Skor screener TradFi dihitung pada satu TF (snapshot default H4), sedangkan
+   terminal bisa dibuka di TF lain. Dulu baris tidak memberi tahu TF-nya, jadi
+   skor 88 SELL di sini terlihat "kontradiksi" dengan M5 57/100 NO-TRADE di
+   terminal. Tautan ini membuka terminal pada TF yang sama dengan skornya. */
+function detailLink(symbol, timeframe) {
+  const a = document.createElement('a');
+  a.className = 'detail-link';
+  const tf = timeframe || 'H4';
+  a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=' + encodeURIComponent(tf);
+  a.textContent = 'Detail ' + tf + ' ↗';
+  a.title = 'Buka terminal XStarZG pada TF ' + tf + ' (TF yang dipakai skor ini)';
+  return a;
+}
+
 function cell(text, className, label) {
   const td = document.createElement('td');
   td.textContent = text;
@@ -511,7 +528,6 @@ function renderCex() {
   rows.forEach(markSeen);
 
   const body = el('rowsCex');
-  body.innerHTML = '';
   el('cexMeta').textContent = all.length
     ? `${all.length} dipindai • ${rows.length} lolos • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
     : 'menunggu scan pertama…';
@@ -523,11 +539,26 @@ function renderCex() {
     el('stateCex').className = 'empty';
     el('stateCex').textContent = all.length
       ? `Belum ada crypto yang lolos gate: skor ≥ ${CFG.minScore}, tanpa veto, konsensus TF ≥ ${CFG.minAgreement}%.`
-      : 'Menunggu scan crypto…';
+      : (state.catalogError
+        ? 'Katalog instrumen tidak bisa dimuat (sesi/izin ditolak atau koneksi gagal), jadi daftar crypto belum bisa dipindai. Muat ulang halaman setelah masuk ulang.'
+        : 'Menunggu scan crypto…');
+    state.lastSig.cex = 'empty';
     return;
   }
   el('stateCex').hidden = true;
   el('tableCex').hidden = false;
+
+  /* Kunci anti-jitter: kalau isi tabel sama dengan yang sudah tergambar, DOM
+     tidak disentuh sama sekali. Sebelumnya tiap siklus memanggil
+     body.innerHTML = '' sehingga tinggi halaman berubah dan layar HP
+     "ikut bergerak" saat CEX/DEX memindai. */
+  const sig = 'cex|' + rows.map(r => [r.symbol, r.score, r.direction, r.action,
+    r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
+    r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~');
+  if (state.lastSig.cex === sig) return;
+  state.lastSig.cex = sig;
+  const scrollY = window.scrollY;
+  body.textContent = '';
 
   rows.forEach((row, i) => {
     const tr = document.createElement('tr');
@@ -566,10 +597,12 @@ function renderCex() {
     tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels.tp1) +
       '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels.sl) + '</span>';
+    tdPlan.appendChild(detailLink(row.symbol, row.timeframe));
     tr.appendChild(tdPlan);
 
     body.appendChild(tr);
   });
+  if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
 }
 
 function renderDex() {
@@ -579,7 +612,6 @@ function renderDex() {
   const rows = ranked.slice(0, 8);
 
   const body = el('rowsDex');
-  body.innerHTML = '';
   el('dexMeta').textContent = all.length
     ? `${all.length} pool lolos gate • ${state.dexEnriched || 0} sudah diskor engine 28 pilar • ${ago(state.lastDexAt)}` +
       (state.errors.dex ? ` • ${state.errors.dex} skor engine ditunda` : '')
@@ -599,6 +631,13 @@ function renderDex() {
   }
   el('stateDex').hidden = true;
   el('tableDex').hidden = false;
+
+  const sig = 'dex|' + rows.map(r => [r.symbol, r.score, r.price, r.gate.liq, r.gate.vol24,
+    r.gate.buys, r.gate.sells, r.priceChangeH1].join('|')).join('~');
+  if (state.lastSig.dex === sig) return;
+  state.lastSig.dex = sig;
+  const scrollY = window.scrollY;
+  body.textContent = '';
 
   rows.forEach((row, i) => {
     const tr = document.createElement('tr');
@@ -636,6 +675,7 @@ function renderDex() {
     tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', 'Δ 1j'));
     body.appendChild(tr);
   });
+  if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
 }
 
 function renderTradFi() {
@@ -674,7 +714,8 @@ function renderTradFi() {
     tdSym.appendChild(sym);
     const sub = document.createElement('span');
     sub.className = 'sub';
-    sub.textContent = row.name + ' • ' + (CLASS_LABEL[row.assetClass] || row.assetClass);
+    sub.textContent = row.name + ' • ' + (CLASS_LABEL[row.assetClass] || row.assetClass) +
+      ' • TF ' + (row.timeframe || snap.timeframe || 'H4');
     tdSym.appendChild(sub);
     tr.appendChild(tdSym);
 
@@ -689,6 +730,7 @@ function renderTradFi() {
     tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels && row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
       '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + '</span>';
+    tdPlan.appendChild(detailLink(row.symbol, row.timeframe || snap.timeframe || 'H4'));
     tr.appendChild(tdPlan);
 
     body.appendChild(tr);
@@ -700,9 +742,16 @@ function setLive(label, mode) {
   const text = el('liveLabel');
   if (!dot || !text) return;
   dot.className = 'dot' + (mode === 'busy' ? ' busy' : mode === 'off' ? ' off' : '');
-  text.textContent = label === 'Live'
-    ? 'Live — siklus ' + Math.round(CFG.cexCycleMs / 1000) + ' dtk'
-    : label;
+  /* Teks label sengaja TIDAK berganti tiap siklus (dulu "Live — siklus 15 dtk"
+     ↔ "Crypto CEX: memindai…"), karena perubahan lebar teks itu ikut
+     menggeser tata letak header di HP. Status memindai cukup dari titik. */
+  const base = 'Live — siklus ' + Math.round(CFG.cexCycleMs / 1000) + ' dtk';
+  const next = mode === 'off' ? label : base;
+  if (text.textContent !== next) text.textContent = next;
+}
+
+function padSec(n) {
+  return String(Math.max(0, Math.min(999, Math.round(n)))).padStart(3, '0');
 }
 
 function tickClock() {
@@ -710,16 +759,37 @@ function tickClock() {
   if (!pill) return;
   const nextCex = state.lastCexAt ? Math.max(0, CFG.cexCycleMs - (Date.now() - state.lastCexAt)) : 0;
   const nextDex = state.lastDexAt ? Math.max(0, CFG.dexCycleMs - (Date.now() - state.lastDexAt)) : 0;
-  pill.innerHTML = `CEX dalam <b>${Math.ceil(nextCex / 1000)}s</b> • DEX dalam <b>${Math.ceil(nextDex / 1000)}s</b>`;
+  /* Detikan tiap detik dulu memakai innerHTML dengan angka yang lebarnya
+     berubah-ubah ("14s" → "9s"), sehingga pill menyempit dan tata letak di
+     atas ikut bergeser. Sekarang teks berlebar tetap + tabular-nums. */
+  const text = `CEX ${padSec(nextCex / 1000)}s • DEX ${padSec(nextDex / 1000)}s`;
+  if (pill.textContent !== text) pill.textContent = text;
 }
 
 /* ------------------------------- bootstrap -------------------------------- */
 
+function readStoredJwt() {
+  try { return localStorage.getItem('xstarzg_jwt') || ''; } catch (error) { return ''; }
+}
+
+/* /data/catalog.json dan /data/screener.json di-gate di server. Cookie sesi
+   HttpOnly biasanya ikut terkirim, tapi sesi yang hanya tersimpan sebagai
+   JWT di localStorage (mis. PWA yang cookie-nya dibersihkan) akan dapat 403 —
+   dulu itu membuat katalog kosong sehingga "Crypto CEX" tidak pernah muncul.
+   Sekarang 401/403 dicoba ulang dengan header Authorization. */
 function loadJson(url) {
-  return fetch(url, { cache: 'no-store' }).then(res => {
-    if (!res.ok) throw new Error(url + ' ' + res.status);
-    return res.json();
-  });
+  const jwt = readStoredJwt();
+  return fetch(url, { cache: 'no-store' })
+    .then(res => {
+      if ((res.status === 401 || res.status === 403) && jwt) {
+        return fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + jwt } });
+      }
+      return res;
+    })
+    .then(res => {
+      if (!res.ok) throw new Error(url + ' ' + res.status);
+      return res.json();
+    });
 }
 
 async function boot() {
@@ -739,8 +809,8 @@ async function boot() {
   }
 
   loadJson('/data/catalog.json')
-    .then(data => { state.catalog = Array.isArray(data.instruments) ? data.instruments : []; })
-    .catch(() => { state.catalog = []; })
+    .then(data => { state.catalog = Array.isArray(data.instruments) ? data.instruments : []; state.catalogError = state.catalog.length === 0; if (state.catalogError) renderCex(); })
+    .catch(() => { state.catalog = []; state.catalogError = true; renderCex(); })
     .then(() => {
       scanCryptoOnce();
       setInterval(() => { if (!document.hidden) scanCryptoOnce(); }, CFG.cexCycleMs);

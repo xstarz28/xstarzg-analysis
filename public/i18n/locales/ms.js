@@ -745,6 +745,7 @@ export default {
     "deskSentimentNone": "Jalankan analisis untuk mengisi sentimen terukur — tiada indeks rekaan.",
     "deskAudit": "Audit pra-berita vs pasca-berita",
     "deskAuditLine": "{ok} daripada {n} pelepasan rasmi sepadan dengan arah pra-berita ({pct}%) · {surprise} kejutan · {inline} sejajar.",
+    "deskEstimated": "Jadual anggaran dalaman — bukan kalendar rasmi. Ramalan/angka sebenar hanya dipaparkan jika datang dari sumber rasmi.",
     "deskAuditEmpty": "Belum ada angka pelepasan rasmi — audit akan terisi secara automatik selepas data masuk.",
     "deskAuditHit": "✅ sepadan dengan bias",
     "deskAuditMiss": "❌ menentang bias",
