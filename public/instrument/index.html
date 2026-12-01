@@ -119,14 +119,14 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 20 detik, 0 kuota Functions</small></h2>
+      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias; kolom Tangga TF menunjukkan status trigger M5 (entry).</small></h2>
       <div class="meta" id="cexMeta">menunggu scan pertama…</div>
     </div>
     <table id="tableCex" hidden>
       <thead>
         <tr>
-          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th>Tangga TF</th>
-          <th class="num">Harga</th><th class="num">Δ</th><th>Entry → TP1</th>
+          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th>Tangga TF + trigger M5</th>
+          <th class="num">Harga</th><th class="num">Δ</th><th>Acuan H1 → TP1</th>
         </tr>
       </thead>
       <tbody id="rowsCex"></tbody>
@@ -154,13 +154,13 @@
 
   <section class="card tradfi">
     <div class="card-head">
-      <h2>Saham · Forex · Logam · Komoditas <small>Yahoo Finance menolak CORS, jadi kelas ini dihitung oleh <code>scripts/build-screener.mjs</code> dan disajikan sebagai snapshot statis (TF H4).</small></h2>
+      <h2>Saham · Forex · Logam · Komoditas <small>TF H4 hanya untuk BIAS & level acuan. Entry tetap di TF kecil (M5) — klik “Entry M5” untuk membuka terminal pada TF eksekusi.</small></h2>
       <div class="meta" id="tradfiMeta">memuat snapshot…</div>
     </div>
     <table id="tableTradfi" hidden>
       <thead>
         <tr>
-          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th class="num">Harga</th><th class="num">Δ</th><th>Entry → TP1</th>
+          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th class="num">Harga</th><th class="num">Δ</th><th>Zona H4 → TP1</th>
         </tr>
       </thead>
       <tbody id="rowsTradfi"></tbody>

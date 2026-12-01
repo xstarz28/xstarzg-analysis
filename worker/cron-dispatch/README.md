@@ -1,4 +1,37 @@
-# XStarZG Cron Dispatcher (Worker terpisah dari situs)
+# XStarZG Cron Dispatcher — ritme 5 menit
+
+> **Paling mudah: jangan deploy Worker sama sekali.** Pakai **cron-job.org**
+> (gratis, tanpa kartu, tanpa Cloudflare). Lihat bagian "Cara paling mudah"
+> di bawah — 5 menit, tanpa kode. Worker di folder ini hanya alternatif kalau
+> Anda ingin semuanya di dalam akun Cloudflare.
+
+## Cara paling mudah — cron-job.org (tanpa Cloudflare)
+
+1. **Buat token GitHub** (Settings → Developer settings → Fine-grained tokens):
+   - Repository access: **Only select repositories** → `xstarz28/xstarzg-analysis`
+   - Permissions → **Actions: Read and write** (hanya itu)
+   - Expiration: 90 hari (catat tanggalnya; kalau kedaluwarsa, trigger berhenti diam-diam)
+2. Daftar gratis di **cron-job.org** → **Create cronjob**.
+3. Isi:
+   - **Title**: `XStarZG sentinel 5 menit`
+   - **URL**: `https://api.github.com/repos/xstarz28/xstarzg-analysis/actions/workflows/market-sentinel.yml/dispatches`
+   - **Schedule**: setiap 5 menit (Every 5 minutes)
+   - Buka **Advanced**:
+     - Request method: **POST**
+     - Headers:
+       - `Accept` = `application/vnd.github+json`
+       - `Authorization` = `Bearer <token dari langkah 1>`
+       - `Content-Type` = `application/json`
+     - Request body: `{"ref":"main"}`
+4. **Test run** → harus 204. Lalu cek tab Actions repo: muncul run `workflow_dispatch`.
+5. (Opsional) cron-job.org bisa mengirim notifikasi kalau job gagal.
+
+Konsekuensi yang perlu Anda tahu: token GitHub tersimpan di cron-job.org.
+Kalau tidak mau, pakai Worker di bawah (token tetap di Cloudflare).
+
+---
+
+## Alternatif — Worker di akun Cloudflare
 
 Worker kecil yang **hanya** memicu workflow GitHub tiap 5 menit. Tidak ada kode
 situs yang berubah, tidak ada route `/api/*` baru, dan kalau Worker ini mati
@@ -57,3 +90,13 @@ npx wrangler@3 secret put TRIGGER_KEY
 
 Kurangi jadwal GitHub `*/5` di `market-sentinel.yml` menjadi cadangan (mis.
 `7 * * * *`) supaya tidak dobel-dispatch dan tidak menumpuk di antrean.
+
+## Kalau macet di dashboard Cloudflare
+
+Alur Workers yang sekarang: **Workers & Pages → Create → Worker → nama →
+Deploy → Edit code → tempel `index.js` → Deploy → Settings → Variables and
+Secrets (2 secret) → Settings → Triggers → Add Cron `*/5 * * * *`**.
+
+Kalau tombol Create/Triggers tidak ada (akun belum punya subdomain
+`workers.dev`), jangan buang waktu di sana — pakai cron-job.org di atas.
+Situs, D1, dan Telegram tidak terpengaruh sama sekali oleh pilihan ini.

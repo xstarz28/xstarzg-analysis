@@ -458,13 +458,14 @@ function guessDex(network) {
    terminal bisa dibuka di TF lain. Dulu baris tidak memberi tahu TF-nya, jadi
    skor 88 SELL di sini terlihat "kontradiksi" dengan M5 57/100 NO-TRADE di
    terminal. Tautan ini membuka terminal pada TF yang sama dengan skornya. */
-function detailLink(symbol, timeframe) {
+function detailLink(symbol) {
   const a = document.createElement('a');
   a.className = 'detail-link';
-  const tf = timeframe || 'H4';
-  a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=' + encodeURIComponent(tf);
-  a.textContent = 'Detail ' + tf + ' ↗';
-  a.title = 'Buka terminal XStarZG pada TF ' + tf + ' (TF yang dipakai skor ini)';
+  /* Entry strategi ini SELALU di TF kecil (M5). TF besar (H1/H4) hanya bias &
+     level acuan, jadi tautan detail membuka M5 — bukan TF skornya. */
+  a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=M5';
+  a.textContent = 'Entry M5 ↗';
+  a.title = 'Buka terminal XStarZG di M5 untuk trigger entry (bias H1/H4 tetap ditampilkan di sana)';
   return a;
 }
 
@@ -542,7 +543,7 @@ function tfCell(row) {
     trig.textContent = row.m5.ready ? 'M5 ✓ READY' : 'M5 ' + row.m5.direction + ' ' + row.m5.score;
     trig.title = row.m5.ready
       ? 'Trigger M5 searah dengan setup dan lolos gate — layak dipertimbangkan entry.'
-      : 'SETUP saja, belum siap entry: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100. Tunggu trigger searah.';
+      : 'Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5.';
     span.appendChild(trig);
   } else if (row.pass) {
     const trig = document.createElement('span');
@@ -644,10 +645,10 @@ function renderCex() {
     const tdPlan = document.createElement('td');
     tdPlan.className = 'plan';
     tdPlan.setAttribute('data-l', 'Rencana');
-    tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels.entry) +
+    tdPlan.innerHTML = '<em>H1</em> ' + fmtPrice(row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels.tp1) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels.sl) + '</span>';
-    tdPlan.appendChild(detailLink(row.symbol, row.timeframe));
+      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels.sl) + ' · zona H1, entry M5</span>';
+    tdPlan.appendChild(detailLink(row.symbol));
     tr.appendChild(tdPlan);
 
     body.appendChild(tr);
@@ -777,17 +778,18 @@ function renderTradFi() {
     const tdPlan = document.createElement('td');
     tdPlan.className = 'plan';
     tdPlan.setAttribute('data-l', 'Rencana');
-    tdPlan.innerHTML = '<em>entry</em> ' + fmtPrice(row.levels && row.levels.entry) +
+    const biasTf = row.timeframe || snap.timeframe || 'H4';
+    tdPlan.innerHTML = '<em>' + biasTf + '</em> ' + fmtPrice(row.levels && row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + '</span>';
-    /* Snapshot TradFi hanya satu TF (H4): ini SETUP, bukan trigger entry.
-       Entry tetap harus dikonfirmasi di terminal pada TF lebih kecil. */
+      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + ' · zona ' + biasTf + ', entry M5</span>';
+    /* Snapshot TradFi hanya satu TF (H4): itu BIAS & level acuan, bukan entry.
+       Entry strategi tetap di M5, jadi tautannya membuka M5. */
     const setupTag = document.createElement('span');
     setupTag.className = 'trig wait';
-    setupTag.textContent = 'SETUP ' + (row.timeframe || snap.timeframe || 'H4') + ' — cek M5';
-    setupTag.title = 'Skor ini dihitung pada TF ' + (row.timeframe || snap.timeframe || 'H4') + '. Belum tentu siap entry: konfirmasi trigger M5 di terminal.';
+    setupTag.textContent = 'BIAS ' + biasTf + ' • entry M5';
+    setupTag.title = 'Skor ' + biasTf + ' = kekuatan bias, bukan sinyal entry. Entry dikonfirmasi di M5.';
     tdPlan.appendChild(setupTag);
-    tdPlan.appendChild(detailLink(row.symbol, row.timeframe || snap.timeframe || 'H4'));
+    tdPlan.appendChild(detailLink(row.symbol));
     tr.appendChild(tdPlan);
 
     body.appendChild(tr);
