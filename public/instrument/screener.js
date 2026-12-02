@@ -927,10 +927,14 @@ function scanTeaserOnce() {
       const parsed = analyze(inst.symbol, 'H1', candles, null);
       if (!parsed) return null;
       const a = parsed.analysis;
+      /* Arah yang dipamerkan = bias analitis (softBias). Sinyal resmi hanya
+         terbit bila gerbang lolos; di teaser kita tidak mengklaim sinyal, jadi
+         memakai direction=NEUTRAL hanya akan menampilkan "netral" terus. */
+      const bias = a.softBias === 'LONG' || a.softBias === 'SHORT' ? a.softBias : a.direction;
       return {
         symbol: inst.symbol,
         name: inst.name,
-        direction: a.direction,
+        direction: bias === 'LONG' || bias === 'SHORT' ? bias : 'NETRAL',
         score: a.confluenceScore,
         tier: tierOf(a.confluenceScore, a.signalTier)
       };
