@@ -514,26 +514,20 @@ select option, select optgroup { background: #0f172a; color: #e2e8f0; }
 [dir="rtl"] .lang-select { direction: rtl; }
 
 /* ---- Peringatan risiko permanen (bukan nasihat keuangan) ---- */
+/* Bar ini berada di ALIRAN halaman (bukan fixed), tepat setelah footer. Dulu
+   position: fixed membuatnya mengapung di atas sumbu waktu chart setiap kali
+   halaman di-scroll di tengah, sehingga label harga/waktu tertutup. Sebagai
+   elemen terakhir dokumen ia tetap selalu bisa dibaca tanpa menimpa konten. */
 .risk-disclaimer-bar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
-  padding: 6px 14px;
+  padding: 8px 14px;
   font-size: 10.5px; line-height: 1.45; text-align: center;
   color: #fbbf24;
   background: rgba(2, 6, 23, 0.92);
   border-top: 1px solid rgba(245, 158, 11, 0.28);
-  backdrop-filter: blur(6px);
 }
-body { padding-bottom: 34px; }
 [dir="rtl"] .risk-disclaimer-bar { direction: rtl; }
-/* Di ponsel teks disclaimer membungkus 2-3 baris (~70px). Bar fixed setinggi itu
-   menutupi tombol & panel terakhir, jadi di layar sempit bar dipindah ke aliran
-   halaman (selalu terlihat di akhir konten) dan ruang padding ekstra dilepas. */
 @media (max-width: 760px) {
-  body { padding-bottom: 0; }
-  .risk-disclaimer-bar {
-    position: static; left: auto; right: auto; bottom: auto;
-    backdrop-filter: none; padding: 8px 12px; font-size: 10px;
-  }
+  .risk-disclaimer-bar { padding: 8px 12px; font-size: 10px; }
 }
 
 /* ---- Status chart: memuat / gagal / sinyal contoh ---- */

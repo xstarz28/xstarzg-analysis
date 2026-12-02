@@ -147,6 +147,9 @@ chk('analisis menunggu pilihan instrumen manual dari pengguna', app.includes('if
 chk('kartu menyebut alasan gerbang (koherensi WR vs entry)', app.includes('gateShortLabel(a.gating.active[0])') && app.includes('gNoSeq'));
 chk('panel menjelaskan WR besar tapi belum boleh entry', app.includes('eWrVsEntry'));
 chk('peringatan risiko permanen (bukan nasihat keuangan) di semua halaman', html.includes('risk-disclaimer-bar') && html.includes('ui.eDisclaimer'));
+chk('bar disclaimer ada di aliran halaman, bukan fixed yang menutupi sumbu chart',
+  !/\.risk-disclaimer-bar\s*\{[^}]*position:\s*fixed/.test(R('../public/styles.css')) &&
+  !/body\s*\{\s*padding-bottom:\s*34px/.test(R('../public/styles.css')));
 
 
 /* v2026.51 DUAL-BRAIN lint */
