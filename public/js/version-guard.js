@@ -66,17 +66,27 @@
       box.id = 'xsBootRecovery';
       box.setAttribute('role', 'alert');
       box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;background:#0b1220;border:1px solid #7dd3fc;border-radius:12px;padding:14px 16px;color:#e2e8f0;font:13px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.45);max-width:520px;margin:0 auto;';
+      /* Pesan mengikuti bahasa perangkat, sama seperti halaman lain. */
+      var isId = true;
+      try {
+        var saved = String(localStorage.getItem('xstarzg_lang') || '').toLowerCase();
+        var nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+        var pick = saved || String(nav).toLowerCase();
+        isId = pick.indexOf('id') === 0 || pick.indexOf('in') === 0;
+      } catch (e) {}
       var title = document.createElement('b');
-      title.textContent = 'Aplikasi belum selesai dimuat. ';
+      title.textContent = isId ? 'Aplikasi belum selesai dimuat. ' : 'The app did not finish loading. ';
       var body = document.createElement('span');
-      body.textContent = 'Berkas versi lama mungkin tersangkut di cache perangkat ini.';
+      body.textContent = isId
+        ? 'Berkas versi lama mungkin tersangkut di cache perangkat ini.'
+        : 'An old build may be stuck in this device cache.';
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = 'Bersihkan cache & muat ulang';
+      btn.textContent = isId ? 'Bersihkan cache & muat ulang' : 'Clear cache & reload';
       btn.style.cssText = 'display:block;margin-top:10px;padding:8px 14px;border-radius:8px;border:0;background:#38bdf8;color:#04121f;font-weight:800;cursor:pointer;';
       btn.addEventListener('click', function () {
         btn.disabled = true;
-        btn.textContent = 'Membersihkan…';
+        btn.textContent = isId ? 'Membersihkan…' : 'Cleaning…';
         var jobs = [];
         try {
           if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
