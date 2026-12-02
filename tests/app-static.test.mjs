@@ -618,6 +618,34 @@ chk('workspace investor dibatasi ke saham dan crypto dengan penjelasan DCA ekspl
   html.includes('id="lblInvDcaHowBody"') &&
   app.includes("var dcaStepLabels = ["));
 
+const screener = R('../public/instrument/screener.js');
+const screenerHtml = R('../public/instrument/index.html');
+chk('jalur cadangan (engine penuh belum termuat) tidak boleh menerbitkan sinyal, tier, atau level entry',
+  app.includes('var liteEligible = false;') &&
+  app.includes('score = Math.min(score, 50);') &&
+  app.includes('fallback: true, dataLimited: true,') &&
+  app.includes('softBias: softDir, signalEligible: false,'));
+chk('alert Telegram menolak pratinjau cadangan dan analisis yang tidak selaras top-down',
+  app.includes('if (a.fallback === true) return;') &&
+  app.includes('if (!a.topDown || a.topDown.isAligned !== true) return;') &&
+  app.includes('if (analysis.fallback === true) return;'));
+chk('skor lock tidak menimpa skor engine terkini pada panel (hanya level yang diikat)',
+  app.includes('var liveScoreBeforeLock = num(a.confluenceScore, 0);') &&
+  app.includes('a.confluenceScore = liveScoreBeforeLock;') &&
+  app.includes('a.convictionScore = liveConvictionBeforeLock;'));
+chk('screener menandai skor H1 sebagai BIAS dan menganalisis M5 dengan tangga TF yang sama',
+  screener.includes("tag.textContent = 'BIAS H1';") &&
+  screener.includes('const stack = (row.h1Candles && row.h1Candles.length >= 40)') &&
+  screener.includes('{ H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }') &&
+  screenerHtml.includes('tier-bias'));
+chk('Catatan Desk menyebut sumber & kesegaran kalender (resmi / cache basi / estimasi)',
+  app.includes("newsState.source = j.fallback === true ? 'ESTIMATED'") &&
+  app.includes('Sumber kalender: Forex Factory weekly (rilis resmi)') &&
+  app.includes('Sumber kalender: jadwal estimasi internal (bukan kalender resmi)'));
+chk('katalis fundamental kartu analisis diambil dari kalender ekonomi, bukan teks tetap',
+  app.includes('upcomingCatalyst: nxG.ev.title +') &&
+  app.includes('arah dampak dari kalender ekonomi (heuristik judul, bukan probabilitas)'));
+
 let syntaxOk = false;
 try {
   execSync('node -c public/app.js public/js/engine-boot.js public/js/calculator.js public/js/shared/quant-core.js public/js/shared/signal-engine.js public/i18n/index.js public/i18n/boot.js functions/api/notify/telegram.js functions/api/notify/telegram-link.js functions/api/notify/telegram-webhook.js functions/api/notify/telegram-subscribers.js scripts/market-sentinel.mjs tests/telegram-vip.test.mjs', { stdio: 'pipe' });

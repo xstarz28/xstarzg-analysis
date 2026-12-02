@@ -235,6 +235,11 @@ function scanCryptoOnce() {
       vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
       timeframe: 'H1',
       binanceSymbol: inst.binanceSymbol || String(inst.symbol).replace('/', ''),
+      /* Candle H1/D1 dipakai ulang untuk analisis M5 (bukan properti tampilan).
+         Terminal menganalisis M5 dengan tangga TF native; tanpa ini skor M5
+         screener (tanpa D1/H1) berbeda dari skor M5 terminal untuk pair yang sama. */
+      h1Candles: candles,
+      d1Candles: daily && daily.length >= 40 ? daily : null,
       m5: null,
       source: 'Binance Vision H1',
       at: Date.now()
@@ -273,7 +278,10 @@ function enrichTriggers(rows) {
   return mapLimit(candidates, 3, row => {
     const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
     return binanceKlines(bs, '5m', 300).then(candles => {
-      const parsed = analyze(row.symbol, 'M5', candles, null);
+      const stack = (row.h1Candles && row.h1Candles.length >= 40)
+        ? { H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }
+        : null;
+      const parsed = analyze(row.symbol, 'M5', candles, stack);
       if (!parsed) { row.m5 = null; return; }
       const m5 = parsed.analysis;
       const vetoes = m5.direction === 'SHORT'
@@ -499,6 +507,13 @@ function scoreCell(row) {
     tag.className = 'tag tier-liq';
     tag.textContent = 'LIQ';
     tag.title = 'Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)';
+  } else if (row.assetClass === 'CRYPTO' && (!row.m5 || !row.m5.ready)) {
+    /* Skor H1 hanya BIAS. Menempelkan lencana PRO di sini membuat baris 88
+       terlihat seperti izin entry, padahal terminal M5 bisa NEUTRAL. */
+    tag.className = 'tag tier-bias';
+    tag.textContent = 'BIAS H1';
+    tag.title = 'Skor ini mengukur bias H1, bukan entry. Entry menunggu trigger M5' +
+      (row.m5 ? ' (M5 ' + row.m5.direction + ' ' + row.m5.score + '/100).' : ' (belum dihitung siklus ini).');
   } else {
     tag.className = 'tag ' + (TIER_CLASS[row.tier] || '');
     tag.textContent = row.tier || '';
@@ -625,7 +640,8 @@ function renderCex() {
     wrap.appendChild(sym);
     const sub = document.createElement('span');
     sub.className = 'sub';
-    sub.textContent = row.name + (row.winRate ? ' • WR ' + row.winRate + '%' : '');
+    sub.textContent = row.name + (row.winRate ? ' • WR ' + row.winRate + '%' : '') +
+      (row.m5 && !row.m5.ready ? ' • skor ' + row.score + ' = bias H1' : '');
     wrap.appendChild(sub);
     if (isNew(row)) {
       const badge = document.createElement('span');

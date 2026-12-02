@@ -1949,7 +1949,17 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 if (lockModified) {
                   saveSignalLock(symbol, tfA, lock);
                 }
+                var liveScoreBeforeLock = num(a.confluenceScore, 0);
+                var liveConvictionBeforeLock = num(a.convictionScore, liveScoreBeforeLock);
                 SE.applyLockedSignal(a, lock, verdict);
+                /* Skor utama tetap skor ENGINE saat ini; skor lock hanya bukti
+                   komitmen (a.lockScore) dan tidak boleh menggantikan angka yang
+                   dihitung dari candle sekarang. Dulu skor lock (mis. 80/76)
+                   menimpa skor engine (50/56) selama beberapa detik sampai lock
+                   divalidasi — panel sempat menampilkan angka yang tidak pernah
+                   dihitung dari data terkini. */
+                a.confluenceScore = liveScoreBeforeLock;
+                a.convictionScore = liveConvictionBeforeLock;
                 if (a.feedUnverified || isFeedEstimate || !feedReal) {
                   a.signalEligible = false;
                   a.convictionScore = 50;
@@ -2057,11 +2067,15 @@ function computeQuickAnalysis(candles, symbol, tf) {
     if (rsi < 48 && rsi > 28) score += 5; else if (rsi > 52 && rsi < 72) score -= 5;
   }
   score = Math.max(12, Math.min(96, Math.round(score)));
-  // Mode ringan: sinyal trader terbit jika skor >= 62 (selaras PRO_MIN_SCORE)
-  var liteEligible = softDir !== 'NEUTRAL' && score >= 62;
-  if (!liteEligible) {
-    score = Math.min(score, 59);
-  }
+  /* Mode ringan = PRATINJAU, bukan penerbit sinyal.
+     Dulu jalur cadangan ini memberi dirinya skor 68–80, arah LONG/SHORT, dan
+     level entry/SL/TP lengkap ketika modul engine penuh belum termuat. Alert
+     lalu mengirim "NEW HIGH-SCORE OPPORTUNITY" skor 80 (BTC 61.086,70) padahal
+     engine asli menilai 50 — sinyal palsu dari jalur cadangan, tanpa topDown.
+     Sekarang mode ini hanya menampilkan metrik dasar: skor ≤ 50, arah NEUTRAL,
+     dan TIDAK ada level entry. Entry hanya boleh datang dari engine penuh. */
+  var liteEligible = false;
+  score = Math.min(score, 50);
   var direction = state.mode === 'investor'
     ? (softDir === 'SHORT' ? 'NEUTRAL' : softDir)
     : (liteEligible ? softDir : 'NEUTRAL');
@@ -2081,8 +2095,9 @@ function computeQuickAnalysis(candles, symbol, tf) {
     lastPrice: price, changePct: prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0,
     direction: direction, investorStatus: direction === 'LONG' ? 'GRADUAL DCA ACCUMULATION' : 'HOLD / WAIT VALUE',
     confluenceScore: score, confidence: score, convictionScore: score,
-    softBias: softDir, signalEligible: state.mode === 'investor' ? direction !== 'NEUTRAL' : liteEligible,
-    signalTier: liteEligible ? (score >= 84 ? 'ELITE' : 'PRO') : null,
+    softBias: softDir, signalEligible: false,
+    signalTier: null,
+    fallback: true, dataLimited: true,
     entryType: liteEligible ? 'MARKET' : null, lockedSignal: false,
     gating: {
       minScore: 62, minWinRate: 50, score: score,
@@ -2711,8 +2726,26 @@ function renderGroupAnalysisInto(containerId, group, dex) {
   var model = null;
   try {
     if (window.XSGroup && typeof window.XSGroup.buildGroupAnalysis === 'function') {
+      /* Katalis fundamental diambil dari kalender ekonomi yang sama dengan
+         Catatan Desk, bukan teks tetap. Dulu "Nearest catalyst" menampilkan
+         kalimat karangan (Spot ETF/BlackRock) yang tidak terhubung ke rilis apa
+         pun di kalender. */
+      var anForGroup = state.lastAnalysis;
+      if (anForGroup && group !== 'dex' && typeof newsNextForSymbol === 'function') {
+        var nxG = newsNextForSymbol(anForGroup.symbol, 72);
+        if (nxG) {
+          var fcG = anForGroup.fundamentalCot || {};
+          anForGroup = Object.assign({}, anForGroup, {
+            fundamentalCot: Object.assign({}, fcG, {
+              upcomingCatalyst: nxG.ev.title + ' • ' + newsWibTime(nxG.ev.ts) + ' WIB • ' + nxG.ev.impact,
+              macroDriver: (nxG.imp.dir > 0 ? '▲' : '▼') + ' ~' + nxG.imp.pct + '% • ' +
+                (isId ? 'arah dampak dari kalender ekonomi (heuristik judul, bukan probabilitas)' : 'calendar impact direction (headline heuristic, not a probability)')
+            })
+          });
+        }
+      }
       model = window.XSGroup.buildGroupAnalysis({
-        group: group, analysis: state.lastAnalysis, candles: state.candles, dex: dex || null, lang: isId ? 'id' : 'en'
+        group: group, analysis: anForGroup, candles: state.candles, dex: dex || null, lang: isId ? 'id' : 'en'
       });
     }
   } catch (e) { model = null; }
@@ -2753,14 +2786,35 @@ function renderGroupAnalysisInto(containerId, group, dex) {
       '<span class="ga-step-role">' + row.role + '</span>' +
       '<strong class="ga-step-bias">' + row.detail + '</strong></div>';
   }
+  /* SATU ANGKA DI LAYAR: skor engine pada TF yang sedang dibuka. Skor enam
+     kriteria sniper tetap tampil sebagai BUKTI (n/6 kriteria), bukan angka /100
+     kedua yang bersaing dengan header, jurnal, dan bot Telegram. Dulu kartu ini
+     menampilkan 34/100 NO-TRADE di bawah header 57/100 — dua skor berbeda untuk
+     instrumen yang sama, sehingga terlihat seperti data tidak sinkron. */
+  var liveEngineScore = null;
+  if (group === 'trader' && state.lastAnalysis && isFinite(Number(state.lastAnalysis.confluenceScore))) {
+    liveEngineScore = Math.round(Number(state.lastAnalysis.confluenceScore));
+  }
+  var shownScore = (model.officialScore == null && liveEngineScore != null) ? liveEngineScore : model.score;
+  var noteHtml = model.scoreNote;
+  if (model.officialScore == null && liveEngineScore != null) {
+    var tfLive = state.lastAnalysis.timeframe || state.tf || 'H1';
+    noteHtml = (isId
+      ? 'Skor utama ' + liveEngineScore + '/100 = skor konfluensi engine pada ' + tfLive + ' (angka yang sama dengan header & jurnal). '
+      : 'Main score ' + liveEngineScore + '/100 = the engine confluence on ' + tfLive + ' (same number as the header & journal). ') +
+      (isId
+        ? 'Bukti sniper MTF: ' + model.counted + '/' + model.totalCriteria + ' kriteria (' + model.score + '/100). '
+        : 'Sniper MTF evidence: ' + model.counted + '/' + model.totalCriteria + ' criteria (' + model.score + '/100). ') +
+      model.scoreNote;
+  }
   el.innerHTML =
     '<div class="ga-scorebar">' +
-      '<div class="ga-score-main"><span class="ga-score-num" style="color:' + bandCol + ';">' + model.score + '</span>' +
+      '<div class="ga-score-main"><span class="ga-score-num" style="color:' + bandCol + ';">' + shownScore + '</span>' +
       '<span class="ga-score-max">/100</span>' +
       '<span class="ga-band" style="color:' + bandCol + ';border-color:' + bandCol + ';">' + model.band + '</span></div>' +
       '<div class="ga-score-dir" style="color:' + dirCol + ';">' + dirTxt + '</div>' +
     '</div>' +
-    '<div class="ga-score-note">' + model.scoreNote + '</div>' +
+    '<div class="ga-score-note">' + noteHtml + '</div>' +
     '<div class="ga-ladder">' + ladder + '</div>' +
     '<div class="ga-grid">' +
       gaCardHtml('🧠', isId ? 'Psikologi Pasar' : 'Market Psychology', model.psychology) +
@@ -3715,7 +3769,7 @@ function radarBadgeFor(a) {
    Fetch kalender ekonomi & berita dari edge /api/news/calendar (Forex Factory
    weekly + headline kripto), dirender sebagai panel dampak per instrumen, dan
    dipakai sebagai penanda "news segera" di panel analisis & kartu radar. */
-var newsState = { events: [], ts: 0, filter: 'all', loaded: false };
+var newsState = { events: [], ts: 0, filter: 'all', loaded: false, source: '' };
 var NEWS_TTL = 10 * 60 * 1000;
 function escH(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -3775,9 +3829,14 @@ function fetchNewsCalendar(force) {
       newsState.events = j.events.length > 0 ? j.events : getClientInstitutionalEvents(Date.now());
       newsState.ts = Date.now();
       newsState.loaded = true;
+      /* Simpan ASAL kalender apa adanya: rilis resmi, cache basi, atau jadwal
+         estimasi internal. Catatan Desk wajib menyebutkannya. */
+      newsState.source = j.fallback === true ? 'ESTIMATED'
+        : (j.stale === true ? 'STALE' : (j.events.length > 0 ? 'OFFICIAL' : 'ESTIMATED'));
     } else if (!newsState.loaded) {
       newsState.events = getClientInstitutionalEvents(Date.now());
       newsState.loaded = true;
+      newsState.source = 'ESTIMATED';
       setTimeout(function () { try { fetchNewsCalendar(false); } catch (e) {} }, 20000);
     }
     renderNewsPanel();
@@ -3786,6 +3845,7 @@ function fetchNewsCalendar(force) {
   }).catch(function () {
     if (!newsState.events || !newsState.events.length) {
       newsState.events = getClientInstitutionalEvents(Date.now());
+      newsState.source = 'ESTIMATED';
     }
     newsState.loaded = true;
     if (!newsState.loaded) setTimeout(function () { try { fetchNewsCalendar(false); } catch (e) {} }, 20000);
@@ -4028,7 +4088,8 @@ function renderDeskNote() {
             ? ' <span style="font-size:9px;color:#fbbf24;border:1px solid rgba(251,191,36,0.45);border-radius:4px;padding:0 3px;">ESTIMASI</span>'
             : '') +
           ' <span style="font-size:9.5px;color:' + impCol + ';">' + escH(ev.impact) + '</span>' +
-          ' <span style="font-size:9.5px;color:#94a3b8;">' + escH(ev.ccy) + '</span></div>' +
+          ' <span style="font-size:9.5px;color:#94a3b8;">' + escH(ev.ccy) + '</span>' +
+          (ev.actual ? ' <span style="font-size:9px;color:#34d399;">✓ ' + (deskLang() === 'id' ? 'sudah rilis' : 'released') + '</span>' : '') + '</div>' +
         ((ev.forecast || ev.previous || ev.actual) ? '<div style="font-size:10.3px;color:#94a3b8;">' +
           T('ui.eNewsFc', 'Forecast') + ': ' + escH(ev.forecast || '—') + ' • ' + T('ui.eNewsPv', 'Previous') + ': ' + escH(ev.previous || '—') +
           (ev.actual ? ' • ' + T('ui.eNewsActual', 'Actual') + ': <b style="color:#fbbf24;">' + escH(ev.actual) + '</b>' : '') + '</div>' : '') +
@@ -4124,6 +4185,24 @@ function renderDeskNote() {
       })
     : fillTpl(T('ui.deskEngineNone', '{sym}: no mapped catalyst in the next 72 hours — technicals lead, keep standard risk.'), { sym: escH(state.symbol) });
 
+  /* Sumber & kesegaran kalender ditulis apa adanya. Tanpa ini panel bisa
+     menampilkan jadwal estimasi internal seolah rilis resmi, padahal tidak ada
+     keterkaitan dengan rilis Forex Factory yang sebenarnya. */
+  var deskIsId = deskLang() === 'id';
+  var srcTxt;
+  if (newsState.source === 'OFFICIAL') {
+    srcTxt = deskIsId
+      ? 'Sumber kalender: Forex Factory weekly (rilis resmi) · diperbarui ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.'
+      : 'Calendar source: Forex Factory weekly (official releases) · updated ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.';
+  } else if (newsState.source === 'STALE') {
+    srcTxt = deskIsId
+      ? 'Sumber kalender: cache resmi terakhir — server belum bisa memperbarui, jam rilis bisa tertinggal.'
+      : 'Calendar source: last official cache — the server could not refresh, release times may lag.';
+  } else {
+    srcTxt = deskIsId
+      ? 'Sumber kalender: jadwal estimasi internal (bukan kalender resmi) — jam & judul bisa berbeda dari rilis sebenarnya.'
+      : 'Calendar source: internal estimated schedule (not an official calendar) — times and titles may differ from the actual release.';
+  }
   var totalToday = agenda.length;
   box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">' +
     deskBlock(escH(fillTpl(T('ui.deskAgenda', 'Today\u2019s agenda ({n})'), { n: totalToday })), agendaBody, 'rgba(56,189,248,0.35)') +
@@ -4133,7 +4212,8 @@ function renderDeskNote() {
     deskBlock(T('ui.deskAudit', 'Pre-news vs post-news audit'), auditBody) +
     deskBlock(T('ui.deskEngineTitle', 'Input for XStarZG analysis'), engineBody, 'rgba(167,139,250,0.35)') +
     '</div>' +
-    '<div style="font-size:10.5px;color:#64748b;margin-top:8px;">' + fillTpl(T('ui.deskUpdated', 'Updated {t} WIB'), { t: newsWibTime(now) }) + '</div>';
+    '<div style="font-size:10.5px;color:#64748b;margin-top:8px;">' + escH(srcTxt) + ' · ' +
+      fillTpl(T('ui.deskUpdated', 'Updated {t} WIB'), { t: newsWibTime(now) }) + '</div>';
 
   var rf = $id('btnDeskRefresh');
   if (rf) rf.onclick = function () { try { fetchNewsCalendar(true); } catch (e) {} };
@@ -6710,6 +6790,9 @@ function checkSignalAlarm(analysis) {
   // 1. Sesi bursa harus buka! Jika akhir pekan (Sabtu/Minggu) untuk Forex/Emas/Saham, jangan bunyikan alarm!
   if (!isAssetMarketOpen(sym)) return;
 
+  // 1b. Pratinjau mode ringan tidak boleh berbunyi sebagai setup baru.
+  if (analysis.fallback === true) return;
+
   // 2. Feed harus nyata, BUKAN estimasi atau seed lokal!
   var isFeedEst = analysis.feedUnverified || analysis.__estFeed || (typeof feedIsEstimate === 'function' && feedIsEstimate(analysis.feedSource)) || analysis.feedSource === 'LOCAL_SEED' || (typeof feedIsReal === 'function' && !feedIsReal(analysis.feedSource || state.feedSource));
   if (isFeedEst) return;
@@ -7452,6 +7535,13 @@ function checkTelegramHighScoreSignal(a, item) {
   if (!telegramConfig.notifyHighScore) return;
   if (!telegramConfig.chatId && !state.user) return;
   if (!a || a.error || !a.signalEligible || (a.direction !== 'LONG' && a.direction !== 'SHORT')) return;
+
+  /* Jalur cadangan (computeQuickAnalysis) bukan peluang baru: dulu ia memberi
+     dirinya skor 68–80 tanpa top-down, sehingga pesan "NEW HIGH-SCORE" skor 80
+     terkirim untuk BTC saat engine asli menilai 50. Analisis tanpa tangga
+     top-down sama sekali juga tidak boleh memicu sinyal. */
+  if (a.fallback === true) return;
+  if (!a.topDown || a.topDown.isAligned !== true) return;
 
   // STRICT GUARD: Dilarang keras mengirim notifikasi jika data feed adalah estimasi / seed lokal / unverified!
   if (a.__estFeed || a.source === 'LOCAL_SEED' || a.feedUnverified) return;

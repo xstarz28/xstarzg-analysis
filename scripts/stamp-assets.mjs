@@ -35,3 +35,21 @@ if (html !== before) {
 } else {
   console.log(`[stamp] versi aset tetap → ${version}`);
 }
+
+/* Halaman screener memuat modulnya sendiri tanpa hash: HP yang sudah membuka
+   halaman ini bisa terus memakai screener lama. Versi diturunkan dari isi file
+   screener supaya setiap perubahan ikut mengganti URL-nya. */
+const screenerPath = path.join(root, 'public/instrument/screener.js');
+const scraperVersion = crypto.createHash('sha256')
+  .update(fs.readFileSync(screenerPath))
+  .digest('hex').slice(0, 10);
+const screenerIndexPath = path.join(root, 'public/instrument/index.html');
+let screenerHtml = fs.readFileSync(screenerIndexPath, 'utf8');
+const screenerBefore = screenerHtml;
+screenerHtml = screenerHtml.replace(/(\/instrument\/screener\.js\?v=)[\w.-]+/g, `$1${scraperVersion}`);
+if (screenerHtml !== screenerBefore) {
+  fs.writeFileSync(screenerIndexPath, screenerHtml);
+  console.log(`[stamp] versi screener diperbarui → ${scraperVersion}`);
+} else {
+  console.log(`[stamp] versi screener tetap → ${scraperVersion}`);
+}

@@ -63,6 +63,7 @@
   .sym { font-weight: 700; }
   .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
   .tag { display: inline-block; font-size: 10.5px; letter-spacing: .4px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.tier-bias { border-color: rgba(148,163,184,.55); color: #cbd5e1; background: rgba(148,163,184,.08); }
   .tier-elite { border-color: #a16207; background: #241a04; color: var(--gold); font-weight: 700; }
   .tier-pro { border-color: #0e7490; background: #06222b; color: #67e8f9; font-weight: 700; }
   .tier-liq { border-color: #4c1d95; background: #1b1035; color: #c4b5fd; font-weight: 700; }
@@ -119,7 +120,7 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias; kolom Tangga TF menunjukkan status trigger M5 (entry).</small></h2>
+      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Angka M5 dihitung dengan tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.</small></h2>
       <div class="meta" id="cexMeta">menunggu scan pertama…</div>
     </div>
     <table id="tableCex" hidden>
@@ -172,10 +173,11 @@
     <strong>Halaman ini hanya screening.</strong> Entry or tidaknya, jurnal, dan pemantauan setelahnya ada di
     <a href="https://xstarzganalysis.pages.dev/">XStarZG Analysis</a>. Skor crypto &amp; TradFi = <em>confluence score</em>
     engine 28 pilar yang sama dengan aplikasi utama (ELITE ≥ 84, PRO ≥ 62); instrumen yang kena veto engine tidak tampil.
+    Lencana <strong>BIAS H1</strong> berarti angka itu hanya arah H1 — izin entry tetap menunggu <strong>M5 ✓ READY</strong> di kolom Tangga TF.
     Meme coin hanya dari DEX (bukan CEX) dan wajib lolos gate likuiditas/umur pool. Semua pemindaian berjalan di browser
     langsung ke sumber publik — tidak ada <code>/api/*</code>, jadi 0 kuota Functions. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js"></script>
+<script type="module" src="/instrument/screener.js?v=838be8cac8"></script>
 </body>
 </html>
