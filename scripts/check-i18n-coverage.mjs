@@ -29,13 +29,21 @@ const tokens = s => (s.match(/\{[a-zA-Z0-9_]+\}/g) || []).sort().join(',');
 // dipakai sebagai penanda karena juga sah di locale lain.
 const ID_ONLY = /\b(bisa|posisi|ukuran|perangkat|karena|sembarang|telanjur|kedaluwarsa|likuidasi|rahasia|akun|uang|dimuat|diperbarui)\b/i;
 
+/* Grup "page." = teks pemasaran (FAQ, tombol risiko, footer legal). Saat ini
+   hanya id + en yang diterjemahkan penuh; 18 locale lain memakai fallback
+   English lewat t(). Grup ini dikecualikan dari syarat keyset seragam supaya
+   tidak ada teks Indonesia yang bocor ke UI berbahasa lain, dan checker tetap
+   ketat untuk seluruh kunci UI. */
+const fallbackOnly = k => k.startsWith('page.');
+const enKeysStrict = enKeys.filter(k => !fallbackOnly(k));
 const problems = [];
 for (const l of langs) {
   const d = dicts[l];
   const keys = Object.keys(d).sort();
-  if (keys.length !== enKeys.length || keys.some((k, i) => k !== enKeys[i])) {
-    const missing = enKeys.filter(k => !(k in d));
-    const extra = keys.filter(k => !(k in en));
+  const strictKeys = keys.filter(k => !fallbackOnly(k));
+  if (strictKeys.length !== enKeysStrict.length || strictKeys.some((k, i) => k !== enKeysStrict[i])) {
+    const missing = enKeysStrict.filter(k => !(k in d));
+    const extra = strictKeys.filter(k => !(k in en));
     problems.push(`${l}: keyset tidak seragam (total ${keys.length}, kurang ${missing.length}, lebih ${extra.length})`);
   }
   if (l === 'id') continue;
@@ -52,7 +60,8 @@ for (const l of langs) {
 
 const uiCount = Object.keys(en).filter(k => k.startsWith('ui.')).length;
 console.log(`locale: ${langs.length} (${langs.join(', ')})`);
-console.log(`kunci total: ${enKeys.length} | kunci ui: ${uiCount}`);
+const pageKeys = enKeys.filter(fallbackOnly).length;
+console.log(`kunci total: ${enKeys.length} | kunci ui: ${uiCount} | kunci page (fallback English): ${pageKeys}`);
 console.log(problems.length
   ? `MASALAH (${problems.length}):\n${problems.slice(0, 40).join('\n')}`
   : 'OK: keyset seragam, placeholder utuh, tidak ada kata Indonesia di locale non-id.');

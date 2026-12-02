@@ -145,7 +145,7 @@ export default {
     "chartFailed": "Carta tidak dapat dimuatkan. Semak sambungan anda kemudian tekan Cuba lagi.",
     "chartNoData": "Lilin untuk rangka masa ini belum tersedia. Cuba lagi sebentar lagi.",
     "firstRunTitle": "Baru di sini? 3 langkah ringkas:",
-    "firstRunBody": "1) Pilih aset dan rangka masa. 2) Tunggu skor konfluens — persediaan 80+ terus masuk jurnal dan Telegram selepas log masuk. 3) Kira saiz posisi dengan kalkulator risiko sebelum masuk. Yang bertanda CONTOH masih data anggaran, bukan isyarat langsung.",
+    "firstRunBody": "1) Pilih aset dan rangka masa. 2) Tunggu skor konfluens — persediaan 80+ terus masuk jurnal dan Telegram selepas log masuk. 3) Kira saiz kedudukan dengan kalkulator risiko sebelum masuk. Yang bertanda CONTOH masih data anggaran, bukan isyarat langsung.",
     "firstRunDismiss": "Faham",
     "feedStatus": "Status Suapan:",
     "candleClose": "Penutupan Lilin:",

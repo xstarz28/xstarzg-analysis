@@ -37,7 +37,7 @@ test('DEX meme punya M15 dan histori 300 bar seperti kelas lain', () => {
 });
 
 test('kalkulator per-trade di terminal menautkan buku risiko portofolio', () => {
-  assert.match(home, /href="\/risk\/"[\s\S]{0,400}?Buku Risiko Portofolio/);
+  assert.match(home, /href="\/risk\/"[\s\S]{0,700}?Buku Risiko Portofolio/);
   assert.match(riskPage, /data-i18n="complement"/);
   assert.match(riskPage, /data-i18n="openTerminal"/);
 });

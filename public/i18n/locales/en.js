@@ -856,5 +856,27 @@ export default {
     "memeAnalysisTitle": "🚀 DEX Meme Analysis — Psychology • Technical • Fundamental (MTF Sniper)",
     "memeSafeCount": "0 Coins 2x (0-Risk)",
     "macroCardTitle": "Fundamental &amp; macro regime"
+  },
+  "page": {
+    "faqTitle": "❓ Frequently Asked Questions (FAQ)",
+    "faqQ1": "Why is Google the only login option? No password reset or email verification?",
+    "faqA1": "By design. Your XStarZG account is tied to your Google identity, so passwords, email verification, and account recovery are handled by Google — there is no XStarZG password that can leak or needs resetting. Use an active Google email; if that mailbox is lost, access follows your Google account recovery.",
+    "faqQ2": "How do I activate VIP, and how long does verification take?",
+    "faqA2": "Payment uses USDT on BNB Smart Chain (BEP-20) and is verified manually by an admin. After sending, upload the transfer proof together with the <strong>transaction hash</strong>. Verification runs during business hours with a 1×24 hour target; send the correct hash so it is not delayed. Your licence status is visible in your account after verification.",
+    "faqQ3": "Why does the Instrument Screener page require VIP?",
+    "faqA3": "The screener is a paid feature. Without VIP you can still see the <strong>3-instrument public teaser</strong> (score &amp; direction) on the same page; the full list, M5 triggers, entry levels, journal, and Telegram bot are for VIP members only.",
+    "faqQ4": "Can the numbers on the Performance page be trusted?",
+    "faqA4": "The Performance page only shows bot signals that are <strong>already closed</strong> (TP, SL, BE, invalidation, expiry, cancelled) — no running signal is counted as a win. Losses are counted too. The <em>under validation</em> status stays until the sample reaches ≥ 200 trades with positive expectancy; we do not market a win rate before that bar is met.",
+    "faqQ5": "Are the signals financial advice?",
+    "faqA5": "No. Every output is automated technical and fundamental analysis for your own consideration. Trading decisions and risk are entirely yours; use risk management and only funds you can afford to lose.",
+    "riskBookBtn": "🛡️ Risk",
+    "riskBookBtnTitle": "Portfolio Risk — position size calculator and portfolio risk limits",
+    "riskBookCardTitle": "Open the portfolio risk book: max 3 open positions, 6R total, and ATR-based stop suggestions per instrument",
+    "riskBookCard": "🛡️ Portfolio Risk Book (3 positions / 6R)",
+    "screenerNavTitle": "XStarZG Instrument Screener — high-score instruments that pass the engine gate",
+    "fundingNavTitle": "Funding &amp; Carry Monitor — harvest perp funding rates without guessing price direction",
+    "footerScreenerTitle": "XStarZG Instrument Screener — high-score instruments that pass the engine gate, updated automatically",
+    "footerLegal": "📄 Terms &amp; Risk",
+    "footerLegalTitle": "Terms of service, privacy policy, refunds, and risk statement"
   }
 };

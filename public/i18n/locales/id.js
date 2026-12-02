@@ -855,5 +855,27 @@ export default {
     "memeAnalysisTitle": "🚀 Analisis DEX Meme — Psikologi • Teknikal • Fundamental (Sniper MTF)",
     "memeSafeCount": "0 Koin 2x (0-Risk)",
     "macroCardTitle": "Fundamental &amp; regime makro"
+  },
+  "page": {
+    "faqTitle": "❓ Pertanyaan yang Sering Diajukan (FAQ)",
+    "faqQ1": "Kenapa login hanya lewat Google? Tidak ada reset password atau verifikasi email?",
+    "faqA1": "Sengaja. Akun XStarZG terikat ke identitas Google Anda, jadi kata sandi, verifikasi email, dan pemulihan akun ditangani langsung oleh Google — tidak ada password XStarZG yang bisa bocor atau perlu direset. Gunakan email Google yang aktif; kalau email tersebut hilang, akses akun juga ikut ditentukan oleh pemulihan akun Google Anda.",
+    "faqQ2": "Bagaimana cara aktivasi VIP dan berapa lama verifikasinya?",
+    "faqA2": "Pembayaran memakai USDT jaringan BNB Smart Chain (BEP-20), diverifikasi manual oleh admin. Setelah mengirim, unggah bukti transfer beserta <strong>hash transaksi</strong>. Verifikasi dikerjakan pada jam kerja dengan target maksimal 1×24 jam; kirim hash yang benar agar tidak tertunda. Status lisensi bisa dicek di akun Anda setelah verifikasi.",
+    "faqQ3": "Kenapa halaman Instrument Screener minta VIP?",
+    "faqA3": "Screener adalah fitur berbayar. Tanpa VIP Anda tetap bisa melihat <strong>teaser publik 3 instrumen</strong> (skor &amp; arah) di halaman yang sama; daftar lengkap, trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.",
+    "faqQ4": "Apakah angka di halaman Performance bisa dipercaya?",
+    "faqA4": "Halaman Performance hanya menampilkan sinyal bot yang <strong>sudah tertutup</strong> (TP, SL, BE, invalidasi, kedaluwarsa, batal) — tidak ada sinyal berjalan yang dihitung sebagai kemenangan. Loss tetap dihitung. Status <em>under validation</em> ditampilkan sampai sampel ≥ 200 trade terisi dan expectancy positif; kami tidak memasarkan win rate sebelum syarat itu lolos.",
+    "faqQ5": "Apakah sinyalnya nasihat keuangan?",
+    "faqA5": "Bukan. Semua output adalah analisis teknikal/fundamental otomatis untuk bahan pertimbangan. Keputusan dan risiko transaksi sepenuhnya milik Anda; gunakan manajemen risiko dan hanya dana yang siap hilang.",
+    "riskBookBtn": "🛡️ Risiko",
+    "riskBookBtnTitle": "Portfolio Risk — kalkulator ukuran posisi dan batas risiko portofolio",
+    "riskBookCardTitle": "Buka buku risiko portofolio: batas 3 posisi terbuka, 6R total, dan saran stop dari ATR tiap instrumen",
+    "riskBookCard": "🛡️ Buku Risiko Portofolio (3 posisi / 6R)",
+    "screenerNavTitle": "XStarZG Instrument Screener — instrumen skor tinggi yang lolos gate engine",
+    "fundingNavTitle": "Funding &amp; Carry Monitor — panen funding rate perp tanpa menebak arah harga",
+    "footerScreenerTitle": "XStarZG Instrument Screener — instrumen skor tinggi yang lolos gate engine, diperbarui otomatis",
+    "footerLegal": "📄 Syarat &amp; Risiko",
+    "footerLegalTitle": "Syarat layanan, kebijakan privasi, pengembalian dana, dan pernyataan risiko"
   }
 };
