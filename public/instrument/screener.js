@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.34';
+const ENGINE_VERSION = '2027.35';
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)

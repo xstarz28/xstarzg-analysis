@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.34';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.35';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.34';
+      s.src = '/js/engine-boot.js?v=2027.35';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.34';
+    bootScript.src = '/js/engine-boot.js?v=2027.35';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3686,10 +3686,24 @@ function scheduleFeedReconnect() {
     } catch (e) {}
   }, 45000);
 }
+/* Backoff WebSocket Binance.
+   Dulu setiap close langsung dijadwalkan ulang tiap 3 detik. Di jaringan yang
+   memblokir stream Binance (handshake 451 di banyak ISP/cloud), itu berarti
+   percobaan socket tanpa henti — CPU naik, tab terasa hang, dan log penuh error.
+   Sekarang: backoff eksponensial 3→6→12→24→48 detik, berhenti setelah 6 gagal
+   berturut-turut, dan ticker REST (20 dtk) tetap menjadi sumber harga. */
+var binanceWsRetry = { count: 0, timer: null, lastFailAt: 0 };
+function resetBinanceStreamBackoff() {
+  binanceWsRetry.count = 0;
+  if (binanceWsRetry.timer) { try { clearTimeout(binanceWsRetry.timer); } catch (e) {} binanceWsRetry.timer = null; }
+}
 function startBinanceStream() {
   stopBinanceStream();
   var sym = (state.symbol || '').toUpperCase();
   if (sym.indexOf('/USDT') === -1) return;
+  // Sesi baru (mis. halaman dibuka lagi lama setelah gagal) boleh mencoba ulang.
+  if (binanceWsRetry.lastFailAt && Date.now() - binanceWsRetry.lastFailAt > 10 * 60 * 1000) binanceWsRetry.count = 0;
+  if (binanceWsRetry.count >= 6) return; // menyerah: pakai REST ticker
   var pair = sym.replace('/', '').toLowerCase();
   var mySym = sym;
   try {
@@ -3698,6 +3712,9 @@ function startBinanceStream() {
       if (state.symbol !== mySym) { try { ws.close(); } catch (e) {} return; }
       try {
         var d = JSON.parse(evt.data);
+        // Tick nyata = koneksi sehat: backoff direset hanya di sini, bukan saat open.
+        binanceWsRetry.count = 0;
+        binanceWsRetry.lastFailAt = 0;
         try { window.__xsWsLastTick = Date.now(); } catch (eTs) {}
         if (d && Number(d.c) > 0) {
           var chg = Number(d.o) > 0 ? ((Number(d.c) - Number(d.o)) / Number(d.o)) * 100 : undefined;
@@ -3708,9 +3725,17 @@ function startBinanceStream() {
     };
     ws.onerror = function () { /* polling ticker server (patch v2026.27) tetap aktif sebagai cadangan */ };
     ws.onclose = function () {
-      // Self-heal: stream putus (diblokir ISP/koneksi jelek) -> coba sambung ulang
-      // selama simbol masih sama; polling 1.5 dtk tetap mengisi selama celah.
-      if (state.symbol === mySym && binanceWs === ws) setTimeout(startBinanceStream, 3000);
+      if (state.symbol !== mySym || binanceWs !== ws) return;
+      binanceWs = null;
+      binanceWsRetry.lastFailAt = Date.now();
+      binanceWsRetry.count += 1;
+      if (binanceWsRetry.count > 6) return;
+      var delay = Math.min(48000, 3000 * Math.pow(2, binanceWsRetry.count - 1));
+      if (binanceWsRetry.timer) { try { clearTimeout(binanceWsRetry.timer); } catch (e) {} }
+      binanceWsRetry.timer = setTimeout(function () {
+        binanceWsRetry.timer = null;
+        if (state.symbol === mySym) startBinanceStream();
+      }, delay);
     };
     binanceWs = ws;
   } catch (e) {}
@@ -3890,7 +3915,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.34) ====================
+/* ==================== MORNING DESK NOTE (v2027.35) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6776,8 +6801,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.34',
-        badge: '/assets/favicon.svg?v=2027.34',
+        icon: '/assets/favicon.svg?v=2027.35',
+        badge: '/assets/favicon.svg?v=2027.35',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8346,6 +8371,12 @@ function serverRegister(email, name) {
   }).then(function (r) { return r.json(); });
 }
 // Pastikan akun punya JWT server (sesi publik diterbitkan /api/auth/register).
+// Banyak alur (jurnal, alarm, verifikasi) memanggil fungsi ini bersamaan. Dulu
+// tiap panggilan menembak /api/auth/register sendiri-sendiri, sehingga sesi lama
+// tanpa JWT menghasilkan 4-5 request 401 beruntun setiap kali halaman dibuka.
+// Sekarang satu promise dipakai bersama, dan kegagalan diistirahatkan 5 menit.
+var authTokenPromise = null;
+var authTokenFailedAt = 0;
 function ensureAuthToken() {
   if (state.user && state.user.ownerToken) return Promise.resolve(state.user.ownerToken);
   if (state.user && state.user.authToken) return Promise.resolve(state.user.authToken);
@@ -8353,7 +8384,11 @@ function ensureAuthToken() {
   try { storedJwt = localStorage.getItem('xstarzg_jwt') || ''; } catch (e) {}
   if (storedJwt) return Promise.resolve(storedJwt);
   if (!state.user || !state.user.email || /@xstarzg\.local$/.test(state.user.email)) return Promise.reject(new Error('Silakan login terlebih dahulu.'));
-  return serverRegister(state.user.email, state.user.name).then(function (d) {
+  if (authTokenPromise) return authTokenPromise;
+  if (authTokenFailedAt && Date.now() - authTokenFailedAt < 5 * 60 * 1000) {
+    return Promise.reject(new Error('Sesi login perlu diperbarui — silakan masuk ulang dengan Google.'));
+  }
+  authTokenPromise = serverRegister(state.user.email, state.user.name).then(function (d) {
     if (!d || !d.ok || !d.token) throw new Error((d && d.error) || 'Gagal otentikasi sesi');
     state.user.authToken = d.token;
     if (d.user && d.user.tier === 'VIP' && d.user.vipUntil) {
@@ -8365,8 +8400,15 @@ function ensureAuthToken() {
       state.user.vipUntil = null;
     }
     saveSession();
+    authTokenPromise = null;
+    authTokenFailedAt = 0;
     return d.token;
+  }).catch(function (err) {
+    authTokenPromise = null;
+    authTokenFailedAt = Date.now();
+    throw err;
   });
+  return authTokenPromise;
 }
 // Verifikasi on-chain DI SERVER + auto-approve entitlement bertanda tangan.
 // Jika JWT kedaluwarsa (401), daftarkan ulang sesi lalu coba SEKALI lagi.
