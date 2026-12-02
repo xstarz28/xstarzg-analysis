@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.37';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.38';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.37';
+      s.src = '/js/engine-boot.js?v=2027.38';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.37';
+    bootScript.src = '/js/engine-boot.js?v=2027.38';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3915,7 +3915,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.37) ====================
+/* ==================== MORNING DESK NOTE (v2027.38) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6801,8 +6801,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.37',
-        badge: '/assets/favicon.svg?v=2027.37',
+        icon: '/assets/favicon.svg?v=2027.38',
+        badge: '/assets/favicon.svg?v=2027.38',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8620,7 +8620,8 @@ function bindUiEvents() {
     var emailEl = $id('ownerEmailInput'), codeEl = $id('ownerCodeInput'), btn = $id('btnSubmitOwnerLogin');
     var email = (emailEl && emailEl.value || '').trim().toLowerCase();
     var code = (codeEl && codeEl.value || '').trim();
-    if (!email || !code) { setTxt('ownerLoginError', T('ui.ownerNeedFields', 'Isi email pemilik dan kode akses rahasia.')); return; }
+    if (!email) { setTxt('ownerLoginError', T('page.ownerNeedEmail', 'Isi email pemilik dulu.')); if (emailEl) emailEl.focus(); return; }
+    if (!code) { setTxt('ownerLoginError', T('page.ownerNeedCode', 'Kolom kode akses masih kosong — ketik kode rahasia owner, lalu kirim lagi.')); if (codeEl) codeEl.focus(); return; }
     setTxt('ownerLoginError', '');
     if (btn) { btn.disabled = true; btn.textContent = T('ui.ownerVerifying', '⏳ Memverifikasi ke server…'); }
     fetch('/api/auth/owner', {
@@ -8630,8 +8631,17 @@ function bindUiEvents() {
       .then(function (res) {
         var d = res.d || {};
         if (!d.ok) {
-          setTxt('ownerLoginError', d.error || T('ui.eOwnerBadCred', 'Kredensial tidak valid.'));
-          if (codeEl) { codeEl.value = ''; codeEl.focus(); }
+          /* Kode TIDAK dikosongkan lagi. Dulu nilai kode dihapus, lalu klik berikutnya
+             hanya menampilkan "isi kode" — pengguna mengira kodenya hilang/error lain
+             padahal server menolak kode sebelumnya. Sekarang kode tetap terlihat dan
+             langsung terseleksi agar mudah diganti. */
+          var msg = (res.status === 401 || res.status === 403)
+            ? T('page.ownerBadCode', 'Kode akses tidak cocok dengan email itu. Periksa lagi kode owner Anda (kode tidak dihapus).')
+            : (d.error || T('ui.eOwnerBadCred', 'Kredensial tidak valid.'));
+          setTxt('ownerLoginError', msg);
+          if (codeEl) {
+            try { codeEl.focus(); codeEl.select(); } catch (e) { try { codeEl.focus(); } catch (e2) {} }
+          }
           return;
         }
         // Server mengonfirmasi identitas owner (kode rahasia benar) -> tier OWNER_VIP + token JWT

@@ -880,6 +880,9 @@ export default {
     "footerLegal": "📄 Terms &amp; Risk",
     "riskBookNav": "Portfolio Risk",
     "riskBookNavTitle": "Open Portfolio Risk — position size calculator, ATR, and a 3-position / 6R risk limit",
+    "ownerNeedEmail": "Enter the owner email first.",
+    "ownerNeedCode": "The access-code field is still empty — type the owner secret code, then submit again.",
+    "ownerBadCode": "That access code does not match this email. Check your owner code (the field was not cleared).",
     "footerLegalTitle": "Terms of service, privacy policy, refunds, and risk statement"
   }
 };

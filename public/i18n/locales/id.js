@@ -879,6 +879,9 @@ export default {
     "footerLegal": "📄 Syarat &amp; Risiko",
     "riskBookNav": "Risiko Portofolio",
     "riskBookNavTitle": "Buka Portfolio Risk — kalkulator ukuran posisi, ATR, dan batas risiko 3 posisi / 6R",
+    "ownerNeedEmail": "Isi email pemilik dulu.",
+    "ownerNeedCode": "Kolom kode akses masih kosong — ketik kode rahasia owner, lalu kirim lagi.",
+    "ownerBadCode": "Kode akses tidak cocok dengan email itu. Periksa lagi kode owner Anda (kode tidak dihapus).",
     "footerLegalTitle": "Syarat layanan, kebijakan privasi, pengembalian dana, dan pernyataan risiko"
   }
 };
