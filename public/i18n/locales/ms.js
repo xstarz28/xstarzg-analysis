@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ RISIKO SIFAR DIKUNCI: Stop Loss dinaikkan ke SL+ {sl} ({pos}) menuju Sasaran 1:2 R:R (TP2).",
     "jnlAdvWarn": "⚠️ PENASIHAT SNIPER: Sasaran penuh minimum 1:2 R:R (TP2). Sebelum 1:2, segera anjakkan SL ke SL+ {sl} ({pos}) apabila mencecah TP1 untuk perlindungan 0-Risiko!",
     "modeMeme": "🚀 MEME & PERMATA DEX",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • RADAR ANTI-RUG",
     "memeSecTitle": "🚀 Radar Syiling Meme DEX & Permata Solana — Momentum Awal & Anti-Rug",
     "memeSecSub": "Saringan Meme: Keselamatan Kontrak Rantaian, Kecairan Dikunci & Tekanan Beli 5-Minit",

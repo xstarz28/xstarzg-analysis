@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ 0風險鎖定：止損已上移至保本止盈 SL+ {sl} ({pos})，邁向 1:2 R:R (TP2) 目標。",
     "jnlAdvWarn": "⚠️ 狙擊手建議：完整目標最低 1:2 R:R (TP2)。在觸及 1:2 前，請在觸達 TP1 時立即將止損移至 SL+ {sl} ({pos}) 實現零風險保護！",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

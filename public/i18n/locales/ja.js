@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ ゼロリスク確定: ストップロスをSL+ {sl} ({pos})へ引き上げ、目標1:2 R:R (TP2)へ進行中。",
     "jnlAdvWarn": "⚠️ スナイパー助言: 最小目標は1:2 R:R (TP2)です。TP1到達時は即座にSLをSL+ {sl} ({pos})へ移動し、ゼロリスク保護を確保してください！",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

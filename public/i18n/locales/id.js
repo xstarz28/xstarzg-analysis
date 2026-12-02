@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ 0-RISK TERKUNCI: Stop Loss dinaikkan ke SL+ {sl} ({pos}) menuju Target 1:2 R:R (TP2).",
     "jnlAdvWarn": "⚠️ SNIPER ADVISOR: Target penuh minimal 1:2 R:R (TP2). Sebelum 1:2, segera geser SL ke SL+ {sl} ({pos}) saat menyentuh TP1 untuk proteksi 0-Risk!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (ANALISIS MANUAL)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 Radar DEX Meme Coin & Solana Gems — Early Momentum & Anti-Rug",
     "memeSecSub": "Skrining Khusus Micin: Analisis Keamanan Kontrak On-Chain, Likuiditas Terkunci & Tekanan Beli 5 Menit",

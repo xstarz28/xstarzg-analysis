@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ शून्य-जोखिम लॉक: स्टॉप लॉस को SL+ {sl} ({pos}) पर बढ़ा दिया गया है, लक्ष्य 1:2 R:R (TP2) की ओर अग्रसर।",
     "jnlAdvWarn": "⚠️ स्नाइपर सलाहकार: न्यूनतम पूर्ण लक्ष्य 1:2 R:R (TP2) है। TP1 छूने पर शून्य-जोखिम सुरक्षा के लिए तुरंत SL को SL+ {sl} ({pos}) पर ट्रेल करें!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

@@ -45,7 +45,7 @@
       riskTitle: 'Risiko yang wajib dikelola', riskMeta: 'Baca sebelum memakai',
       riskBody: '• Funding berbalik negatif — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.\n• Risiko likuidasi pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.\n• Risiko bursa (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.\n• Biaya & slippage — masuk-keluar dua leg menggerus hasil, terutama untuk modal kecil.\n• Basis risk — spot dan perp tidak selalu bergerak identik; hedge harus dinominalkan sama (delta ≈ 0).',
       footer: 'Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.',
-      footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko', footerLegal: 'syarat & risiko',
+      navRisk: 'Risiko', footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko', footerLegal: 'syarat & risiko',
       waitPay: 'menunggu pembayaran', hUnit: 'j', mUnit: 'm', fundingWord: 'Funding'
     },
     en: {
@@ -73,7 +73,7 @@
       riskTitle: 'Risks you must manage', riskMeta: 'Read before using',
       riskBody: '• Funding turns negative — carry becomes a cost. Exit when the 3-period average is negative.\n• Liquidation risk on the perp leg if margin is thin; keep a margin ratio ≥ 3× and add margin during volatility.\n• Exchange risk (withdrawals frozen, hack) — split funds across at least two exchanges.\n• Fees & slippage — entering and exiting two legs erodes returns, especially on small capital.\n• Basis risk — spot and perp do not always move identically; hedge with equal notional (delta ≈ 0).',
       footer: 'Public exchange data, served without intermediaries. Not financial advice — the decision and the risk are entirely yours.',
-      footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk', footerLegal: 'terms & risk',
+      navRisk: 'Risk', footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk', footerLegal: 'terms & risk',
       waitPay: 'awaiting payout', hUnit: 'h', mUnit: 'm', fundingWord: 'Funding'
     }
   };

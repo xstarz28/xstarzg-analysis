@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ ZEROWE RYZYKO ZABLOKOWANE: Stop Loss podciągnięty do SL+ {sl} ({pos}) w kierunku Celu 1:2 R:R (TP2).",
     "jnlAdvWarn": "⚠️ DORADCA SNAJPERA: Pełny cel minimalny to 1:2 R:R (TP2). Przed 1:2 przesuń natychmiast SL na poziom SL+ {sl} ({pos}) po osiągnięciu TP1, aby zabezpieczyć pozycję bez ryzyka!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ SIFIR RİSK KİLİTLENDİ: Stop Loss, 1:2 R:R (TP2) hedefine doğru SL+ {sl} ({pos}) seviyesine taşındı.",
     "jnlAdvWarn": "⚠️ KESKİN NİŞANCI TAVSİYESİ: Minimum tam hedef 1:2 R:R (TP2). TP1 vurulduğunda sıfır risk koruması için derhal SL'yi SL+ {sl} ({pos}) seviyesine çekin!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

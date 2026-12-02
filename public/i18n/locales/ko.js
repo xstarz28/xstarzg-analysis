@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ 무위험 고정: 스톱로스가 SL+ {sl} ({pos})로 상향되어 1:2 R:R (TP2) 목표로 진행 중입니다.",
     "jnlAdvWarn": "⚠️ 스나이퍼 어드바이저: 전체 최소 목표는 1:2 R:R (TP2)입니다. 1:2 도달 전, TP1 도달 시 즉시 SL을 SL+ {sl} ({pos})로 이동해 무위험 보호를 실행하세요!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

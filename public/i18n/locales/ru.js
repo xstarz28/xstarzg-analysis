@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ 0-РИСК ЗАФИКСИРОВАН: Стоп-лосс подтянут к SL+ {sl} ({pos}) по пути к цели 1:2 R:R (TP2).",
     "jnlAdvWarn": "⚠️ СНАЙПЕР СОВЕТНИК: Минимальная полная цель 1:2 R:R (TP2). До достижения 1:2 обязательно переведите SL в безубыток SL+ {sl} ({pos}) при касании TP1 для защиты капитала!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",

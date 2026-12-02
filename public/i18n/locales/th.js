@@ -629,6 +629,7 @@ export default {
     "jnlAdvLocked": "🛡️ ล็อกความเสี่ยงเป็น 0: เลื่อน Stop Loss ขึ้นไปที่ SL+ {sl} ({pos}) มุ่งสู่เป้าหมาย 1:2 R:R (TP2)",
     "jnlAdvWarn": "⚠️ คำแนะนำสไนเปอร์: เป้าหมายเต็มขั้นต่ำ 1:2 R:R (TP2) ก่อนถึง 1:2 ให้เลื่อน SL ไปที่ SL+ {sl} ({pos}) ทันทีที่แตะ TP1 เพื่อความปลอดภัยไร้ความเสี่ยง!",
     "modeMeme": "🚀 MEME & DEX GEMS",
+    "modeMemeManual": "🚀 MEME & DEX GEMS (MANUAL ANALYSIS)",
     "chipMeme": "🚀 DEX MEME • ANTI-RUG RADAR",
     "memeSecTitle": "🚀 DEX Meme Coin & Solana Gems Radar — Early Momentum & Anti-Rug",
     "memeSecSub": "Meme Screening: On-Chain Contract Security, Locked Liquidity & 5-Minute Buy Pressure",
