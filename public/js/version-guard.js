@@ -8,6 +8,9 @@
    lalu muat ulang SEKALI (dijaga penanda sessionStorage agar tidak berulang). */
 (function () {
   'use strict';
+  /* Penjaga boot dipasang PALING AWAL: logika versi di bawah boleh berhenti lebih
+     awal (versi perangkat sudah cocok), dan dulu itu membuat penjaga tidak pernah aktif. */
+  scheduleBootWatchdog();
   try {
     var meta = document.querySelector('meta[name="asset-version"]');
     var want = meta && String(meta.getAttribute('content') || '').trim();
@@ -54,6 +57,7 @@
      HTML lama dari cache, service worker macet, atau jaringan putus). Dulu layar
      seperti ini hanya diam — terlihat seperti hang. Sekarang muncul tombol
      pemulihan yang membersihkan service worker + cache lalu memuat ulang. */
+  function scheduleBootWatchdog() {
   setTimeout(function () {
     try {
       if (window.state) return;
@@ -96,4 +100,5 @@
       document.body.appendChild(box);
     } catch (e) {}
   }, 10000);
+  }
 })();
