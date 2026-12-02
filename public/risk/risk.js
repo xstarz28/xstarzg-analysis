@@ -50,7 +50,7 @@
       rulesTitle: 'Aturan yang menjaga akun tetap hidup', rulesMeta: 'Diukur, bukan opini',
       rulesBody: '• Risiko per trade 0,25–0,5% ekuitas; jangan pernah melebihi 1%.\n• Maksimal 3 posisi terbuka dan 6R risiko total — tiga kali rugi beruntun tidak boleh menghapus lebih dari 6% akun.\n• Posisi searah pada aset berkorelasi tinggi (BTC/ETH/SOL) dihitung sebagai satu risiko.\n• Jangan memindahkan stop ke titik impas sebelum TP1; pada data engine, BE dini memotong jumlah TP dari 265 menjadi 160.\n• Catat setiap trade (R masuk, R keluar). Tanpa catatan, tidak ada dasar untuk memperbaiki apa pun.',
       footer: 'Alat bantu keputusan, bukan nasihat keuangan. Ukuran posisi dan risiko sepenuhnya tanggung jawab Anda.',
-      footerTerminal: 'terminal', footerScreener: 'screener', footerFunding: 'funding',
+      footerTerminal: 'terminal', footerScreener: 'screener', footerFunding: 'funding', footerLegal: 'terms & risk', footerLegal: 'syarat & risiko',
       atrReady: 'ATR(14) 1H: ', atrFail: 'ATR gagal dimuat',
       bookMetaEmpty: 'Kosong',
       bookR: 'Total R', bookCount: 'Posisi', bookRiskPct: 'Risiko total',

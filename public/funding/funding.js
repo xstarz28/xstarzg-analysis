@@ -41,10 +41,11 @@
       optMedian: 'Median pasar saat ini', optBest: 'Terbaik saat ini', optCustom: 'Manual',
       lblApr: 'APR (%)', lblDays: 'Lama menahan (hari)', lblFee: 'Biaya masuk+keluar per sisi (%)',
       outGrossLbl: 'Bruto carry', outFeeLbl: 'Total biaya', outNetLbl: 'Hasil bersih', outAprLbl: 'APR bersih (estimasi)',
+      formula: 'Rumus: bruto = modal × APR × (hari/365) × 2 sisi; biaya = modal × 2 sisi × fee%; bersih = bruto − biaya. Carry hanya menguntungkan bila funding tetap positif selama posisi dibuka.',
       riskTitle: 'Risiko yang wajib dikelola', riskMeta: 'Baca sebelum memakai',
       riskBody: '• Funding berbalik negatif — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.\n• Risiko likuidasi pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.\n• Risiko bursa (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.\n• Biaya & slippage — masuk-keluar dua leg menggerus hasil, terutama untuk modal kecil.\n• Basis risk — spot dan perp tidak selalu bergerak identik; hedge harus dinominalkan sama (delta ≈ 0).',
       footer: 'Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.',
-      footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko',
+      footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko', footerLegal: 'syarat & risiko',
       waitPay: 'menunggu pembayaran', hUnit: 'j', mUnit: 'm', fundingWord: 'Funding'
     },
     en: {
@@ -68,10 +69,11 @@
       optMedian: 'Current market median', optBest: 'Current best', optCustom: 'Manual',
       lblApr: 'APR (%)', lblDays: 'Holding period (days)', lblFee: 'Entry+exit fees per leg (%)',
       outGrossLbl: 'Gross carry', outFeeLbl: 'Total fees', outNetLbl: 'Net result', outAprLbl: 'Net APR (estimate)',
+      formula: 'Formula: gross = capital × APR × (days/365) × 2 legs; fees = capital × 2 legs × fee%; net = gross − fees. Carry only pays while funding stays positive for the life of the position.',
       riskTitle: 'Risks you must manage', riskMeta: 'Read before using',
       riskBody: '• Funding turns negative — carry becomes a cost. Exit when the 3-period average is negative.\n• Liquidation risk on the perp leg if margin is thin; keep a margin ratio ≥ 3× and add margin during volatility.\n• Exchange risk (withdrawals frozen, hack) — split funds across at least two exchanges.\n• Fees & slippage — entering and exiting two legs erodes returns, especially on small capital.\n• Basis risk — spot and perp do not always move identically; hedge with equal notional (delta ≈ 0).',
       footer: 'Public exchange data, served without intermediaries. Not financial advice — the decision and the risk are entirely yours.',
-      footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk',
+      footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk', footerLegal: 'terms & risk',
       waitPay: 'awaiting payout', hUnit: 'h', mUnit: 'm', fundingWord: 'Funding'
     }
   };
