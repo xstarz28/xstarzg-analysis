@@ -1,10 +1,12 @@
-// Halaman screener TIDAK lagi publik. Semua request ke /instrument/* (HTML, JS
-// pemindai, dan aset di dalamnya) diperiksa di server: hanya Owner, Affiliate,
-// atau Member VIP yang masih aktif boleh melihatnya. Keputusan memakai cookie
-// sesi HttpOnly (JWT bertanda tangan) + entitlement VIP di D1, bukan localStorage.
+// Screener penuh = fitur VIP (data katalog + snapshot di /data/* tetap di-gate
+// terpisah). Halaman + skrip pemindainya sendiri boleh dimuat publik HANYA untuk
+// menampilkan teaser 3 baris; tanpa sesi VIP, skrip berhenti di teaser dan tidak
+// pernah meminta katalog/trigger M5. Keputusan akses tetap di server (cookie
+// sesi HttpOnly + entitlement VIP di D1), bukan localStorage.
 import { resolvePrivilegedAccess } from '../lib/auth.js';
 
 const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+const PUBLIC_ASSET = /^\/instrument(\/|$|\/index\.html$|\/screener\.js$)/;
 
 function gatePage(reason) {
   const message = reason === 'server_not_configured'
@@ -32,8 +34,10 @@ function gatePage(reason) {
 }
 
 export async function onRequest(context) {
+  const url = new URL(context.request.url);
   const access = await resolvePrivilegedAccess(context.request, context.env);
-  if (!access.ok) {
+  const publicShell = context.request.method === 'GET' && PUBLIC_ASSET.test(url.pathname);
+  if (!access.ok && !publicShell) {
     const accept = String(context.request.headers.get('Accept') || '');
     const wantsHtml = context.request.method === 'GET' && (accept.includes('text/html') || accept === '' || accept === '*/*');
     if (wantsHtml) {
@@ -51,5 +55,6 @@ export async function onRequest(context) {
   const headers = new Headers(res.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow');
+  if (!access.ok) headers.set('X-Xstarzg-Access', 'teaser');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

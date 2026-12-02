@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.33';
+const ENGINE_VERSION = '2027.34';
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
@@ -47,6 +47,7 @@ const state = {
   dexCandleCache: new Map(),   // pool address -> { at, feed }
   dexRateLimited: false,
   catalogError: false,
+  publicTeaser: false,
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
@@ -881,6 +882,76 @@ function loadJson(url) {
     });
 }
 
+/* ---------------------------- TEASER PUBLIK -------------------------------
+   Tanpa sesi VIP, katalog & snapshot berbayar ditolak server (403). Halaman
+   tetap boleh tampil dengan 3 instrumen mayor yang dihitung di browser dari
+   feed publik Binance Vision: skor dan arah saja, tanpa level/trigger. Ini
+   materi promosi yang jujur — angka nyata, fitur penuh tetap di balik VIP. */
+const TEASER_SYMBOLS = [
+  { symbol: 'BTC/USDT', name: 'Bitcoin', binanceSymbol: 'BTCUSDT' },
+  { symbol: 'ETH/USDT', name: 'Ethereum', binanceSymbol: 'ETHUSDT' },
+  { symbol: 'SOL/USDT', name: 'Solana', binanceSymbol: 'SOLUSDT' }
+];
+
+function renderTeaser(rows) {
+  const body = el('rowsTeaser');
+  if (!body) return;
+  body.textContent = '';
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', 'Instrumen');
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = row.symbol;
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = row.name + ' • bias H1';
+    tdSym.appendChild(sym);
+    tdSym.appendChild(sub);
+    tr.appendChild(tdSym);
+    tr.appendChild(dirCell({ direction: row.direction }));
+    tr.appendChild(scoreCell({ score: row.score, tier: row.tier, timeframe: 'H1' }));
+    body.appendChild(tr);
+  });
+  el('tableTeaser').hidden = rows.length === 0;
+  el('stateTeaser').hidden = rows.length > 0;
+  if (!rows.length) el('stateTeaser').textContent = 'Teaser tidak bisa dimuat sekarang. Coba muat ulang sebentar lagi.';
+  el('teaserMeta').textContent = rows.length ? '3 instrumen • ' + ago(Date.now()) : '—';
+}
+
+function scanTeaserOnce() {
+  return Promise.all(TEASER_SYMBOLS.map(inst => binanceKlines(inst.binanceSymbol, '1h', 300)
+    .then(candles => {
+      const parsed = analyze(inst.symbol, 'H1', candles, null);
+      if (!parsed) return null;
+      const a = parsed.analysis;
+      return {
+        symbol: inst.symbol,
+        name: inst.name,
+        direction: a.direction,
+        score: a.confluenceScore,
+        tier: tierOf(a.confluenceScore, a.signalTier)
+      };
+    })
+    .catch(() => null))).then(rows => {
+    const clean = rows.filter(Boolean).sort((a, b) => b.score - a.score);
+    renderTeaser(clean);
+    const label = el('liveLabel');
+    if (label) label.textContent = 'Teaser publik — 3 instrumen';
+  });
+}
+
+function startPublicTeaser() {
+  document.body.classList.add('teaser-mode');
+  el('teaserCard').hidden = false;
+  el('teaserCta').hidden = false;
+  setLive('Teaser publik', 'on');
+  scanTeaserOnce();
+  setInterval(() => { if (!document.hidden) scanTeaserOnce(); }, 60000);
+}
+
 async function boot() {
   // Engine yang sama dengan aplikasi utama. Gagal impor = halaman kosong;
   // tampilkan pesan, jangan menebak angka.
@@ -899,8 +970,15 @@ async function boot() {
 
   loadJson('/data/catalog.json')
     .then(data => { state.catalog = Array.isArray(data.instruments) ? data.instruments : []; state.catalogError = state.catalog.length === 0; if (state.catalogError) renderCex(); })
-    .catch(() => { state.catalog = []; state.catalogError = true; renderCex(); })
+    .catch(() => {
+      state.catalog = [];
+      state.catalogError = true;
+      /* 401/403 = belum VIP. Jangan tampilkan error katalog: tampilkan teaser. */
+      state.publicTeaser = true;
+      startPublicTeaser();
+    })
     .then(() => {
+      if (state.publicTeaser) return;
       scanCryptoOnce();
       setInterval(() => { if (!document.hidden) scanCryptoOnce(); }, CFG.cexCycleMs);
     });
@@ -908,16 +986,18 @@ async function boot() {
   loadJson('/data/screener.json')
     .then(snap => { state.tradfi = snap && snap.ok ? snap : null; })
     .catch(() => { state.tradfi = null; })
-    .then(renderTradFi);
+    .then(() => { if (!state.publicTeaser) renderTradFi(); });
 
-  scanDexOnce();
-  setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
+  if (!state.publicTeaser) {
+    scanDexOnce();
+    setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
+  }
 
   setInterval(tickClock, 1000);
   tickClock();
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
+    if (document.hidden || state.publicTeaser) return;
     if (!state.cexScanning) scanCryptoOnce();
     if (!state.dexScanning) scanDexOnce();
   });

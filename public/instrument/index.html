@@ -84,6 +84,11 @@
   .plan em { color: var(--muted); font-style: normal; }
   .empty { padding: 20px 16px; color: var(--muted); font-size: 13px; }
   .err { color: #fecdd3; background: #1a0b0f; }
+  .teaser-cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    background: linear-gradient(135deg, rgba(56,189,248,.12), rgba(99,102,241,.12)); border: 1px solid rgba(56,189,248,.4);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+  .teaser-cta strong { display: block; font-size: 14px; }
+  body.teaser-mode .vip-only { display: none !important; }
   footer.note { font-size: 12.5px; color: var(--muted); }
   footer.note strong { color: var(--text); }
   @media (max-width: 780px) {
@@ -118,7 +123,27 @@
     <span class="pill" id="pillClock">—</span>
   </div>
 
-  <section class="card">
+  <section class="card" id="teaserCard" hidden>
+    <div class="card-head">
+      <h2>Teaser publik — 3 instrumen <small>Skor &amp; arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.</small></h2>
+      <div class="meta" id="teaserMeta">memuat…</div>
+    </div>
+    <table id="tableTeaser" hidden>
+      <thead><tr><th>Instrumen</th><th>Arah</th><th>Skor</th></tr></thead>
+      <tbody id="rowsTeaser"></tbody>
+    </table>
+    <div class="empty" id="stateTeaser">Memuat teaser…</div>
+  </section>
+
+  <div class="teaser-cta" id="teaserCta" hidden>
+    <div>
+      <strong>Buka screener penuh &amp; bot sinyal 24/7</strong>
+      <span class="sub">60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.</span>
+    </div>
+    <a class="cta" href="/?gate=instrument">Aktifkan VIP — $29 USDT / 30 hari ↗</a>
+  </div>
+
+  <section class="card vip-only">
     <div class="card-head">
       <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Angka M5 dihitung dengan tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.</small></h2>
       <div class="meta" id="cexMeta">menunggu scan pertama…</div>
@@ -135,7 +160,7 @@
     <div class="empty" id="stateCex">Menunggu scan crypto…</div>
   </section>
 
-  <section class="card dex">
+  <section class="card dex vip-only">
     <div class="card-head">
       <h2>Meme coin DEX — live <small>GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.</small></h2>
       <div class="meta" id="dexMeta">menunggu scan pertama…</div>
@@ -153,7 +178,7 @@
     <div class="empty" id="stateDex">Menunggu scan DEX…</div>
   </section>
 
-  <section class="card tradfi">
+  <section class="card tradfi vip-only">
     <div class="card-head">
       <h2>Saham · Forex · Logam · Komoditas <small>TF H4 hanya untuk BIAS & level acuan. Entry tetap di TF kecil (M5) — klik “Entry M5” untuk membuka terminal pada TF eksekusi.</small></h2>
       <div class="meta" id="tradfiMeta">memuat snapshot…</div>
@@ -180,6 +205,6 @@
     langsung ke sumber publik — tidak ada <code>/api/*</code>, jadi 0 kuota Functions. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=eecb6d61da"></script>
+<script type="module" src="/instrument/screener.js?v=3d08bb193d"></script>
 </body>
 </html>

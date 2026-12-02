@@ -429,7 +429,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('event mendatang tetap bias pra-event (f 3.1 < p 3.4 => USD lemah)', cpi && cpi.dirCcy === -1 && !cpi.actual);
 }
 
-/* v2027.33 SEMUA timeframe dipantau PENUH 24 jam: EXPIRED jujur setelah 24 jam */
+/* v2027.34 SEMUA timeframe dipantau PENUH 24 jam: EXPIRED jujur setelah 24 jam */
 {
   const mkCandles = (n, startSec) => {
     const out = [];

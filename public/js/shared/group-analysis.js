@@ -231,8 +231,37 @@ function buildTrader(lang, a) {
     { label: txt(lang, 'VWAP & VPVR', 'VWAP & VPVR'), value: 'POC ' + fmtPrice(lv.poc) + ' • VWAP ' + fmtPrice(ind.vwap), note: txt(lang, 'Konteks likuiditas sesi — tidak menambah skor', 'Session liquidity context — does not add score'), tone: 'neutral', counted: false }
   ];
 
+  /* VWAP/TWAP hanya alat fase AKUMULASI/DISTRIBUSI: di fase itu institusi memang
+     mencari volume untuk mengisi/mendistribusikan posisi, jadi harga magnet ke VWAP.
+     Di fase RALLY/DUMP mereka justru ingin volume sepi agar harga ringan ditarik —
+     VWAP kehilangan makna, dan struktur (BOS/FVG) yang lebih relevan. Keterangan ini
+     disesuaikan per kelas aset, bukan satu kalimat generik untuk semua instrumen. */
+  const trendSpread = num(ind.ema20) && num(ind.ema50) ? Math.abs(num(ind.ema20) - num(ind.ema50)) / Math.max(num(ind.ema20), 1e-9) : 0;
+  const upCloses = num(mq.upClosesPct, 50);
+  const vwapPhase = trendSpread >= 0.004 && upCloses >= 62 ? 'RALLY'
+    : trendSpread >= 0.004 && upCloses <= 38 ? 'DUMP'
+    : 'AKUMULASI/DISTRIBUSI';
+  const vwapPhaseLabel = vwapPhase === 'RALLY'
+    ? txt(lang, 'RALLY — volume sepi (VWAP lemah)', 'RALLY — thin volume (VWAP weak)')
+    : vwapPhase === 'DUMP'
+    ? txt(lang, 'DUMP — volume sepi (VWAP lemah)', 'DUMP — thin volume (VWAP weak)')
+    : txt(lang, 'AKUMULASI/DISTRIBUSI (VWAP relevan)', 'ACCUMULATION/DISTRIBUTION (VWAP relevant)');
+  const vwapAssetNote = a && a.assetClass === 'crypto'
+    ? txt(lang, 'Kripto: VWAP/TWAP acuan inventory spot; saat rally/dump pakai BOS+FVG.', 'Crypto: VWAP/TWAP tracks spot inventory; in rally/dump use BOS+FVG.')
+    : a && a.assetClass === 'forex'
+    ? txt(lang, 'Forex: VWAP sesi = inventory bank; di breakout sesi level ini sering ditembus tanpa volume.', 'Forex: session VWAP = bank inventory; session breakouts often slice it without volume.')
+    : a && a.assetClass === 'stocks'
+    ? txt(lang, 'Saham: VWAP/TWAP dipakai program eksekusi institusi, paling akurat di jam buka/tutup.', 'Stocks: VWAP/TWAP drives institutional execution programs; strongest at the open/close.')
+    : txt(lang, 'Komoditas/logam: VWAP sesi membantu, tetapi supply-demand fisik & COT lebih menentukan.', 'Commodities/metals: session VWAP helps, but physical supply-demand & COT dominate.');
+  const vwapNote = vwapPhase === 'RALLY' || vwapPhase === 'DUMP'
+    ? txt(lang, 'Fase ' + vwapPhase.toLowerCase() + ': institusi ingin volume sepi, bukan mencari volume — jangan jadikan VWAP magnet. ' + vwapAssetNote,
+      'In a ' + vwapPhase.toLowerCase() + ' phase institutions want thin volume, not volume — do not treat VWAP as a magnet. ' + vwapAssetNote)
+    : txt(lang, 'Fase akumulasi/distribusi: institusi mencari volume, jadi harga cenderung magnet ke VWAP/TWAP. ' + vwapAssetNote,
+      'Accumulation/distribution phase: institutions need volume, so price tends to magnetise to VWAP/TWAP. ' + vwapAssetNote);
+
   const psychology = [
     { label: txt(lang, 'Disiplin entry', 'Entry discipline'), value: fomoBlocked ? txt(lang, 'FOMO DICEGAH', 'FOMO BLOCKED') : txt(lang, 'SABAR MENUNGGU', 'PATIENT'), note: txt(lang, 'Jangan kejar harga di zona premium', 'Do not chase price in premium zone'), tone: fomoBlocked ? 'bear' : 'bull', ...mark('psych') },
+    { label: txt(lang, 'Alat dominan (VWAP/TWAP)', 'Dominant tool (VWAP/TWAP)'), value: vwapPhaseLabel, note: vwapNote, tone: 'neutral', counted: false },
     { label: txt(lang, 'Risiko per posisi', 'Risk per position'), value: riskPct > 0 ? riskPct + '%' : txt(lang, 'Belum ada sinyal', 'No signal yet'), note: txt(lang, 'Ukuran posisi mengikuti tier sinyal', 'Position size follows the signal tier'), tone: riskPct > 0 ? 'bull' : 'neutral', counted: false },
     { label: txt(lang, 'Mode otak', 'Brain mode'), value: bm.brain || (a && a.timeframe && ['M1', 'M5', 'M15'].indexOf(a.timeframe) > -1 ? 'SCALP' : 'SNIPER'), note: txt(lang, 'Sniper = presisi struktural, Scalp = momentum cepat', 'Sniper = structural precision, Scalp = fast momentum'), tone: 'neutral', counted: false },
     { label: txt(lang, 'Kesabaran target', 'Target patience'), value: txt(lang, 'TP1 50% → SL BE+', 'TP1 50% → SL BE+'), note: txt(lang, 'Kunci 0-risiko sebelum runner', 'Lock 0-risk before the runner'), tone: 'neutral', counted: false }
