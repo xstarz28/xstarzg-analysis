@@ -14,6 +14,90 @@
    ========================================================================== */
 
 const ENGINE_VERSION = '2027.35';
+
+/* ---------------------------------------------------------------------------
+   BAHASA HALAMAN
+   Halaman ini ikut bahasa sistem (atau pilihan bahasa yang tersimpan dari
+   terminal). Indonesia hanya untuk browser berbahasa Indonesia; selain itu
+   Inggris — supaya pengunjung non-Indonesia tidak melihat halaman yang
+   setengah berbahasa Indonesia.
+   ------------------------------------------------------------------------ */
+const XS_LANG = (() => {
+  try {
+    const saved = localStorage.getItem('xstarzg_lang');
+    if (saved) return String(saved).toLowerCase().startsWith('id') ? 'id' : 'en';
+  } catch (e) {}
+  const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+  return String(nav).toLowerCase().startsWith('id') ? 'id' : 'en';
+})();
+const IS_ID = XS_LANG === 'id';
+function tx(id, en) { return IS_ID ? id : en; }
+
+/* Kalimat statis di index.html (teks utuh per simpul teks). */
+const EN_PHRASES = {
+  'Hanya instrumen yang lolos skor engine — diperbarui otomatis': 'Only instruments that pass the engine score — updated automatically',
+  'Entry & pemantauan di XStarZG Analysis ↗': 'Entry & monitoring in XStarZG Analysis ↗',
+  'Menyalakan engine…': 'Starting engine…',
+  'memuat…': 'loading…',
+  'menunggu scan pertama…': 'waiting for the first scan…',
+  'memuat snapshot…': 'loading snapshot…',
+  'Menunggu scan crypto…': 'Waiting for the crypto scan…',
+  'Menunggu scan DEX…': 'Waiting for the DEX scan…',
+  'Memuat snapshot TradFi…': 'Loading the TradFi snapshot…',
+  'Memuat teaser…': 'Loading teaser…',
+  'Instrumen': 'Instrument',
+  'Arah': 'Direction',
+  'Skor': 'Score',
+  'Harga': 'Price',
+  'Tangga TF + trigger M5': 'TF ladder + M5 trigger',
+  'Acuan H1 → TP1': 'H1 anchor → TP1',
+  'Zona H4 → TP1': 'H4 zone → TP1',
+  'Token': 'Token',
+  'Likuiditas': 'Liquidity',
+  'Vol 24j': '24h Vol',
+  'Beli/Jual': 'Buy/Sell',
+  'Umur': 'Age',
+  'Crypto CEX:': 'Crypto CEX:',
+  'Meme DEX:': 'Meme DEX:',
+  'TradFi:': 'TradFi:',
+  'Teaser publik — 3 instrumen': 'Public teaser — 3 instruments',
+  'Teaser publik': 'Public teaser',
+  'Skor & arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.': 'H1 score & direction only, computed in your browser straight from Binance Vision. The full list (60+ instruments), M5 triggers, entry levels, the journal, and the Telegram bot are for VIP members only.',
+  'Crypto CEX — live': 'Crypto CEX — live',
+  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Angka M5 dihitung dengan tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. M5 numbers use the same TF ladder as the terminal, but the feed is Binance (the terminal uses your active broker feed), so small differences can occur.',
+  'Meme coin DEX — live': 'Meme coin DEX — live',
+  'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
+  'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
+  'TF H4 hanya untuk BIAS & level acuan. Entry tetap di TF kecil (M5) — klik “Entry M5” untuk membuka terminal pada TF eksekusi.': 'The H4 timeframe is bias and reference levels only. Entries stay on the small timeframe (M5) — click “Entry M5” to open the terminal on the execution timeframe.',
+  'Buka screener penuh & bot sinyal 24/7': 'Open the full screener & 24/7 signal bot',
+  '60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.': '60+ instruments across asset classes, M5 triggers, entry/SL/TP levels, a signal journal, and Telegram alerts.',
+  'Aktifkan VIP — $29 USDT / 30 hari ↗': 'Activate VIP — $29 USDT / 30 days ↗'
+};
+
+const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to enter, the journal, and the monitoring afterwards live in '
+  + '<a href="https://xstarzganalysis.pages.dev/">XStarZG Analysis</a>. Crypto &amp; TradFi scores are the same 28-pillar <em>confluence score</em>'
+  + ' as the main app (ELITE ≥ 84, PRO ≥ 62); instruments vetoed by the engine are not listed.'
+  + ' The <strong>BIAS H1</strong> / <strong>BIAS H4</strong> badge means the number is only the direction of a higher timeframe, not permission to enter — the same rule applies to crypto, forex, stocks, and metals.'
+  + ' An entry only exists when the plan column shows <strong>M5 entry</strong> (after <strong>M5 ✓ READY</strong>), and that is a limit level inside the zone, not the market price.'
+  + ' If price has already run past the zone (missed entry), XStarZG does not publish a catch-up signal — wait for a new setup, do not chase.'
+  + ' Meme coins come from DEX only (not CEX) and must pass the liquidity/pool-age gate. Every scan runs in your browser'
+  + ' straight against public sources — no <code>/api/*</code>, so zero Functions quota. Not financial advice.';
+
+/* Terjemahkan teks statis di DOM sekali saat boot. */
+function translateDom() {
+  if (IS_ID) return;
+  const foot = document.querySelector('footer.note');
+  if (foot) foot.innerHTML = FOOTER_EN;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const raw = n.nodeValue || '';
+    const key = raw.trim();
+    if (!key || !EN_PHRASES[key]) continue;
+    n.nodeValue = raw.replace(key, EN_PHRASES[key]);
+  }
+}
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
@@ -102,7 +186,9 @@ function wibTime(ts) {
 function ago(ts) {
   if (!ts) return '—';
   const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  return sec < 60 ? sec + ' dtk lalu' : Math.round(sec / 60) + ' mnt lalu';
+  return IS_ID
+    ? (sec < 60 ? sec + ' dtk lalu' : Math.round(sec / 60) + ' mnt lalu')
+    : (sec < 60 ? sec + 's ago' : Math.round(sec / 60) + 'm ago');
 }
 
 function tierOf(score, engineTier) {
@@ -268,7 +354,7 @@ function scanCryptoOnce() {
     });
   }).catch(() => {
     state.cexScanning = false;
-    setLive('Gagal scan crypto', 'off');
+    setLive(tx('Gagal scan crypto', 'Crypto scan failed'), 'off');
     renderCex();
   });
 }
@@ -450,7 +536,7 @@ function scanDexOnce() {
     });
   }).catch(() => {
     state.dexScanning = false;
-    setLive('Gagal scan DEX', 'off');
+    setLive(tx('Gagal scan DEX', 'DEX scan failed'), 'off');
     renderDex();
   });
 }
@@ -475,7 +561,8 @@ function detailLink(symbol) {
      level acuan, jadi tautan detail membuka M5 — bukan TF skornya. */
   a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=M5';
   a.textContent = 'Entry M5 ↗';
-  a.title = 'Buka terminal XStarZG di M5 untuk trigger entry (bias H1/H4 tetap ditampilkan di sana)';
+  a.title = tx('Buka terminal XStarZG di M5 untuk trigger entry (bias H1/H4 tetap ditampilkan di sana)',
+    'Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)');
   return a;
 }
 
@@ -599,7 +686,7 @@ function renderCex() {
   el('cexMeta').textContent = all.length
     ? `${all.length} dipindai • ${rows.length} lolos gate H1 • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
     : 'menunggu scan pertama…';
-  el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> lolos / ${all.length}`;
+  el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
   if (!rows.length) {
     el('tableCex').hidden = true;
@@ -644,12 +731,14 @@ function renderCex() {
     const sub = document.createElement('span');
     sub.className = 'sub';
     sub.textContent = row.name + (row.winRate ? ' • WR ' + row.winRate + '%' : '') +
-      (row.m5 && !row.m5.ready ? ' • skor ' + row.score + ' = bias H1' : '');
+      (row.m5 && !row.m5.ready
+        ? tx(' • skor ' + row.score + ' = bias H1', ' • score ' + row.score + ' = H1 bias')
+        : '');
     wrap.appendChild(sub);
     if (isNew(row)) {
       const badge = document.createElement('span');
       badge.className = 'new';
-      badge.textContent = 'BARU';
+      badge.textContent = tx('BARU', 'NEW');
       wrap.appendChild(badge);
     }
     tdSym.appendChild(wrap);
@@ -835,7 +924,8 @@ function setLive(label, mode) {
   /* Teks label sengaja TIDAK berganti tiap siklus (dulu "Live — siklus 15 dtk"
      ↔ "Crypto CEX: memindai…"), karena perubahan lebar teks itu ikut
      menggeser tata letak header di HP. Status memindai cukup dari titik. */
-  const base = 'Live — siklus ' + Math.round(CFG.cexCycleMs / 1000) + ' dtk';
+  const base = tx('Live — siklus ' + Math.round(CFG.cexCycleMs / 1000) + ' dtk',
+    'Live — ' + Math.round(CFG.cexCycleMs / 1000) + 's cycle');
   const next = mode === 'off' ? label : base;
   if (text.textContent !== next) text.textContent = next;
 }
@@ -907,7 +997,7 @@ function renderTeaser(rows) {
     sym.textContent = row.symbol;
     const sub = document.createElement('span');
     sub.className = 'sub';
-    sub.textContent = row.name + ' • bias H1';
+    sub.textContent = row.name + tx(' • bias H1', ' • H1 bias');
     tdSym.appendChild(sym);
     tdSym.appendChild(sub);
     tr.appendChild(tdSym);
@@ -917,8 +1007,9 @@ function renderTeaser(rows) {
   });
   el('tableTeaser').hidden = rows.length === 0;
   el('stateTeaser').hidden = rows.length > 0;
-  if (!rows.length) el('stateTeaser').textContent = 'Teaser tidak bisa dimuat sekarang. Coba muat ulang sebentar lagi.';
-  el('teaserMeta').textContent = rows.length ? '3 instrumen • ' + ago(Date.now()) : '—';
+  if (!rows.length) el('stateTeaser').textContent = tx('Teaser tidak bisa dimuat sekarang. Coba muat ulang sebentar lagi.',
+    'The teaser could not be loaded right now. Reload in a moment.');
+  el('teaserMeta').textContent = rows.length ? tx('3 instrumen • ', '3 instruments • ') + ago(Date.now()) : '—';
 }
 
 function scanTeaserOnce() {
@@ -934,7 +1025,7 @@ function scanTeaserOnce() {
       return {
         symbol: inst.symbol,
         name: inst.name,
-        direction: bias === 'LONG' || bias === 'SHORT' ? bias : 'NETRAL',
+        direction: bias === 'LONG' || bias === 'SHORT' ? bias : tx('NETRAL', 'NEUTRAL'),
         score: a.confluenceScore,
         tier: tierOf(a.confluenceScore, a.signalTier)
       };
@@ -943,7 +1034,7 @@ function scanTeaserOnce() {
     const clean = rows.filter(Boolean).sort((a, b) => b.score - a.score);
     renderTeaser(clean);
     const label = el('liveLabel');
-    if (label) label.textContent = 'Teaser publik — 3 instrumen';
+    if (label) label.textContent = tx('Teaser publik — 3 instrumen', 'Public teaser — 3 instruments');
   });
 }
 
@@ -951,12 +1042,15 @@ function startPublicTeaser() {
   document.body.classList.add('teaser-mode');
   el('teaserCard').hidden = false;
   el('teaserCta').hidden = false;
-  setLive('Teaser publik', 'on');
+  setLive(tx('Teaser publik', 'Public teaser'), 'on');
   scanTeaserOnce();
   setInterval(() => { if (!document.hidden) scanTeaserOnce(); }, 60000);
 }
 
 async function boot() {
+  // Bahasa halaman ditetapkan lebih dulu supaya tidak ada kedipan teks Indonesia
+  // pada browser berbahasa lain.
+  translateDom();
   // Engine yang sama dengan aplikasi utama. Gagal impor = halaman kosong;
   // tampilkan pesan, jangan menebak angka.
   try {
@@ -967,8 +1061,9 @@ async function boot() {
     state.engine = SE;
     state.core = QC;
   } catch (error) {
-    setLive('Engine gagal dimuat', 'off');
-    el('stateCex').textContent = 'Engine analisis gagal dimuat, jadi tidak ada skor yang bisa ditampilkan.';
+    setLive(tx('Engine gagal dimuat', 'Engine failed to load'), 'off');
+    el('stateCex').textContent = tx('Engine analisis gagal dimuat, jadi tidak ada skor yang bisa ditampilkan.',
+      'The analysis engine failed to load, so there are no scores to show.');
     return;
   }
 
