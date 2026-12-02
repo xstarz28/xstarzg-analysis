@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.36';
+const ENGINE_VERSION = '2027.37';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -80,6 +80,8 @@ const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to ente
   + ' The <strong>BIAS H1</strong> / <strong>BIAS H4</strong> badge means the number is only the direction of a higher timeframe, not permission to enter — the same rule applies to crypto, forex, stocks, and metals.'
   + ' An entry only exists when the plan column shows <strong>M5 entry</strong> (after <strong>M5 ✓ READY</strong>), and that is a limit level inside the zone, not the market price.'
   + ' If price has already run past the zone (missed entry), XStarZG does not publish a catch-up signal — wait for a new setup, do not chase.'
+  + ' Crypto rows are H1 bias computed live in your browser; stock/forex/metal/commodity rows are an H4 snapshot rebuilt every 15 minutes.'
+  + ' A direction here is bias (the higher timeframe lean), not a signal: the terminal can still show NETRAL on the same score, and timeframes only line up when the M5 structure confirms — price does not have to reach a target first.'
   + ' Meme coins come from DEX only (not CEX) and must pass the liquidity/pool-age gate. Every scan runs in your browser'
   + ' straight against public sources — no <code>/api/*</code>, so zero Functions quota. Not financial advice.';
 
@@ -619,6 +621,16 @@ function dirCell(row) {
   span.className = row.direction === 'LONG' ? 'bias-long' : (row.direction === 'SHORT' ? 'bias-short' : 'bias-flat');
   span.textContent = row.direction || '—';
   td.appendChild(span);
+  /* Skor dekat 50 = tidak ada tekanan arah. Menampilkan "SELL" telanjang pada
+     skor 51 membuat orang mengira TF besar sudah kompak sell, padahal terminal
+     akan menulis NETRAL untuk angka yang sama. Beri penanda eksplisit. */
+  const score = Number(row.score);
+  if (Number.isFinite(score) && score < 56 && row.direction && row.direction !== 'NETRAL') {
+    const weak = document.createElement('span');
+    weak.className = 'sub';
+    weak.textContent = tx('bias lemah', 'weak bias');
+    td.appendChild(weak);
+  }
   if (row.action && row.action !== row.direction) {
     const sub = document.createElement('span');
     sub.className = 'sub';
@@ -857,7 +869,12 @@ function renderTradFi() {
     el('stateTradfi').textContent = 'Snapshot TradFi belum tersedia. Jalankan `node scripts/build-screener.mjs` lalu deploy ulang.';
     return;
   }
-  el('tradfiMeta').textContent = `${snap.universeSize} dipindai • TF ${snap.timeframe} • ${snap.passed} lolos • snapshot ${wibTime(Date.parse(snap.generatedAt))} WIB`;
+  const builtAt = Date.parse(snap.generatedAt) || 0;
+  const ageMin = builtAt ? Math.max(0, Math.round((Date.now() - builtAt) / 60000)) : null;
+  const stale = ageMin !== null && ageMin > 45;
+  el('tradfiMeta').textContent = `${snap.universeSize} ${tx('dipindai', 'scanned')} • TF ${snap.timeframe} • ${snap.passed} ${tx('lolos', 'passed')} • ${tx('snapshot', 'snapshot')} ${wibTime(builtAt)} WIB`
+    + (ageMin !== null ? tx(` (${ageMin} mnt lalu)`, ` (${ageMin} min ago)`) : '')
+    + (stale ? tx(' ⚠️ snapshot lama — angka live ada di terminal', ' ⚠️ stale snapshot — live numbers are in the terminal') : '');
   el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> lolos`;
 
   const rows = Array.isArray(snap.instruments) ? snap.instruments : [];

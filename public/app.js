@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.36';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.37';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.36';
+      s.src = '/js/engine-boot.js?v=2027.37';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.36';
+    bootScript.src = '/js/engine-boot.js?v=2027.37';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3915,7 +3915,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.36) ====================
+/* ==================== MORNING DESK NOTE (v2027.37) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6801,8 +6801,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.36',
-        badge: '/assets/favicon.svg?v=2027.36',
+        icon: '/assets/favicon.svg?v=2027.37',
+        badge: '/assets/favicon.svg?v=2027.37',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8045,6 +8045,8 @@ function syncModeButtonLabels() {
   var btnSubMeme = $id('btnSubmitAddMeme'); if (btnSubMeme) btnSubMeme.textContent = isEn ? '🚀 Save Gem' : '🚀 Simpan Koin';
 }
 // Turunkan tier sesi owner yang tidak bisa dibuktikan ke server (defense-in-depth).
+// Token Google TIDAK dihapus: sesi Google tetap sah walau tier owner dicabut, dan
+// menghapusnya dulu membuat pengguna terjebak tanpa bisa memanggil API apa pun.
 function downgradeOwnerSession() {
   if (!state.user || state.user.tier !== 'OWNER_VIP') return;
   state.user.tier = 'FREE';
@@ -8052,6 +8054,12 @@ function downgradeOwnerSession() {
   saveSession();
   updateUserUi();
 }
+/* Owner bisa masuk lewat dua jalur: kode akses (ownerToken) atau Google dengan
+   email owner (server memberi tier OWNER_VIP + authToken). Dulu fungsi di bawah
+   menganggap sesi tanpa ownerToken sebagai palsu lalu menurunkannya ke FREE —
+   akibatnya login Google owner berubah jadi "FREE GOOGLE" setiap halaman dibuka
+   ulang. Sekarang: token apa pun yang sah dipakai untuk revalidasi, dan sesi
+   hanya diturunkan bila server menjawab tegas bahwa token itu tidak berlaku. */
 // Re-validasi sesi OWNER_VIP hasil restore refresh ke server. Toleran jika jaringan
 // gagal (server belum bangun dsb.) — hanya downgrade saat server menjawab tegas TIDAK.
 // Re-validasi sesi VIP berbayar ke server. Netiquette sama seperti owner: toleran
@@ -8097,13 +8105,39 @@ function verifyOwnerSession() {
   try {
     if (!state.user || state.user.tier !== 'OWNER_VIP') return;
     if (typeof fetch !== 'function') return;
-    if (!state.user.ownerToken) { downgradeOwnerSession(); return; }
-    fetch('/api/auth/owner-verify', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: state.user.email, token: state.user.ownerToken })
-    }).then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok === false) downgradeOwnerSession(); })
-      .catch(function () { /* jaringan error -> toleran, sesi dipertahankan */ });
+    var token = state.user.ownerToken || state.user.authToken || '';
+    // Tidak ada token sama sekali = sisa era lama; biarkan sesi berjalan, API
+    // yang membutuhkan otorisasi tetap menolak sendiri (fail-closed di server).
+    if (!token) return;
+    if (state.user.ownerToken) {
+      fetch('/api/auth/owner-verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: state.user.email, token: state.user.ownerToken })
+      }).then(function (r) {
+        // 5xx / 503 (server belum dikonfigurasi) BUKAN bukti identitas palsu.
+        if (r.status >= 500) return null;
+        return r.json().then(function (d) { return { status: r.status, d: d }; });
+      })
+        .then(function (res) {
+          if (!res) return;
+          var d = res.d || {};
+          if (d.ok === false && (res.status === 401 || res.status === 403)) downgradeOwnerSession();
+        })
+        .catch(function () { /* jaringan error -> toleran, sesi dipertahankan */ });
+      return;
+    }
+    // Jalur Google: server yang menentukan tier owner lewat /api/auth/me.
+    fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
+      .then(function (r) { if (r.status !== 200) return null; return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.user) return; // 401/5xx -> jangan hapus sesi
+        var tier = d.user.tier || 'FREE';
+        if (tier === 'OWNER_VIP') { state.user.tier = 'OWNER_VIP'; }
+        else { state.user.tier = tier; if (tier !== 'VIP') state.user.vipUntil = null; }
+        saveSession();
+        updateUserUi();
+      })
+      .catch(function () { /* toleran */ });
   } catch (e) {}
 }
 function quotaLimit() {
@@ -10560,11 +10594,26 @@ if (document.readyState === 'loading') {
     });
   }
 
+  /* Konfigurasi login diambil sekali, tapi kegagalan jaringan TIDAK boleh
+     mematikan tombol Google untuk sisa umur halaman. Dulu flag "started" sudah
+     terpasang sebelum fetch: satu gangguan sesaat membuat panel menulis "Google
+     belum dikonfigurasi" dan klik berikutnya tidak melakukan apa pun. Sekarang
+     kegagalan melepas flag supaya percobaan berikutnya benar-benar mencoba lagi. */
+  var authConfigPromise = null;
+  function loadAuthConfig() {
+    if (!authConfigPromise) {
+      authConfigPromise = fetch('/api/auth/config', { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('config_http_' + r.status);
+        return r.json();
+      });
+      authConfigPromise.catch(function () { authConfigPromise = null; });
+    }
+    return authConfigPromise;
+  }
   function startGoogleSignIn() {
     if (window.__xsGsiStarted) return;
     window.__xsGsiStarted = true;
-    fetch('/api/auth/config', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
+    loadAuthConfig()
       .then(function (cfg) {
         var legacy = byId('btnTriggerGooglePopup');
         if (!cfg || !cfg.googleClientId) {
@@ -10594,11 +10643,16 @@ if (document.readyState === 'loading') {
           });
           renderGsiMounts();
         }).catch(function () {
-          showNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
-          showModalNote('Gagal memuat Google Sign-In. Periksa koneksi lalu muat ulang halaman.');
+          window.__xsGsiStarted = false;
+          showNote('Gagal memuat Google Sign-In. Periksa koneksi lalu coba lagi.');
+          showModalNote('Gagal memuat Google Sign-In. Periksa koneksi lalu coba lagi.');
         });
       })
-      .catch(function () {});
+      .catch(function () {
+        window.__xsGsiStarted = false;
+        showNote('Tidak bisa menghubungi server login. Periksa koneksi lalu coba lagi.');
+        showModalNote('Tidak bisa menghubungi server login. Periksa koneksi lalu coba lagi.');
+      });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startGoogleSignIn);

@@ -1,5 +1,5 @@
 // XStarZG Mobile App Service Worker (PWA Offline / Standalone Cache)
-// v2027.36 — analisis per kelompok (Sniper MTF) + cache baru.
+// v2027.37 — analisis per kelompok (Sniper MTF) + cache baru.
 // v2026.92 — PERBAIKAN KRITIS: cache lama tidak pernah dilepas.
 // Penyebab web "di-deploy tapi masih hang": handler fetch lama mencocokkan aset
 // dengan { ignoreSearch: true }, sehingga entri lama '/app.js' (tanpa query)
@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.36';
+const CACHE_NAME = 'xstarzg-pwa-v2027.37';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -21,7 +21,7 @@ const STATIC_ASSETS = [
   '/manifest.webmanifest'
 ];
 
-const NAV_TIMEOUT_MS = 1200;
+const NAV_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
