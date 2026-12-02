@@ -4190,7 +4190,11 @@ function renderDeskNote() {
      keterkaitan dengan rilis Forex Factory yang sebenarnya. */
   var deskIsId = deskLang() === 'id';
   var srcTxt;
-  if (newsState.source === 'OFFICIAL') {
+  if (!newsState.loaded) {
+    srcTxt = deskIsId
+      ? 'Sumber kalender: memuat kalender ekonomi…'
+      : 'Calendar source: loading the economic calendar…';
+  } else if (newsState.source === 'OFFICIAL') {
     srcTxt = deskIsId
       ? 'Sumber kalender: Forex Factory weekly (rilis resmi) · diperbarui ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.'
       : 'Calendar source: Forex Factory weekly (official releases) · updated ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.';
