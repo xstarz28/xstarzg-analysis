@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.39';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.40';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.39';
+      s.src = '/js/engine-boot.js?v=2027.40';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.39';
+    bootScript.src = '/js/engine-boot.js?v=2027.40';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -2901,6 +2901,12 @@ function gateBlockHtml(a) {
         s: (a.lockScore || a.confluenceScore || 0), w: num(a.lockWinRate || (a.backtest ? a.backtest.winRate : 0)).toFixed(1)
       }) + '</div>';
 
+    if (a.lockedSignal && a.signalEligible !== true) {
+      out += '<div style="margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.35);font-size:11.5px;color:#fde68a;">' +
+        T('ui.eLockedNoAdd', 'ℹ️ This lock only keeps monitoring the earlier setup — it is not permission to add a new position while the current candle is rejected by the gate.') +
+        '</div>';
+    }
+
     var tm = a.tradeManagement || {};
     var L = (typeof effectiveLevels === 'function') ? effectiveLevels(a) : (a.levels || {});
     var slPlusVal = tm.slPlus || (a.direction === 'LONG' ? Number(L.entry) * 1.0008 : Number(L.entry) * 0.9992);
@@ -3033,6 +3039,61 @@ function effectiveLevels(a) {
   }
   return L;
 }
+/* Putusan satu baris: "pasang order di level mana" atau "jangan pasang order".
+   Panel level sebelumnya tampil sama pada dua keadaan yang sangat berbeda,
+   sehingga user mengira Entry/SL/TP adalah order yang harus dieksekusi padahal
+   gerbang institusional menolak entry — dan sebaliknya tidak pernah diberi tahu
+   kalau setup itu benar-benar siap dipasang sebagai limit. */
+function renderSetupVerdict(a, L, oc, isEst, isSpot) {
+  var box = $id('valSetupVerdict');
+  if (!box) return;
+  var lblEl = $id('valEntryLabel');
+  var entry = num(L.entry), sl = num(L.sl), tp1 = num(L.tp1);
+  var hasLevels = entry > 0 && sl > 0 && tp1 > 0 && !isEst;
+  var dirWord = a.direction === 'LONG' ? 'BUY' : 'SELL';
+  var html = '', bg = 'rgba(148,163,184,0.10)', border = 'rgba(148,163,184,0.35)', color = '#cbd5e1', isOrder = false;
+  if (isEst) {
+    html = T('ui.verdictNoFeed', '○ FEED IS STILL AN ESTIMATE — no order may be placed until real broker candles arrive.');
+  } else if (oc && oc.status === 'TP_HIT') {
+    html = T('ui.verdictDone', '✅ SETUP COMPLETE — TP has been reached. There is no new order from this setup.');
+    bg = 'rgba(16,185,129,0.12)'; border = 'rgba(16,185,129,0.40)'; color = '#6ee7b7';
+  } else if (a.lockedSignal && a.signalEligible !== true) {
+    var lk = a.lockedSignal || {};
+    html = fillTpl(T('ui.verdictLocked', '⏳ LOCKED SETUP STILL MONITORED — this {tf} {dir} setup was locked earlier (score {score}, winrate {wr}%); current confluence is {now}. This is NOT a new entry: the active candle no longer passes the gate, so do not add a position. The original Entry/SL/TP stay valid until TP/SL is hit.'), {
+      tf: (a.lockTf || a.timeframe || state.tf),
+      dir: dirWord,
+      score: num(lk.score || a.lockScore || a.confluenceScore, 0).toFixed(0),
+      wr: num(lk.winRate || (a.backtest && a.backtest.winRate), 0).toFixed(1),
+      now: num(a.confluenceScore, 0).toFixed(0)
+    });
+    bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.40)'; color = '#fde68a';
+  } else if (a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels && !(isSpot && a.direction !== 'LONG')) {
+    isOrder = true;
+    html = fillTpl(T('ui.verdictOrder', '✅ ACTION — PLACE A {dir} LIMIT at {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. This is a pending limit order, not a market order: place it at that level, and cancel it if price runs past the zone before it fills.'), {
+      dir: dirWord,
+      entry: formatPrice(entry, a.symbol),
+      sl: formatPrice(sl, a.symbol),
+      tp1: formatPrice(tp1, a.symbol),
+      rr: num(L.rrRatio, 0) ? num(L.rrRatio).toFixed(2) : '—'
+    });
+    bg = 'rgba(16,185,129,0.14)'; border = 'rgba(16,185,129,0.50)'; color = '#a7f3d0';
+  } else {
+    var why = (a.gating && a.gating.active && a.gating.active.length)
+      ? gateShortLabel(a.gating.active[0])
+      : T('ui.gNoSeq', 'Waiting for the sweep→BOS sequence + volume confirmation');
+    if (isSpot && a.direction === 'SHORT') why = T('ui.gSpot', 'Spot mode is long-only — SHORT is not allowed');
+    html = fillTpl(T('ui.verdictWait', '🚫 NO ORDER YET — the engine rejects an entry on this timeframe: {why}. Do not place a market or limit order now. Wait for the M5 trigger to line up with the bias; the Entry/SL/TP below are reference only, not an order.'), { why: why });
+    bg = 'rgba(244,63,94,0.08)'; border = 'rgba(244,63,94,0.35)'; color = '#fca5a5';
+  }
+  box.hidden = false;
+  box.innerHTML = html;
+  box.style.background = bg;
+  box.style.borderColor = border;
+  box.style.color = color;
+  if (lblEl) lblEl.textContent = isOrder
+    ? T('ui.lblEntryOrder', '🎯 ENTRY POINT — PLACE A LIMIT ORDER (NOT MARKET)')
+    : T('ui.lblEntryRef', '🎯 REFERENCE ZONE — NOT AN ORDER');
+}
 function renderPanels(a) {
   var isInvestor = state.mode === 'investor';
   var traderPanel = $id('traderSetupPanel');
@@ -3125,6 +3186,7 @@ function renderPanels(a) {
   setTxt('valConfidenceScore', scoreToShow + '%');
   setTxt('valRegime', localizeEngineString(a.regime || '-'));
   var L = effectiveLevels(a);
+  renderSetupVerdict(a, L, oc, isEst, isSpot);
   setTxt('valEntry', isEst ? '--' : formatPrice(L.entry, a.symbol));
   setTxt('valSL', isEst ? '--' : formatPrice(L.sl, a.symbol));
   setTxt('valSLDesc', isEst ? T('ui.eEstFeed', 'Data estimasi — sinyal nonaktif') : fillTpl(isSpot ? T('ui.eSlSpot', 'Proteksi LONG spot di luar swing wick + buffer ATR {p}%') : T('ui.eSlFutures', 'Di luar swing wick + buffer ATR {p}%'), { p: num(a.indicators.atrPct).toFixed(2) }));
@@ -3915,7 +3977,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.39) ====================
+/* ==================== MORNING DESK NOTE (v2027.40) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6801,8 +6863,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.39',
-        badge: '/assets/favicon.svg?v=2027.39',
+        icon: '/assets/favicon.svg?v=2027.40',
+        badge: '/assets/favicon.svg?v=2027.40',
         requireInteraction: true
       });
       n.onclick = function () {

@@ -117,7 +117,41 @@ async function screenOne(inst) {
   if (!analysis || !Number.isFinite(analysis.confluenceScore)) {
     throw new Error(analysis && analysis.error ? analysis.error : 'engine tidak mengembalikan confluenceScore');
   }
-  return snapshotRow(inst, analysis, { source, lastBarAt: candles[candles.length - 1].time });
+  return { row: snapshotRow(inst, analysis, { source, lastBarAt: candles[candles.length - 1].time }), candles };
+}
+
+/* Trigger entry SELALU di M5, juga untuk TradFi. Tanpa langkah ini kolom rencana
+   hanya bisa menampilkan bias H4, sehingga pembaca melihat "skor 57 SELL" tanpa
+   tahu apakah boleh memasang order — sementara terminal di M5 bisa NETRAL.
+   Analisis memakai engine & feed yang sama, dengan candle H4 sebagai tangga TF
+   di atasnya, jadi hasilnya sejalan dengan terminal (bukan angka karangan). */
+async function attachM5Trigger(row, htfCandles, minScore) {
+  if (!htfCandles || htfCandles.length < 60) return null;
+  const { candles } = await fetchMarketCandles(row.symbol, 'M5', 300);
+  if (!Array.isArray(candles) || candles.length < 60) return null;
+  const m5 = runFullAnalysis({
+    symbol: row.symbol, timeframe: 'M5', mode: 'trader', candles,
+    candlesMap: { [TIMEFRAME]: htfCandles }
+  });
+  if (!m5 || !Number.isFinite(m5.confluenceScore)) return null;
+  const vetoes = m5.direction === 'SHORT'
+    ? (m5.gating && m5.gating.vetoShort)
+    : (m5.direction === 'LONG' ? (m5.gating && m5.gating.vetoLong) : []);
+  const clean = Array.isArray(vetoes) ? vetoes : [];
+  const lv = m5.levels || {};
+  return {
+    score: m5.confluenceScore,
+    direction: m5.direction,
+    eligible: m5.signalEligible === true,
+    ready: m5.signalEligible === true && m5.direction === row.direction &&
+      (row.direction === 'LONG' || row.direction === 'SHORT') && clean.length === 0 &&
+      m5.confluenceScore >= minScore,
+    vetoes: clean.slice(0, 3),
+    levels: {
+      entry: round(lv.entry), sl: round(lv.sl), tp1: round(lv.tp1), tp2: round(lv.tp2),
+      rrRatio: Number.isFinite(lv.rrRatio) ? round(lv.rrRatio, 2) : null
+    }
+  };
 }
 
 async function mapLimit(items, limit, fn) {
@@ -165,7 +199,9 @@ async function main() {
   console.log(`[screener] TradFi ${universe.length}/${INSTRUMENTS.length} instrumen • TF ${TIMEFRAME} • ambang ${MIN_SCORE}`);
 
   const settled = await mapLimit(universe, CONCURRENCY, screenOne);
-  const rows = settled.filter(r => r.ok).map(r => r.value);
+  const okResults = settled.filter(r => r.ok).map(r => r.value);
+  const rows = okResults.map(r => r.row);
+  const htfCandles = new Map(okResults.map(r => [r.row.symbol, r.candles]));
   const failures = settled.filter(r => !r.ok).map(r => ({ symbol: r.symbol, error: r.error }));
   const synthetic = rows.filter(r => r.staleFeed);
 
@@ -174,12 +210,23 @@ async function main() {
     .filter(r => r.eligible && r.vetoes.length === 0 && r.score >= MIN_SCORE)
     .sort((a, b) => (b.score - a.score) || ((b.winRate || 0) - (a.winRate || 0)) || a.symbol.localeCompare(b.symbol));
 
+  // Trigger M5 hanya untuk baris yang tampil (hemat request Yahoo saat cron).
+  const m5Results = await mapLimit(qualified, 4, row =>
+    attachM5Trigger(row, htfCandles.get(row.symbol), MIN_SCORE));
+  qualified.forEach((row, i) => {
+    row.m5 = m5Results[i] && m5Results[i].ok ? m5Results[i].value : null;
+  });
+  const m5Ready = qualified.filter(r => r.m5 && r.m5.ready).length;
+
   const snapshot = {
     ok: true,
     product: 'XSTARZG Instrument Screener — TradFi snapshot',
     scope: 'Saham, forex, logam & komoditas (feed Yahoo tidak bisa diakses browser).',
     generatedAt: new Date().toISOString(),
     timeframe: TIMEFRAME,
+    entryTimeframe: 'M5',
+    m5ComputedAt: new Date().toISOString(),
+    m5Ready,
     thresholds: { elite: STRICT_MIN_SCORE, pro: PRO_MIN_SCORE, applied: MIN_SCORE },
     universeSize: universe.length,
     catalogSize: INSTRUMENTS.length,
@@ -201,7 +248,7 @@ async function main() {
 
   await writeFile(OUT_SCREENER, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
 
-  console.log(`[screener] ${qualified.length} lolos (dari ${rows.length} terpindai, ${failures.length} gagal, ${synthetic.length} candle sintetis dilewati)`);
+  console.log(`[screener] ${qualified.length} lolos (dari ${rows.length} terpindai, ${failures.length} gagal, ${synthetic.length} candle sintetis dilewati) • ${m5Ready} trigger M5 ready`);
   if (qualified.length) {
     console.log('[screener] ' + qualified.slice(0, 8).map(r => `${r.symbol} ${r.score}/${r.tier} ${r.direction}`).join(' | '));
   }

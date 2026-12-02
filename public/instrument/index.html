@@ -148,14 +148,14 @@
 
   <section class="card vip-only">
     <div class="card-head">
-      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Angka M5 dihitung dengan tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.</small></h2>
+      <h2>Crypto CEX — live <small>Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG BUY/SELL LIMIT beserta SL/TP saat trigger siap, atau BELUM ADA ORDER — TUNGGU saat belum. Angka M5 memakai tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.</small></h2>
       <div class="meta" id="cexMeta">menunggu scan pertama…</div>
     </div>
     <table id="tableCex" hidden>
       <thead>
         <tr>
           <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th>Tangga TF + trigger M5</th>
-          <th class="num">Harga</th><th class="num">Δ</th><th>Acuan H1 → TP1</th>
+          <th class="num">Harga</th><th class="num">Δ</th><th>Aksi order &amp; level</th>
         </tr>
       </thead>
       <tbody id="rowsCex"></tbody>
@@ -183,13 +183,13 @@
 
   <section class="card tradfi vip-only">
     <div class="card-head">
-      <h2>Saham · Forex · Logam · Komoditas <small>TF H4 hanya untuk BIAS & level acuan. Entry tetap di TF kecil (M5) — klik “Entry M5” untuk membuka terminal pada TF eksekusi.</small></h2>
+      <h2>Saham · Forex · Logam · Komoditas <small>Snapshot H4 (dibangun tiap 15 menit) untuk bias &amp; level acuan; trigger M5 dihitung saat snapshot dibuat. Kolom Aksi order menulis PASANG BUY/SELL LIMIT di level entry saat trigger M5 searah, atau BELUM ADA ORDER — TUNGGU saat belum — konfirmasi ulang di terminal sebelum memasang order.</small></h2>
       <div class="meta" id="tradfiMeta">memuat snapshot…</div>
     </div>
     <table id="tableTradfi" hidden>
       <thead>
         <tr>
-          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th class="num">Harga</th><th class="num">Δ</th><th>Zona H4 → TP1</th>
+          <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th>          <th class="num">Harga</th><th class="num">Δ</th><th>Aksi order &amp; level</th>
         </tr>
       </thead>
       <tbody id="rowsTradfi"></tbody>
@@ -208,6 +208,6 @@
     langsung ke sumber publik — tidak ada <code>/api/*</code>, jadi 0 kuota Functions. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=2f0faab186"></script>
+<script type="module" src="/instrument/screener.js?v=a6fe1dd094"></script>
 </body>
 </html>

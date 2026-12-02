@@ -855,7 +855,15 @@ export default {
     "invNotesPh": "misal: Cicil DCA bulanan di area undervalue",
     "memeAnalysisTitle": "🚀 Analisis DEX Meme — Psikologi • Teknikal • Fundamental (Sniper MTF)",
     "memeSafeCount": "0 Koin 2x (0-Risk)",
-    "macroCardTitle": "Fundamental &amp; regime makro"
+    "macroCardTitle": "Fundamental &amp; regime makro",
+    "verdictOrder": "✅ AKSI — PASANG {dir} LIMIT di {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Ini order antrian (limit), bukan market: pasang di level itu, dan batalkan bila harga sudah melewati zona sebelum terisi.",
+    "verdictWait": "🚫 BELUM ADA ORDER — engine menolak entry di TF ini: {why}. Jangan pasang order market maupun limit sekarang. Tunggu trigger M5 searah bias; Entry/SL/TP di bawah hanya acuan, bukan order.",
+    "verdictLocked": "⏳ SETUP TERKUNCI MASIH DIPANTAU — setup {tf} {dir} ini dikunci lebih dulu (skor {score}, winrate {wr}%); konfluensi sekarang {now}. Ini BUKAN entry baru: candle aktif tidak lagi lolos gerbang, jadi jangan menambah posisi. Entry/SL/TP lama tetap berlaku sampai TP/SL tersentuh.",
+    "verdictDone": "✅ SETUP SELESAI — TP sudah tercapai. Tidak ada order baru dari setup ini.",
+    "verdictNoFeed": "○ FEED MASIH ESTIMASI — tidak ada order yang boleh dipasang sampai candle broker asli masuk.",
+    "lblEntryOrder": "🎯 TITIK ENTRY — PASANG ORDER LIMIT (BUKAN MARKET)",
+    "lblEntryRef": "🎯 ZONA ACUAN — BUKAN ORDER",
+    "eLockedNoAdd": "ℹ️ Kunci ini hanya melanjutkan pemantauan setup lama — bukan izin menambah posisi baru selama candle sekarang ditolak gerbang.",
   },
   "page": {
     "faqTitle": "❓ Pertanyaan yang Sering Diajukan (FAQ)",

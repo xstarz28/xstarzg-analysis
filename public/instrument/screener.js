@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.39';
+const ENGINE_VERSION = '2027.40';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -32,6 +32,10 @@ const XS_LANG = (() => {
 })();
 const IS_ID = XS_LANG === 'id';
 function tx(id, en) { return IS_ID ? id : en; }
+/* Angka & label kolom juga ikut bahasa halaman: dulu format id-ID dan label
+   "Skor/Likuiditas/Umur" tetap tampil di browser berbahasa Inggris. */
+const NUM_LOCALE = IS_ID ? 'id-ID' : 'en-US';
+const colLabel = (id, en) => (IS_ID ? id : en);
 
 /* Kalimat statis di index.html (teks utuh per simpul teks). */
 const EN_PHRASES = {
@@ -50,8 +54,7 @@ const EN_PHRASES = {
   'Skor': 'Score',
   'Harga': 'Price',
   'Tangga TF + trigger M5': 'TF ladder + M5 trigger',
-  'Acuan H1 → TP1': 'H1 anchor → TP1',
-  'Zona H4 → TP1': 'H4 zone → TP1',
+  'Aksi order & level': 'Order action & levels',
   'Token': 'Token',
   'Likuiditas': 'Liquidity',
   'Vol 24j': '24h Vol',
@@ -64,11 +67,11 @@ const EN_PHRASES = {
   'Teaser publik': 'Public teaser',
   'Skor & arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.': 'H1 score & direction only, computed in your browser straight from Binance Vision. The full list (60+ instruments), M5 triggers, entry levels, the journal, and the Telegram bot are for VIP members only.',
   'Crypto CEX — live': 'Crypto CEX — live',
-  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Angka M5 dihitung dengan tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. M5 numbers use the same TF ladder as the terminal, but the feed is Binance (the terminal uses your active broker feed), so small differences can occur.',
+  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG BUY/SELL LIMIT beserta SL/TP saat trigger siap, atau BELUM ADA ORDER — TUNGGU saat belum. Angka M5 memakai tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints PLACE BUY/SELL LIMIT with SL/TP when the trigger is ready, or NO ORDER YET — WAIT when it is not. M5 numbers use the same TF ladder as the terminal, but the feed is Binance (the terminal uses your active broker feed), so small differences can occur.',
   'Meme coin DEX — live': 'Meme coin DEX — live',
   'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
   'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
-  'TF H4 hanya untuk BIAS & level acuan. Entry tetap di TF kecil (M5) — klik “Entry M5” untuk membuka terminal pada TF eksekusi.': 'The H4 timeframe is bias and reference levels only. Entries stay on the small timeframe (M5) — click “Entry M5” to open the terminal on the execution timeframe.',
+  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Kolom Aksi order menulis PASANG BUY/SELL LIMIT di level entry saat trigger M5 searah, atau BELUM ADA ORDER — TUNGGU saat belum — konfirmasi ulang di terminal sebelum memasang order.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. The Order action column prints PLACE BUY/SELL LIMIT at the entry level when the M5 trigger is aligned, or NO ORDER YET — WAIT when it is not — reconfirm in the terminal before placing an order.',
   'Buka screener penuh & bot sinyal 24/7': 'Open the full screener & 24/7 signal bot',
   '60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.': '60+ instruments across asset classes, M5 triggers, entry/SL/TP levels, a signal journal, and Telegram alerts.',
   'Aktifkan VIP — $29 USDT / 30 hari ↗': 'Activate VIP — $29 USDT / 30 days ↗'
@@ -138,9 +141,9 @@ const state = {
   errors: { cex: 0, dex: 0 }
 };
 
-const CLASS_LABEL = {
-  CRYPTO: 'Crypto', STOCKS: 'Saham', FOREX: 'Forex', METALS: 'Logam', COMMODITIES: 'Komoditas'
-};
+const CLASS_LABEL = IS_ID
+  ? { CRYPTO: 'Crypto', STOCKS: 'Saham', FOREX: 'Forex', METALS: 'Logam', COMMODITIES: 'Komoditas' }
+  : { CRYPTO: 'Crypto', STOCKS: 'Stocks', FOREX: 'Forex', METALS: 'Metals', COMMODITIES: 'Commodities' };
 const TIER_CLASS = { ELITE: 'tier-elite', PRO: 'tier-pro' };
 
 /* ------------------------------- utilitas -------------------------------- */
@@ -149,7 +152,7 @@ const el = id => document.getElementById(id);
 
 function fmtNum(value, digits) {
   if (value === null || value === undefined || !isFinite(value)) return '—';
-  return Number(value).toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return Number(value).toLocaleString(NUM_LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function fmtPrice(value) {
@@ -175,14 +178,14 @@ function fmtUsdShort(value) {
 function fmtAge(ms) {
   if (!isFinite(ms) || ms <= 0) return '—';
   const hours = ms / 36e5;
-  if (hours < 48) return Math.round(hours) + 'j';
+  if (hours < 48) return Math.round(hours) + (IS_ID ? 'j' : 'h');
   const days = hours / 24;
-  if (days < 60) return Math.round(days) + 'h';
-  return Math.round(days / 30) + 'bl';
+  if (days < 60) return Math.round(days) + (IS_ID ? 'h' : 'd');
+  return Math.round(days / 30) + (IS_ID ? 'bl' : 'mo');
 }
 
 function wibTime(ts) {
-  return new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false });
+  return new Date(ts).toLocaleTimeString(NUM_LOCALE, { timeZone: 'Asia/Jakarta', hour12: false });
 }
 
 function ago(ts) {
@@ -578,7 +581,7 @@ function cell(text, className, label) {
 
 function scoreCell(row) {
   const td = document.createElement('td');
-  td.setAttribute('data-l', 'Skor');
+  td.setAttribute('data-l', colLabel('Skor', 'Score'));
   const wrap = document.createElement('div');
   wrap.className = 'score';
   const n = document.createElement('span');
@@ -597,15 +600,17 @@ function scoreCell(row) {
   if (row.scoreKind === 'LIQ') {
     tag.className = 'tag tier-liq';
     tag.textContent = 'LIQ';
-    tag.title = 'Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)';
+    tag.title = tx('Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)',
+      'Liquidity/volume/buy-pressure score (pool candle history is too short for the 28-pillar engine)');
   } else if (!row.m5 || !row.m5.ready) {
     /* Skor TF besar hanya BIAS. Menempelkan lencana PRO di sini membuat baris 88
        terlihat seperti izin entry, padahal terminal M5 bisa NEUTRAL. Berlaku untuk
        SEMUA kelas aset (crypto, saham, forex, logam) supaya tidak ada standar ganda. */
     tag.className = 'tag tier-bias';
     tag.textContent = 'BIAS ' + (row.timeframe || 'H1');
-    tag.title = 'Skor ini mengukur bias ' + (row.timeframe || 'H1') + ', bukan entry. Entry menunggu trigger M5' +
-      (row.m5 ? ' (M5 ' + row.m5.direction + ' ' + row.m5.score + '/100).' : ' (belum dihitung siklus ini).');
+    tag.title = tx('Skor ini mengukur bias ' + (row.timeframe || 'H1') + ', bukan entry. Entry menunggu trigger M5',
+      'This score measures ' + (row.timeframe || 'H1') + ' bias, not an entry. An entry waits for the M5 trigger') +
+      (row.m5 ? ' (M5 ' + row.m5.direction + ' ' + row.m5.score + '/100).' : tx(' (belum dihitung siklus ini).', ' (not computed this cycle).'));
   } else {
     tag.className = 'tag ' + (TIER_CLASS[row.tier] || '');
     tag.textContent = row.tier || '';
@@ -616,7 +621,7 @@ function scoreCell(row) {
 
 function dirCell(row) {
   const td = document.createElement('td');
-  td.setAttribute('data-l', 'Arah');
+  td.setAttribute('data-l', colLabel('Arah', 'Direction'));
   const span = document.createElement('span');
   span.className = row.direction === 'LONG' ? 'bias-long' : (row.direction === 'SHORT' ? 'bias-short' : 'bias-flat');
   span.textContent = row.direction || '—';
@@ -642,7 +647,7 @@ function dirCell(row) {
 
 function tfCell(row) {
   const td = document.createElement('td');
-  td.setAttribute('data-l', 'Tangga TF');
+  td.setAttribute('data-l', colLabel('Tangga TF', 'TF ladder'));
   const span = document.createElement('span');
   span.className = 'tf';
   if (!row.tfRows || !row.tfRows.length) {
@@ -659,14 +664,16 @@ function tfCell(row) {
     trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
     trig.textContent = row.m5.ready ? 'M5 ✓ READY' : 'M5 ' + row.m5.direction + ' ' + row.m5.score;
     trig.title = row.m5.ready
-      ? 'Trigger M5 searah dengan setup dan lolos gate — layak dipertimbangkan entry.'
-      : 'Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.';
+      ? tx('Trigger M5 searah dengan setup dan lolos gate — entry limit boleh dipasang di kolom rencana.',
+        'The M5 trigger is aligned with the setup and passed the gate — you may place the limit entry shown in the plan column.')
+      : tx('Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.',
+        'H1 bias only. The entry is not ready: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.');
     span.appendChild(trig);
   } else if (row.pass) {
     const trig = document.createElement('span');
     trig.className = 'trig wait';
     trig.textContent = 'M5 —';
-    trig.title = 'Trigger M5 belum bisa dihitung pada siklus ini.';
+    trig.title = tx('Trigger M5 belum bisa dihitung pada siklus ini.', 'The M5 trigger could not be computed this cycle.');
     span.appendChild(trig);
   }
   td.appendChild(span);
@@ -686,6 +693,42 @@ function markSeen(row) {
   }
 }
 
+/* Kolom rencana menjawab satu pertanyaan: SEKARANG pasang order apa?
+   Dulu kolom ini hanya menampilkan level + kalimat "bias saja ... jangan market",
+   sehingga pembaca tidak pernah tahu apakah harus memasang limit, atau justru
+   tidak boleh memasang order sama sekali. Sekarang dua keadaan itu ditulis
+   sebagai perintah yang berbeda dan tidak bisa tertukar. */
+function planCell(row) {
+  const td = document.createElement('td');
+  td.className = 'plan';
+  td.setAttribute('data-l', colLabel('Rencana', 'Plan'));
+  const m5 = row.m5;
+  const m5lv = m5 && m5.ready && m5.levels ? m5.levels : null;
+  const dirWord = row.direction === 'LONG' ? 'BUY' : 'SELL';
+  const isSnapshot = row.assetClass !== 'CRYPTO';
+  if (m5lv && isFinite(m5lv.entry)) {
+    td.innerHTML =
+      '<strong style="color:#34d399;letter-spacing:.2px;">' +
+      tx('PASANG ' + dirWord + ' LIMIT', 'PLACE ' + dirWord + ' LIMIT') + '</strong> @ ' + fmtPrice(m5lv.entry) +
+      '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
+      ' · ' + tx('antrian limit, bukan market', 'pending limit, not market') + '</span>' +
+      (isSnapshot ? '<span class="sub">' + tx('dari snapshot — konfirmasi ulang di terminal', 'from the snapshot — reconfirm in the terminal') + '</span>' : '');
+  } else {
+    const why = m5
+      ? 'M5 ' + (m5.direction || '—') + (m5.score != null ? ' ' + m5.score + '/100' : '')
+      : tx('M5 belum dihitung', 'M5 not computed');
+    const refEntry = row.levels && row.levels.entry;
+    const refSl = row.levels && (row.levels.sl != null ? row.levels.sl : row.levels.stopLoss);
+    td.innerHTML =
+      '<strong style="color:#fb7185;letter-spacing:.2px;">' + tx('BELUM ADA ORDER — TUNGGU', 'NO ORDER YET — WAIT') + '</strong>' +
+      '<span class="sub">' + why + ' · ' + tx('trigger M5 belum searah', 'M5 trigger is not aligned yet') + '</span>' +
+      '<span class="sub">' + tx('acuan saja', 'reference only') + ': ' + tx('zona', 'zone') + ' ' + fmtPrice(refEntry) +
+      ' · SL ' + fmtPrice(refSl) + ' (' + tx('bukan order', 'not an order') + ')</span>';
+  }
+  td.appendChild(detailLink(row.symbol));
+  return td;
+}
+
 function renderCex() {
   const all = [...state.cexRows.values()];
   const rows = all.filter(r => r.pass).sort((a, b) =>
@@ -696,8 +739,9 @@ function renderCex() {
 
   const body = el('rowsCex');
   el('cexMeta').textContent = all.length
-    ? `${all.length} dipindai • ${rows.length} lolos gate H1 • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`
-    : 'menunggu scan pertama…';
+    ? tx(`${all.length} dipindai • ${rows.length} lolos gate H1 • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`,
+      `${all.length} scanned • ${rows.length} passed the H1 gate • ${readyCount} ready for an M5 entry • ${state.errors.cex} failed • ${ago(state.lastCexAt)}`)
+    : tx('menunggu scan pertama…', 'waiting for the first scan…');
   el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
   if (!rows.length) {
@@ -705,10 +749,12 @@ function renderCex() {
     el('stateCex').hidden = false;
     el('stateCex').className = 'empty';
     el('stateCex').textContent = all.length
-      ? `Belum ada crypto yang lolos gate: skor ≥ ${CFG.minScore}, tanpa veto, konsensus TF ≥ ${CFG.minAgreement}%.`
+      ? tx(`Belum ada crypto yang lolos gate: skor ≥ ${CFG.minScore}, tanpa veto, konsensus TF ≥ ${CFG.minAgreement}%.`,
+        `No crypto passes the gate yet: score ≥ ${CFG.minScore}, no veto, TF consensus ≥ ${CFG.minAgreement}%.`)
       : (state.catalogError
-        ? 'Katalog instrumen tidak bisa dimuat (sesi/izin ditolak atau koneksi gagal), jadi daftar crypto belum bisa dipindai. Muat ulang halaman setelah masuk ulang.'
-        : 'Menunggu scan crypto…');
+        ? tx('Katalog instrumen tidak bisa dimuat (sesi/izin ditolak atau koneksi gagal), jadi daftar crypto belum bisa dipindai. Muat ulang halaman setelah masuk ulang.',
+          'The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.')
+        : tx('Menunggu scan crypto…', 'Waiting for the crypto scan…'));
     state.lastSig.cex = 'empty';
     return;
   }
@@ -734,7 +780,7 @@ function renderCex() {
 
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
-    tdSym.setAttribute('data-l', 'Instrumen');
+    tdSym.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
     const wrap = document.createElement('div');
     const sym = document.createElement('span');
     sym.className = 'sym';
@@ -759,27 +805,9 @@ function renderCex() {
     tr.appendChild(dirCell(row));
     tr.appendChild(scoreCell(row));
     tr.appendChild(tfCell(row));
-    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
-
-    const tdPlan = document.createElement('td');
-    tdPlan.className = 'plan';
-    tdPlan.setAttribute('data-l', 'Rencana');
-    /* Harga entry yang benar = level M5 saat M5 READY. Selama M5 belum siap,
-       kolom ini hanya menunjukkan zona bias H1 supaya user tidak memasang order
-       market di tengah pergerakan. */
-    const m5lv = row.m5 && row.m5.ready && row.m5.levels ? row.m5.levels : null;
-    if (m5lv) {
-      tdPlan.innerHTML = '<em>M5 entry</em> ' + fmtPrice(m5lv.entry) +
-        ' → <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
-        '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · limit, bukan market</span>';
-    } else {
-      tdPlan.innerHTML = '<em>zona ' + row.timeframe + '</em> ' + fmtPrice(row.levels.entry) +
-        ' · <em>SL</em> ' + fmtPrice(row.levels.sl) +
-        '<span class="sub">bias saja — entry hanya setelah M5 ✓ READY (jangan market)</span>';
-    }
-    tdPlan.appendChild(detailLink(row.symbol));
-    tr.appendChild(tdPlan);
+    tr.appendChild(planCell(row));
 
     body.appendChild(tr);
   });
@@ -794,20 +822,23 @@ function renderDex() {
 
   const body = el('rowsDex');
   el('dexMeta').textContent = all.length
-    ? `${all.length} pool lolos gate • ${state.dexEnriched || 0} sudah diskor engine 28 pilar • ${ago(state.lastDexAt)}` +
-      (state.errors.dex ? ` • ${state.errors.dex} skor engine ditunda` : '')
-    : 'menunggu scan pertama…';
-  el('pillDex').innerHTML = `Meme DEX: <b>${rows.length}</b> lolos / ${all.length}`;
+    ? tx(`${all.length} pool lolos gate • ${state.dexEnriched || 0} sudah diskor engine 28 pilar • ${ago(state.lastDexAt)}`,
+      `${all.length} pools passed the gate • ${state.dexEnriched || 0} scored by the 28-pillar engine • ${ago(state.lastDexAt)}`) +
+      (state.errors.dex ? tx(` • ${state.errors.dex} skor engine ditunda`, ` • ${state.errors.dex} engine scores deferred`) : '')
+    : tx('menunggu scan pertama…', 'waiting for the first scan…');
+  el('pillDex').innerHTML = `Meme DEX: <b>${rows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
   if (!rows.length) {
     el('tableDex').hidden = true;
     el('stateDex').hidden = false;
     el('stateDex').className = 'empty';
     el('stateDex').textContent = all.length
-      ? 'Tidak ada pool DEX yang lolos gate likuiditas/volume/umur/tekanan beli pada siklus terakhir.'
+      ? tx('Tidak ada pool DEX yang lolos gate likuiditas/volume/umur/tekanan beli pada siklus terakhir.',
+        'No DEX pool passed the liquidity/volume/age/buy-pressure gate in the last cycle.')
       : (state.errors.dex
-        ? `${state.errors.dex} pool gagal dianalisis (rate limit GeckoTerminal atau data pool kurang) — dicoba lagi siklus berikutnya.`
-        : 'Menunggu scan DEX…');
+        ? tx(`${state.errors.dex} pool gagal dianalisis (rate limit GeckoTerminal atau data pool kurang) — dicoba lagi siklus berikutnya.`,
+          `${state.errors.dex} pools failed analysis (GeckoTerminal rate limit or insufficient pool data) — retried next cycle.`)
+        : tx('Menunggu scan DEX…', 'Waiting for the DEX scan…'));
     return;
   }
   el('stateDex').hidden = true;
@@ -826,7 +857,7 @@ function renderDex() {
 
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
-    tdSym.setAttribute('data-l', 'Token');
+    tdSym.setAttribute('data-l', colLabel('Token', 'Token'));
     const sym = document.createElement('span');
     sym.className = 'sym';
     sym.textContent = row.symbol;
@@ -838,22 +869,22 @@ function renderDex() {
     tr.appendChild(tdSym);
 
     tr.appendChild(scoreCell(row));
-    tr.appendChild(cell(fmtUsdShort(row.gate.liq), 'num', 'Likuiditas'));
-    tr.appendChild(cell(fmtUsdShort(row.gate.vol24), 'num', 'Vol 24j'));
+    tr.appendChild(cell(fmtUsdShort(row.gate.liq), 'num', colLabel('Likuiditas', 'Liquidity')));
+    tr.appendChild(cell(fmtUsdShort(row.gate.vol24), 'num', colLabel('Vol 24j', '24h vol')));
 
     const tdBs = document.createElement('td');
     tdBs.className = 'num';
-    tdBs.setAttribute('data-l', 'Beli/Jual');
+    tdBs.setAttribute('data-l', colLabel('Beli/Jual', 'Buy/Sell'));
     tdBs.textContent = row.gate.buys + ' / ' + row.gate.sells;
     const ratio = document.createElement('span');
     ratio.className = 'sub';
-    ratio.textContent = 'rasio ' + row.gate.ratio.toFixed(2);
+    ratio.textContent = tx('rasio ', 'ratio ') + row.gate.ratio.toFixed(2);
     tdBs.appendChild(ratio);
     tr.appendChild(tdBs);
 
-    tr.appendChild(cell(fmtAge(row.gate.ageMs), 'num', 'Umur'));
-    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
-    tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', 'Δ 1j'));
+    tr.appendChild(cell(fmtAge(row.gate.ageMs), 'num', colLabel('Umur', 'Age')));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
+    tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', colLabel('Δ 1j', 'Δ 1h')));
     body.appendChild(tr);
   });
   if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
@@ -866,7 +897,8 @@ function renderTradFi() {
   if (!snap) {
     el('tableTradfi').hidden = true;
     el('stateTradfi').hidden = false;
-    el('stateTradfi').textContent = 'Snapshot TradFi belum tersedia. Jalankan `node scripts/build-screener.mjs` lalu deploy ulang.';
+    el('stateTradfi').textContent = tx('Snapshot TradFi belum tersedia. Jalankan `node scripts/build-screener.mjs` lalu deploy ulang.',
+      'The TradFi snapshot is not available yet. Run `node scripts/build-screener.mjs` and deploy again.');
     return;
   }
   const builtAt = Date.parse(snap.generatedAt) || 0;
@@ -874,14 +906,16 @@ function renderTradFi() {
   const stale = ageMin !== null && ageMin > 45;
   el('tradfiMeta').textContent = `${snap.universeSize} ${tx('dipindai', 'scanned')} • TF ${snap.timeframe} • ${snap.passed} ${tx('lolos', 'passed')} • ${tx('snapshot', 'snapshot')} ${wibTime(builtAt)} WIB`
     + (ageMin !== null ? tx(` (${ageMin} mnt lalu)`, ` (${ageMin} min ago)`) : '')
-    + (stale ? tx(' ⚠️ snapshot lama — angka live ada di terminal', ' ⚠️ stale snapshot — live numbers are in the terminal') : '');
-  el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> lolos`;
+    + (stale ? tx(' ⚠️ snapshot lama — angka live ada di terminal', ' ⚠️ stale snapshot — live numbers are in the terminal') : '')
+    + tx(` • trigger M5 dihitung saat snapshot dibuat`, ` • M5 triggers computed when the snapshot was built`);
+  el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> ${tx('lolos', 'passed')}`;
 
   const rows = Array.isArray(snap.instruments) ? snap.instruments : [];
   if (!rows.length) {
     el('tableTradfi').hidden = true;
     el('stateTradfi').hidden = false;
-    el('stateTradfi').textContent = `Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`;
+    el('stateTradfi').textContent = tx(`Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`,
+      `No TradFi instrument passed a score ≥ ${snap.thresholds.applied} in the last snapshot.`);
     return;
   }
   el('stateTradfi').hidden = true;
@@ -893,7 +927,7 @@ function renderTradFi() {
 
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
-    tdSym.setAttribute('data-l', 'Instrumen');
+    tdSym.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
     const sym = document.createElement('span');
     sym.className = 'sym';
     sym.textContent = row.symbol;
@@ -909,25 +943,11 @@ function renderTradFi() {
     /* Snapshot TradFi hanya satu TF (bias), jadi perlakuannya SAMA dengan crypto
        yang M5-nya belum READY: lencana BIAS, bukan tier PRO/ELITE. */
     tr.appendChild(scoreCell({ score: row.score, tier: row.tier, assetClass: row.assetClass, timeframe: row.timeframe || snap.timeframe || 'H4' }));
-    tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
+    tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
-
-    const tdPlan = document.createElement('td');
-    tdPlan.className = 'plan';
-    tdPlan.setAttribute('data-l', 'Rencana');
-    const biasTf = row.timeframe || snap.timeframe || 'H4';
-    tdPlan.innerHTML = '<em>zona ' + biasTf + '</em> ' + fmtPrice(row.levels && row.levels.entry) +
-      ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + ' · bias saja — entry hanya saat M5 ✓ READY (jangan market)</span>';
-    /* Snapshot TradFi hanya satu TF (H4): itu BIAS & level acuan, bukan entry.
-       Entry strategi tetap di M5, jadi tautannya membuka M5. */
-    const setupTag = document.createElement('span');
-    setupTag.className = 'trig wait';
-    setupTag.textContent = 'BIAS ' + biasTf + ' • entry M5';
-    setupTag.title = 'Skor ' + biasTf + ' = kekuatan bias, bukan sinyal entry. Entry dikonfirmasi di M5.';
-    tdPlan.appendChild(setupTag);
-    tdPlan.appendChild(detailLink(row.symbol));
-    tr.appendChild(tdPlan);
+    /* Baris TradFi kini membawa trigger M5 dari snapshot (scripts/build-screener.mjs),
+       jadi kolom ini menyebut PASANG LIMIT atau BELUM ADA ORDER — bukan "bias saja". */
+    tr.appendChild(planCell(row));
 
     body.appendChild(tr);
   });
@@ -1008,7 +1028,7 @@ function renderTeaser(rows) {
     const tr = document.createElement('tr');
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
-    tdSym.setAttribute('data-l', 'Instrumen');
+    tdSym.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
     const sym = document.createElement('span');
     sym.className = 'sym';
     sym.textContent = row.symbol;

@@ -856,7 +856,15 @@ export default {
     "invNotesPh": "e.g. monthly DCA installment in an undervalued area",
     "memeAnalysisTitle": "🚀 DEX Meme Analysis — Psychology • Technical • Fundamental (MTF Sniper)",
     "memeSafeCount": "0 Coins 2x (0-Risk)",
-    "macroCardTitle": "Fundamental &amp; macro regime"
+    "macroCardTitle": "Fundamental &amp; macro regime",
+    "verdictOrder": "✅ ACTION — PLACE A {dir} LIMIT at {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. This is a pending limit order, not a market order: place it at that level, and cancel it if price runs past the zone before it fills.",
+    "verdictWait": "🚫 NO ORDER YET — the engine rejects an entry on this timeframe: {why}. Do not place a market or limit order now. Wait for the M5 trigger to line up with the bias; the Entry/SL/TP below are reference only, not an order.",
+    "verdictLocked": "⏳ LOCKED SETUP STILL MONITORED — this {tf} {dir} setup was locked earlier (score {score}, winrate {wr}%); current confluence is {now}. This is NOT a new entry: the active candle no longer passes the gate, so do not add a position. The original Entry/SL/TP stay valid until TP/SL is hit.",
+    "verdictDone": "✅ SETUP COMPLETE — TP has been reached. There is no new order from this setup.",
+    "verdictNoFeed": "○ FEED IS STILL AN ESTIMATE — no order may be placed until real broker candles arrive.",
+    "lblEntryOrder": "🎯 ENTRY POINT — PLACE A LIMIT ORDER (NOT MARKET)",
+    "lblEntryRef": "🎯 REFERENCE ZONE — NOT AN ORDER",
+    "eLockedNoAdd": "ℹ️ This lock only keeps monitoring the earlier setup — it is not permission to add a new position while the current candle is rejected by the gate.",
   },
   "page": {
     "faqTitle": "❓ Frequently Asked Questions (FAQ)",

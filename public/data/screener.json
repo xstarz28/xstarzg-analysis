@@ -2,8 +2,11 @@
   "ok": true,
   "product": "XSTARZG Instrument Screener — TradFi snapshot",
   "scope": "Saham, forex, logam & komoditas (feed Yahoo tidak bisa diakses browser).",
-  "generatedAt": "2026-11-29T06:35:15.079Z",
+  "generatedAt": "2026-12-02T06:46:12.587Z",
   "timeframe": "H4",
+  "entryTimeframe": "M5",
+  "m5ComputedAt": "2026-12-02T06:46:12.587Z",
+  "m5Ready": 1,
   "thresholds": {
     "elite": 84,
     "pro": 62,
@@ -12,7 +15,7 @@
   "universeSize": 43,
   "catalogSize": 65,
   "scanned": 43,
-  "passed": 4,
+  "passed": 11,
   "failed": 0,
   "failures": [],
   "skippedSyntheticFeed": [
@@ -34,25 +37,235 @@
     }
   ],
   "countsByClass": {
-    "STOCKS": 3,
-    "FOREX": 1
+    "FOREX": 4,
+    "METALS": 2,
+    "COMMODITIES": 1,
+    "STOCKS": 4
   },
   "countsByTier": {
-    "PRO": 4
+    "PRO": 11
   },
   "engines": {
     "analysis": "public/js/shared/signal-engine.js#runFullAnalysis",
     "catalog": "functions/lib/quant-core.js#INSTRUMENTS",
     "feed": "functions/lib/quant-core.js#fetchMarketCandles"
   },
-  "buildMs": 1264,
+  "buildMs": 3092,
   "instruments": [
     {
       "rank": 1,
-      "symbol": "BBNI.JK",
-      "name": "[ID] Bank Negara Indonesia Tbk (Rp)",
-      "assetClass": "STOCKS",
-      "region": "ID",
+      "symbol": "AUD/USD",
+      "name": "Australian Dollar / US Dollar",
+      "assetClass": "FOREX",
+      "region": "GLOBAL",
+      "timeframe": "H4",
+      "score": 88,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "SHORT",
+      "action": "SELL",
+      "agreementPct": 100,
+      "price": 0.662559,
+      "changePct": 0.03,
+      "winRate": 77.8,
+      "expectancyR": 0.61,
+      "sampleSize": 27,
+      "vetoes": [],
+      "levels": {
+        "entry": 0.662953,
+        "stopLoss": 0.66737,
+        "tp1": 0.657331,
+        "tp2": 0.652031,
+        "tp3": 0.647099,
+        "rrRatio": 2.47
+      },
+      "indicators": {
+        "rsi": 45.6,
+        "atrPct": 0.26,
+        "structure": "INTERNAL RANGE EQUILIBRIUM"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 88 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_FX_FEED",
+      "lastBarAt": 1796193930,
+      "staleFeed": false,
+      "m5": {
+        "score": 55,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 2,
+      "symbol": "EUR/GBP",
+      "name": "Euro / British Pound",
+      "assetClass": "FOREX",
+      "region": "GLOBAL",
+      "timeframe": "H4",
+      "score": 88,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "SHORT",
+      "action": "SELL",
+      "agreementPct": 100,
+      "price": 0.83402,
+      "changePct": -0.03,
+      "winRate": 73.3,
+      "expectancyR": 0.19,
+      "sampleSize": 30,
+      "vetoes": [],
+      "levels": {
+        "entry": 0.83424,
+        "stopLoss": 0.837885,
+        "tp1": 0.830011,
+        "tp2": 0.825637,
+        "tp3": 0.821263,
+        "rrRatio": 2.36
+      },
+      "indicators": {
+        "rsi": 36.5,
+        "atrPct": 0.12,
+        "structure": "LOWER HIGH / LOWER LOW (Bearish Orderflow)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 88 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_FX_FEED",
+      "lastBarAt": 1796184000,
+      "staleFeed": false,
+      "m5": {
+        "score": 50,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 3,
+      "symbol": "XAU/USD",
+      "name": "Gold Spot / Emas Dunia (USD)",
+      "assetClass": "METALS",
+      "region": "GLOBAL",
+      "timeframe": "H4",
+      "score": 86,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "SHORT",
+      "action": "SELL",
+      "agreementPct": 100,
+      "price": 3585.05,
+      "changePct": -0.19,
+      "winRate": 75,
+      "expectancyR": 0.39,
+      "sampleSize": 32,
+      "vetoes": [],
+      "levels": {
+        "entry": 3624.035,
+        "stopLoss": 3716.911714,
+        "tp1": 3518.813333,
+        "tp2": 3380.721229,
+        "tp3": 3259.9815,
+        "rrRatio": 2.62
+      },
+      "indicators": {
+        "rsi": 39.5,
+        "atrPct": 1.03,
+        "structure": "LOWER HIGH / LOWER LOW (Bearish Orderflow)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 86 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_EXCHANGE",
+      "lastBarAt": 1796184000,
+      "staleFeed": false,
+      "m5": {
+        "score": 47,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 4,
+      "symbol": "XAG/USD",
+      "name": "Silver Spot / Perak (USD)",
+      "assetClass": "METALS",
+      "region": "GLOBAL",
+      "timeframe": "H4",
+      "score": 81,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "SHORT",
+      "action": "SELL",
+      "agreementPct": 100,
+      "price": 42.93,
+      "changePct": -0.43,
+      "winRate": 85.7,
+      "expectancyR": 0.5,
+      "sampleSize": 28,
+      "vetoes": [],
+      "levels": {
+        "entry": 43.77,
+        "stopLoss": 45.25493,
+        "tp1": 42.058333,
+        "tp2": 38.419998,
+        "tp3": 37.232055,
+        "rrRatio": 3.6
+      },
+      "indicators": {
+        "rsi": 48.4,
+        "atrPct": 2.23,
+        "structure": "INTERNAL RANGE EQUILIBRIUM"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 81 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1796184000,
+      "staleFeed": false,
+      "m5": {
+        "score": 57,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 5,
+      "symbol": "NATGAS",
+      "name": "Henry Hub Natural Gas / Gas Alam",
+      "assetClass": "COMMODITIES",
+      "region": "GLOBAL",
       "timeframe": "H4",
       "score": 77,
       "tier": "PRO",
@@ -60,144 +273,356 @@
       "direction": "LONG",
       "action": "BUY",
       "agreementPct": 100,
-      "price": 3610,
-      "changePct": 0.28,
-      "winRate": 69.2,
-      "expectancyR": 0.08,
-      "sampleSize": 13,
+      "price": 3.537,
+      "changePct": 0.74,
+      "winRate": 78.6,
+      "expectancyR": 0.32,
+      "sampleSize": 28,
       "vetoes": [],
       "levels": {
-        "entry": 3580,
-        "stopLoss": 3327.142857,
-        "tp1": 3888.142857,
-        "tp2": 4191.571429,
-        "tp3": 4495,
-        "rrRatio": 2.42
+        "entry": 3.5038,
+        "stopLoss": 3.1324,
+        "tp1": 3.94554,
+        "tp2": 4.39122,
+        "tp3": 4.8369,
+        "rrRatio": 2.39
       },
       "indicators": {
-        "rsi": 62.9,
-        "atrPct": 1.98,
-        "structure": "HIGHER HIGH / HIGHER LOW (Bullish Orderflow)"
+        "rsi": 54.8,
+        "atrPct": 2.15,
+        "structure": "LOWER HIGH / LOWER LOW (Bearish Orderflow)"
       },
       "regime": "INSTITUTIONAL TREND FLOW",
       "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 77 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
       "feed": "REALTIME_MARKET_FEED",
-      "lastBarAt": 1795752000,
-      "staleFeed": false
+      "lastBarAt": 1796193322,
+      "staleFeed": false,
+      "m5": {
+        "score": 55,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
     },
     {
-      "rank": 2,
-      "symbol": "TSLA",
-      "name": "[US] Tesla Inc.",
-      "assetClass": "STOCKS",
-      "region": "US",
+      "rank": 6,
+      "symbol": "USD/SGD",
+      "name": "US Dollar / Singapore Dollar",
+      "assetClass": "FOREX",
+      "region": "GLOBAL",
       "timeframe": "H4",
-      "score": 74,
+      "score": 75,
       "tier": "PRO",
       "eligible": true,
       "direction": "LONG",
       "action": "BUY",
       "agreementPct": 100,
-      "price": 400,
-      "changePct": 0.2,
-      "winRate": 52.6,
-      "expectancyR": -0.25,
-      "sampleSize": 19,
+      "price": 1.29372,
+      "changePct": 0,
+      "winRate": 95,
+      "expectancyR": 0.55,
+      "sampleSize": 40,
       "vetoes": [],
       "levels": {
-        "entry": 371.464584,
-        "stopLoss": 347.356723,
-        "tp1": 404.399994,
-        "tp2": 453.037295,
-        "tp3": 484.377515,
-        "rrRatio": 3.38
+        "entry": 1.29246,
+        "stopLoss": 1.288569,
+        "tp1": 1.29654,
+        "tp2": 1.302281,
+        "tp3": 1.307339,
+        "rrRatio": 2.52
       },
       "indicators": {
-        "rsi": 57.1,
-        "atrPct": 4.28,
+        "rsi": 62.8,
+        "atrPct": 0.11,
         "structure": "BULLISH BOS (Break of Structure ▲)"
       },
-      "regime": "HIGH VOLATILITY (Lebarkan Stop)",
-      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 74 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
-      "feed": "REALTIME_MARKET_FEED",
-      "lastBarAt": 1795802400,
-      "staleFeed": false
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 75 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_FX_FEED",
+      "lastBarAt": 1796191200,
+      "staleFeed": false,
+      "m5": {
+        "score": 57,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
     },
     {
-      "rank": 3,
+      "rank": 7,
+      "symbol": "TSLA",
+      "name": "[US] Tesla Inc.",
+      "assetClass": "STOCKS",
+      "region": "US",
+      "timeframe": "H4",
+      "score": 75,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 424.46,
+      "changePct": 0.51,
+      "winRate": 86.5,
+      "expectancyR": 0.48,
+      "sampleSize": 37,
+      "vetoes": [],
+      "levels": {
+        "entry": 417.999954,
+        "stopLoss": 347.479788,
+        "tp1": 502.032183,
+        "tp2": 586.656383,
+        "tp3": 671.280583,
+        "rrRatio": 2.39
+      },
+      "indicators": {
+        "rsi": 64.5,
+        "atrPct": 3.99,
+        "structure": "BULLISH CHoCH (Change of Character ▲)"
+      },
+      "regime": "HIGH VOLATILITY (Lebarkan Stop)",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 75 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1796157000,
+      "staleFeed": false,
+      "m5": {
+        "score": 80,
+        "direction": "LONG",
+        "eligible": true,
+        "ready": true,
+        "vetoes": [],
+        "levels": {
+          "entry": 423.250839,
+          "sl": 421.192431,
+          "tp1": 428.576815,
+          "tp2": 430.635223,
+          "rrRatio": 2.59
+        }
+      }
+    },
+    {
+      "rank": 8,
       "symbol": "USD/JPY",
       "name": "US Dollar / Japanese Yen",
       "assetClass": "FOREX",
       "region": "GLOBAL",
       "timeframe": "H4",
-      "score": 73,
+      "score": 75,
       "tier": "PRO",
       "eligible": true,
       "direction": "LONG",
       "action": "BUY",
       "agreementPct": 0,
-      "price": 159.518,
-      "changePct": 0,
-      "winRate": 82.4,
+      "price": 160.544006,
+      "changePct": -0.17,
+      "winRate": 84.4,
       "expectancyR": 0.32,
-      "sampleSize": 34,
+      "sampleSize": 32,
       "vetoes": [],
       "levels": {
-        "entry": 159.433502,
-        "stopLoss": 159.025194,
-        "tp1": 159.970001,
-        "tp2": 160.459972,
-        "tp3": 160.94708,
-        "rrRatio": 2.51
+        "entry": 159.599503,
+        "stopLoss": 159.23916,
+        "tp1": 160.895996,
+        "tp2": 161.29333,
+        "tp3": 161.765661,
+        "rrRatio": 4.7
       },
       "indicators": {
-        "rsi": 59.1,
-        "atrPct": 0.11,
-        "structure": "BULLISH CHoCH (Change of Character ▲)"
+        "rsi": 69,
+        "atrPct": 0.19,
+        "structure": "BULLISH BOS (Break of Structure ▲)"
       },
       "regime": "INSTITUTIONAL TREND FLOW",
-      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 73 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 75 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
       "feed": "REALTIME_FX_FEED",
-      "lastBarAt": 1795823940,
-      "staleFeed": false
+      "lastBarAt": 1796187600,
+      "staleFeed": false,
+      "m5": {
+        "score": 48,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
     },
     {
-      "rank": 4,
-      "symbol": "ADRO.JK",
-      "name": "[ID] Alamtri Resources / Adaro Energy (Rp)",
+      "rank": 9,
+      "symbol": "AMZN",
+      "name": "[US] Amazon.com Inc.",
+      "assetClass": "STOCKS",
+      "region": "US",
+      "timeframe": "H4",
+      "score": 70,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 262.48,
+      "changePct": 0.67,
+      "winRate": 78.9,
+      "expectancyR": 0.27,
+      "sampleSize": 38,
+      "vetoes": [],
+      "levels": {
+        "entry": 257.122725,
+        "stopLoss": 230.754102,
+        "tp1": 291.485486,
+        "tp2": 323.127835,
+        "tp3": 354.770183,
+        "rrRatio": 2.5
+      },
+      "indicators": {
+        "rsi": 54.6,
+        "atrPct": 3.31,
+        "structure": "LOWER HIGH / LOWER LOW (Bearish Orderflow)"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 70 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1796157000,
+      "staleFeed": false,
+      "m5": {
+        "score": 57,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 10,
+      "symbol": "BBRI.JK",
+      "name": "[ID] Bank Rakyat Indonesia Tbk (Rp)",
       "assetClass": "STOCKS",
       "region": "ID",
+      "timeframe": "H4",
+      "score": 69,
+      "tier": "PRO",
+      "eligible": true,
+      "direction": "LONG",
+      "action": "BUY",
+      "agreementPct": 100,
+      "price": 3120,
+      "changePct": 0,
+      "winRate": 77.8,
+      "expectancyR": 0.29,
+      "sampleSize": 27,
+      "vetoes": [],
+      "levels": {
+        "entry": 3095,
+        "stopLoss": 2787,
+        "tp1": 3458.8,
+        "tp2": 3828.4,
+        "tp3": 4198,
+        "rrRatio": 2.38
+      },
+      "indicators": {
+        "rsi": 63.9,
+        "atrPct": 1.76,
+        "structure": "INTERNAL RANGE EQUILIBRIUM"
+      },
+      "regime": "INSTITUTIONAL TREND FLOW",
+      "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 69 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
+      "feed": "REALTIME_MARKET_FEED",
+      "lastBarAt": 1796191200,
+      "staleFeed": false,
+      "m5": {
+        "score": 48,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
+    },
+    {
+      "rank": 11,
+      "symbol": "META",
+      "name": "[US] Meta Platforms Inc.",
+      "assetClass": "STOCKS",
+      "region": "US",
       "timeframe": "H4",
       "score": 65,
       "tier": "PRO",
       "eligible": true,
       "direction": "LONG",
       "action": "BUY",
-      "agreementPct": 100,
-      "price": 2430,
-      "changePct": 0.41,
-      "winRate": 72.7,
-      "expectancyR": 0.31,
-      "sampleSize": 22,
+      "agreementPct": 0,
+      "price": 647.97,
+      "changePct": -0.01,
+      "winRate": 78.8,
+      "expectancyR": 0.34,
+      "sampleSize": 33,
       "vetoes": [],
       "levels": {
-        "entry": 2396.4,
-        "stopLoss": 2292.142857,
-        "tp1": 2520,
-        "tp2": 2730,
-        "tp3": 2828.333333,
-        "rrRatio": 3.2
+        "entry": 641.079956,
+        "stopLoss": 546.304412,
+        "tp1": 752.223098,
+        "tp2": 865.953751,
+        "tp3": 979.684404,
+        "rrRatio": 2.37
       },
       "indicators": {
-        "rsi": 57.6,
-        "atrPct": 1.91,
-        "structure": "HIGHER HIGH / HIGHER LOW (Bullish Orderflow)"
+        "rsi": 59.1,
+        "atrPct": 3.18,
+        "structure": "BULLISH CHoCH (Change of Character ▲)"
       },
       "regime": "INSTITUTIONAL TREND FLOW",
       "topReason": "[Institutional Gate] LULUS ✅ (PRO) — Skor 65 ≥ 62 | Urutan Sweep→MSS terkonfirmasi | Veto bersih | Entry presisi zona mitigasi.",
       "feed": "REALTIME_MARKET_FEED",
-      "lastBarAt": 1795752000,
-      "staleFeed": false
+      "lastBarAt": 1796158800,
+      "staleFeed": false,
+      "m5": {
+        "score": 53,
+        "direction": "NEUTRAL",
+        "eligible": false,
+        "ready": false,
+        "vetoes": [],
+        "levels": {
+          "entry": null,
+          "sl": null,
+          "tp1": null,
+          "tp2": null,
+          "rrRatio": null
+        }
+      }
     }
   ]
 }
