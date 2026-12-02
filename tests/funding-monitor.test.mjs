@@ -11,7 +11,7 @@ const home = read('public/index.html');
 const sitemap = read('public/sitemap.xml');
 
 test('halaman funding memuat skrip eksternal (CSP tanpa inline script)', () => {
-  assert.match(page, /<script src="\/funding\/funding\.js"><\/script>/);
+  assert.match(page, /<script src="\/funding\/funding\.js(?:\?v=[0-9.]+)?"><\/script>/);
   const inline = [...page.matchAll(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g)];
   assert.equal(inline.length, 0, 'tidak boleh ada script inline');
 });

@@ -15,8 +15,8 @@ const home = read('public/index.html');
 test('halaman risiko memakai skrip eksternal (CSP tanpa inline script)', () => {
   const inline = [...riskPage.matchAll(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g)];
   assert.equal(inline.length, 0, 'tidak boleh ada script inline');
-  assert.match(riskPage, /<script src="\/i18n\/standalone\.js"><\/script>/);
-  assert.match(riskPage, /<script src="\/risk\/risk\.js"><\/script>/);
+  assert.match(riskPage, /<script src="\/i18n\/standalone\.js(?:\?v=[0-9.]+)?"><\/script>/);
+  assert.match(riskPage, /<script src="\/risk\/risk\.js(?:\?v=[0-9.]+)?"><\/script>/);
 });
 
 test('halaman risiko tidak memakai endpoint Functions (hemat kuota)', () => {
