@@ -982,9 +982,15 @@ async function boot() {
       startPublicTeaser();
     })
     .then(() => {
+      /* Scan berbayar (CEX penuh + DEX GeckoTerminal) HANYA untuk sesi VIP.
+         Keputusan ini menunggu hasil katalog, bukan dijalankan sebelum fetch
+         selesai — dulu halaman teaser ikut memindai DEX dan memakai jatah
+         rate-limit GeckoTerminal tanpa alasan. */
       if (state.publicTeaser) return;
       scanCryptoOnce();
       setInterval(() => { if (!document.hidden) scanCryptoOnce(); }, CFG.cexCycleMs);
+      scanDexOnce();
+      setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
     });
 
   loadJson('/data/screener.json')
@@ -992,10 +998,7 @@ async function boot() {
     .catch(() => { state.tradfi = null; })
     .then(() => { if (!state.publicTeaser) renderTradFi(); });
 
-  if (!state.publicTeaser) {
-    scanDexOnce();
-    setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
-  }
+
 
   setInterval(tickClock, 1000);
   tickClock();

@@ -89,6 +89,9 @@
     border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
   .teaser-cta strong { display: block; font-size: 14px; }
   body.teaser-mode .vip-only { display: none !important; }
+  /* Di mode teaser, angka CEX/DEX/TradFi & hitungan siklus tidak relevan. */
+  body.teaser-mode #pillCex, body.teaser-mode #pillDex,
+  body.teaser-mode #pillTradfi, body.teaser-mode #pillClock { display: none; }
   footer.note { font-size: 12.5px; color: var(--muted); }
   footer.note strong { color: var(--text); }
   @media (max-width: 780px) {
@@ -205,6 +208,6 @@
     langsung ke sumber publik — tidak ada <code>/api/*</code>, jadi 0 kuota Functions. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=33f07404db"></script>
+<script type="module" src="/instrument/screener.js?v=f2d6e02f8f"></script>
 </body>
 </html>
