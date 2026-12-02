@@ -291,6 +291,7 @@ function enrichTriggers(rows) {
         score: m5.confluenceScore,
         direction: m5.direction,
         eligible: m5.signalEligible === true,
+        levels: m5.levels ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null } : null,
         ready: m5.direction === row.direction && m5.signalEligible === true &&
           vetoes.length === 0 && m5.confluenceScore >= CFG.minScore
       };
@@ -507,12 +508,13 @@ function scoreCell(row) {
     tag.className = 'tag tier-liq';
     tag.textContent = 'LIQ';
     tag.title = 'Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)';
-  } else if (row.assetClass === 'CRYPTO' && (!row.m5 || !row.m5.ready)) {
-    /* Skor H1 hanya BIAS. Menempelkan lencana PRO di sini membuat baris 88
-       terlihat seperti izin entry, padahal terminal M5 bisa NEUTRAL. */
+  } else if (!row.m5 || !row.m5.ready) {
+    /* Skor TF besar hanya BIAS. Menempelkan lencana PRO di sini membuat baris 88
+       terlihat seperti izin entry, padahal terminal M5 bisa NEUTRAL. Berlaku untuk
+       SEMUA kelas aset (crypto, saham, forex, logam) supaya tidak ada standar ganda. */
     tag.className = 'tag tier-bias';
-    tag.textContent = 'BIAS H1';
-    tag.title = 'Skor ini mengukur bias H1, bukan entry. Entry menunggu trigger M5' +
+    tag.textContent = 'BIAS ' + (row.timeframe || 'H1');
+    tag.title = 'Skor ini mengukur bias ' + (row.timeframe || 'H1') + ', bukan entry. Entry menunggu trigger M5' +
       (row.m5 ? ' (M5 ' + row.m5.direction + ' ' + row.m5.score + '/100).' : ' (belum dihitung siklus ini).');
   } else {
     tag.className = 'tag ' + (TIER_CLASS[row.tier] || '');
@@ -558,7 +560,7 @@ function tfCell(row) {
     trig.textContent = row.m5.ready ? 'M5 ✓ READY' : 'M5 ' + row.m5.direction + ' ' + row.m5.score;
     trig.title = row.m5.ready
       ? 'Trigger M5 searah dengan setup dan lolos gate — layak dipertimbangkan entry.'
-      : 'Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5.';
+      : 'Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.';
     span.appendChild(trig);
   } else if (row.pass) {
     const trig = document.createElement('span');
@@ -661,9 +663,19 @@ function renderCex() {
     const tdPlan = document.createElement('td');
     tdPlan.className = 'plan';
     tdPlan.setAttribute('data-l', 'Rencana');
-    tdPlan.innerHTML = '<em>H1</em> ' + fmtPrice(row.levels.entry) +
-      ' → <em>TP1</em> ' + fmtPrice(row.levels.tp1) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels.sl) + ' · zona H1, entry M5</span>';
+    /* Harga entry yang benar = level M5 saat M5 READY. Selama M5 belum siap,
+       kolom ini hanya menunjukkan zona bias H1 supaya user tidak memasang order
+       market di tengah pergerakan. */
+    const m5lv = row.m5 && row.m5.ready && row.m5.levels ? row.m5.levels : null;
+    if (m5lv) {
+      tdPlan.innerHTML = '<em>M5 entry</em> ' + fmtPrice(m5lv.entry) +
+        ' → <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
+        '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · limit, bukan market</span>';
+    } else {
+      tdPlan.innerHTML = '<em>zona ' + row.timeframe + '</em> ' + fmtPrice(row.levels.entry) +
+        ' · <em>SL</em> ' + fmtPrice(row.levels.sl) +
+        '<span class="sub">bias saja — entry hanya setelah M5 ✓ READY (jangan market)</span>';
+    }
     tdPlan.appendChild(detailLink(row.symbol));
     tr.appendChild(tdPlan);
 
@@ -787,7 +799,9 @@ function renderTradFi() {
     tr.appendChild(tdSym);
 
     tr.appendChild(dirCell({ direction: row.direction, action: row.action }));
-    tr.appendChild(scoreCell({ score: row.score, tier: row.tier }));
+    /* Snapshot TradFi hanya satu TF (bias), jadi perlakuannya SAMA dengan crypto
+       yang M5-nya belum READY: lencana BIAS, bukan tier PRO/ELITE. */
+    tr.appendChild(scoreCell({ score: row.score, tier: row.tier, assetClass: row.assetClass, timeframe: row.timeframe || snap.timeframe || 'H4' }));
     tr.appendChild(cell(fmtPrice(row.price), 'num', 'Harga'));
     tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
 
@@ -795,9 +809,9 @@ function renderTradFi() {
     tdPlan.className = 'plan';
     tdPlan.setAttribute('data-l', 'Rencana');
     const biasTf = row.timeframe || snap.timeframe || 'H4';
-    tdPlan.innerHTML = '<em>' + biasTf + '</em> ' + fmtPrice(row.levels && row.levels.entry) +
+    tdPlan.innerHTML = '<em>zona ' + biasTf + '</em> ' + fmtPrice(row.levels && row.levels.entry) +
       ' → <em>TP1</em> ' + fmtPrice(row.levels && row.levels.tp1) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + ' · zona ' + biasTf + ', entry M5</span>';
+      '<span class="sub"><em>SL</em> ' + fmtPrice(row.levels && row.levels.stopLoss) + ' · bias saja — entry hanya saat M5 ✓ READY (jangan market)</span>';
     /* Snapshot TradFi hanya satu TF (H4): itu BIAS & level acuan, bukan entry.
        Entry strategi tetap di M5, jadi tautannya membuka M5. */
     const setupTag = document.createElement('span');

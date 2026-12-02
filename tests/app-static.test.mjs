@@ -442,7 +442,7 @@ chk('Cloud Sentinel hanya memantau posisi manual aktif dan tidak melakukan disco
   sentinelScript.includes('monitorOnly = false') &&
   sentinelScript.includes('scanInstrument(inst, cache, { monitorOnly = false, journalLockKey } = {})') &&
   sentinelScript.includes('scanInstrument(target.inst, cache, { monitorOnly: true, journalLockKey: target.journalLockKey })') &&
-  sentinelScript.includes('!doctrineBlocked && !monitorOnly && a.signalEligible') &&
+  sentinelScript.includes('!doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible') &&
   sentinelScript.includes("import { evaluateDoctrine } from '../public/js/shared/trading-doctrine.js'") &&
   sentinelScript.includes('const activeLocks = Object.entries(cache.slPlusLocks || {})') &&
   sentinelScript.includes('const monitorTargets = activeLocks.map') &&
@@ -642,11 +642,15 @@ chk('skor lock tidak menimpa skor engine terkini pada panel (hanya level yang di
   app.includes('var liveScoreBeforeLock = num(a.confluenceScore, 0);') &&
   app.includes('a.confluenceScore = liveScoreBeforeLock;') &&
   app.includes('a.convictionScore = liveConvictionBeforeLock;'));
-chk('screener menandai skor H1 sebagai BIAS dan menganalisis M5 dengan tangga TF yang sama',
-  screener.includes("tag.textContent = 'BIAS H1';") &&
+chk('screener menandai skor TF besar sebagai BIAS untuk SEMUA kelas aset dan menganalisis M5 dengan tangga TF yang sama',
+  screener.includes("tag.textContent = 'BIAS ' + (row.timeframe || 'H1');") &&
+  !screener.includes("row.assetClass === 'CRYPTO' && (!row.m5 || !row.m5.ready)") &&
   screener.includes('const stack = (row.h1Candles && row.h1Candles.length >= 40)') &&
   screener.includes('{ H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }') &&
   screenerHtml.includes('tier-bias'));
+chk('posisi berjalan tidak diumumkan ulang sebagai sinyal baru',
+  sentinelScript.includes('const runningLock = cache.slPlusLocks ? cache.slPlusLocks[lockKey] : null;') &&
+  sentinelScript.includes('!runningLive && a.signalEligible') && app.includes('BUKAN SINYAL'));
 chk('Catatan Desk menyebut sumber & kesegaran kalender (resmi / cache basi / estimasi)',
   app.includes("newsState.source = j.fallback === true ? 'ESTIMATED'") &&
   app.includes('Sumber kalender: Forex Factory weekly (rilis resmi)') &&

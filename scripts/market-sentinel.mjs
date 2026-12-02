@@ -866,7 +866,18 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     }
   }
 
-  if (!doctrineBlocked && !monitorOnly && a.signalEligible && (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned) {
+  /* SATU POSISI PER PASANGAN+TF (anti entry telat). Anchor candle berganti tiap
+     bar, sehingga dulu setup yang SAMA diumumkan ulang tiap siklus dengan level
+     baru — Telegram menerima "peluang" yang harganya sudah separuh jalan ke TP.
+     Selama lock pasangan ini masih berjalan, sinyal baru tidak diumumkan. */
+  const runningLock = cache.slPlusLocks ? cache.slPlusLocks[lockKey] : null;
+  const runningAgeMs = runningLock ? (Date.now() - Number(runningLock.created || runningLock.issuedAt || 0)) : Infinity;
+  const runningLive = !!runningLock && runningAgeMs < 24 * 3600 * 1000;
+  if (!monitorOnly && runningLive && a.signalEligible) {
+    console.log(`  [${sym} ${tf}] 🔒 Posisi masih berjalan — sinyal baru tidak diumumkan ulang (anti entry telat).`);
+  }
+
+  if (!doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible && (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned) {
     const L = a.levels || {};
     const anchorTime = a.anchorClosedTime || lastBar.time;
     const setupKey = `${sym}|${tf}|${dir}|${anchorTime}`;
@@ -923,6 +934,12 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         sessionBlock = `🏛️ <b>Sesi Optimal:</b> <code>${sess.bestSession}</code> (${sess.isOptimal ? 'Puncak Likuiditas 🔥' : 'Sesi Reguler'})\n`;
       }
 
+      /* Selisih harga live vs entry, ditampilkan di pesan supaya user tahu posisi
+         harga saat alert diterima (bukan mengira sinyal sudah separuh jalan). */
+      const gapPct = livePrice > 0 ? ((entryPrice - livePrice) / livePrice) * 100 : 0;
+      const priceGapTxt = (gapPct >= 0 ? '+' : '') + gapPct.toFixed(2) + '% dari harga';
+      const priceGapTxtEn = (gapPct >= 0 ? '+' : '') + gapPct.toFixed(2) + '% vs price';
+
       const alertMsg =
         `🚀 <b>[XSTARZG 24/7 CLOUD — PELUANG SKOR BESAR (${tierTxt})]</b>\n\n` +
         `Aset: <b>${sym}</b> (${tf} • ${hzLabel})\n` +
@@ -933,11 +950,13 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         (topDownBlock ? `\n${topDownBlock}\n` : '\n') +
         `📌 <b>Tipe Order:</b> <code>${orderType}</code>\n` +
         `🎯 <b>Titik Entry:</b> <code>${formatP(entryPrice, sym)}</code>\n` +
+        `💹 <b>Harga saat alert:</b> <code>${formatP(livePrice, sym)}</code> (entry ${priceGapTxt})\n` +
         `🛡️ <b>Stop Loss:</b> <code>${formatP(L.sl, sym)}</code>\n` +
         `✅ <b>Take Profit 1:</b> <code>${formatP(L.tp1, sym)}</code>\n` +
         (L.tp2 ? `✅ <b>Take Profit 2:</b> <code>${formatP(L.tp2, sym)}</code>\n` : '') +
         (L.tp3 ? `🚀 <b>Target TP3:</b> <code>${formatP(L.tp3, sym)}</code>\n` : '') +
-        `\n📱 <i>${orderInstruction} Buka ${platformName}. Bot memantau posisi dan akan mengirim peringatan SL+ (0-Risk) setelah order terisi dan meluncur menuju profit!</i>`;
+        `\n📱 <i>${orderInstruction} Buka ${platformName}. Bot memantau posisi dan akan mengirim peringatan SL+ (0-Risk) setelah order terisi dan meluncur menuju profit!</i>\n` +
+        `⏱️ <i>Setup ini hanya berlaku untuk entry di zona. Kalau harga sudah berjalan melewati zona sebelum order terpasang, batalkan dan tunggu setup baru — jangan kejar harga.</i>`;
 
       const hzLabelEn = '🎯 SNIPER';
 
@@ -969,11 +988,13 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         (topDownBlockEn ? `\n${topDownBlockEn}\n` : '\n') +
         `📌 <b>Order Type:</b> <code>${orderType}</code>\n` +
         `🎯 <b>Entry Level:</b> <code>${formatP(entryPrice, sym)}</code>\n` +
+        `💹 <b>Price at alert:</b> <code>${formatP(livePrice, sym)}</code> (entry ${priceGapTxtEn})\n` +
         `🛡️ <b>Stop Loss:</b> <code>${formatP(L.sl, sym)}</code>\n` +
         `✅ <b>Take Profit 1:</b> <code>${formatP(L.tp1, sym)}</code>\n` +
         (L.tp2 ? `✅ <b>Take Profit 2:</b> <code>${formatP(L.tp2, sym)}</code>\n` : '') +
         (L.tp3 ? `🚀 <b>Target TP3:</b> <code>${formatP(L.tp3, sym)}</code>\n` : '') +
-        `\n📱 <i>${orderInstructionEn} Open ${platformNameEn}. Cloud bot monitors this position 24/7 and will send an SL+ (0-Risk) alert once filled and moving into profit!</i>`;
+        `\n📱 <i>${orderInstructionEn} Open ${platformNameEn}. Cloud bot monitors this position 24/7 and will send an SL+ (0-Risk) alert once filled and moving into profit!</i>\n` +
+        `⏱️ <i>This setup is valid only at the entry zone. If price has already run past the zone before your order is placed, cancel it and wait for a new setup — never chase price.</i>`;
 
       await sendFn(alertMsg, { id: alertMsg, en: alertMsgEn });
 

@@ -1504,11 +1504,13 @@ function notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock) {
          'Asset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
          'Setup: <b>' + dirEmoji + '</b>\n' +
          'Target TP1: <b>' + tpP + ' REACHED!</b>\n\n' +
+         '🛡️ <b>SL+ (0-RISK):</b> close 50% here and move Stop Loss to <b>' + formatPrice(lock.slPlus || lock.entry, symbol) + '</b> (BE+).\n\n' +
          '💰 <i>Congratulations! Target profit achieved. Lock in your profits according to your trading plan!</i>') :
         ('🎉 <b>[TAKE PROFIT TERCAPAI (TP1 HIT)!]</b>\n\n' +
          'Aset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
          'Setup: <b>' + dirEmoji + '</b>\n' +
          'Target TP1: <b>' + tpP + ' TERCAPAI!</b>\n\n' +
+         '🛡️ <b>SL+ (0-RISK):</b> tutup 50% posisi di sini lalu geser Stop Loss ke <b>' + formatPrice(lock.slPlus || lock.entry, symbol) + '</b> (BE+).\n\n' +
          '💰 <i>Selamat! Target profit telah tercapai. Kunci profit Anda sesuai rencana trading!</i>');
     } else if (finalStatus === 'SL_HIT') {
       var slP = lock.sl ? formatPrice(lock.sl, symbol) : '—';
@@ -1803,20 +1805,32 @@ function prefetchTimeframeFeeds(symbol) {
   if (hit && (hit.inflight || (hit.ts && Date.now() - hit.ts < TF_FEED_TTL))) return;
   var entry = { ts: 0, map: {}, inflight: true };
   tfFeedCache[key] = entry;
-  var jobs = TF_FEED_IDS.map(function (tfId) {
-    return fetch('/api/market/ohlcv?symbol=' + encodeURIComponent(symbol) + '&tf=' + tfId + '&limit=300', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d || !Array.isArray(d.candles) || d.candles.length < 20) return;
-        var series = d.candles.map(function (c) {
-          return { time: num(c.time), open: num(c.open), high: num(c.high), low: num(c.low), close: num(c.close), volume: num(c.volume, 0) };
-        }).filter(function (c) { return c.time > 0 && c.close > 0; })
-          .sort(function (a, b) { return a.time - b.time; });
-        if (series.length >= 20) entry.map[tfId] = series;
-      })
-      .catch(function () {});
-  });
-  Promise.all(jobs).then(function () {
+  var applySeries = function (tfId, list) {
+    if (!Array.isArray(list) || list.length < 20) return;
+    var series = list.map(function (c) {
+      return { time: num(c.time), open: num(c.open), high: num(c.high), low: num(c.low), close: num(c.close), volume: num(c.volume, 0) };
+    }).filter(function (c) { return c.time > 0 && c.close > 0; })
+      .sort(function (a, b) { return a.time - b.time; });
+    if (series.length >= 20) entry.map[tfId] = series;
+  };
+  /* SATU panggilan untuk semua TF (bundled `tfs=`). Dulu tangga Top-Down memakai
+     6 invocation tiap 10 menit; sekarang 1. Ini penghematan kuota Functions
+     terbesar pada pemakaian harian. Respons lama (satu `tf`) tetap ditangani. */
+  fetch('/api/market/ohlcv?symbol=' + encodeURIComponent(symbol) + '&tfs=' + TF_FEED_IDS.join(',') + '&limit=300', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d) return;
+      if (d.series && typeof d.series === 'object') {
+        TF_FEED_IDS.forEach(function (tfId) {
+          var node = d.series[tfId];
+          if (node) applySeries(tfId, node.candles);
+        });
+      } else if (Array.isArray(d.candles) && d.timeframe) {
+        applySeries(d.timeframe, d.candles);
+      }
+    })
+    .catch(function () {})
+    .then(function () {
     entry.inflight = false;
     entry.ts = Date.now();
     if (!Object.keys(entry.map).length) { try { delete tfFeedCache[key]; } catch (e) { tfFeedCache[key] = null; } return; }
@@ -2774,6 +2788,11 @@ function renderGroupAnalysisInto(containerId, group, dex) {
   var dirUp = model.direction === 'LONG' || model.direction === 'BULLISH';
   var dirDown = model.direction === 'SHORT' || model.direction === 'BEARISH';
   var dirTxt = dirUp ? '▲ ' + (isId ? 'BIAS NAIK' : 'BULLISH BIAS') : dirDown ? '▼ ' + (isId ? 'BIAS TURUN' : 'BEARISH BIAS') : '◆ ' + (isId ? 'NETRAL / TUNGGU' : 'NEUTRAL / WAIT');
+  /* Band NO-TRADE = belum ada sinyal. Arah di kartu hanya BIAS, jadi diberi penanda
+     eksplisit agar tidak terbaca sebagai perintah SELL/BUY saat skor turun. */
+  if (model.band === 'NO-TRADE' && (dirUp || dirDown)) {
+    dirTxt = dirTxt + (isId ? ' — BUKAN SINYAL' : ' — NOT A SIGNAL');
+  }
   var dirCol = dirUp ? '#10b981' : dirDown ? '#f43f5e' : '#f59e0b';
   var bandCol = (model.band === 'ELITE' || model.band === 'PRO') ? '#10b981' : model.band === 'WATCH' ? '#f59e0b' : '#94a3b8';
   var ladder = '';

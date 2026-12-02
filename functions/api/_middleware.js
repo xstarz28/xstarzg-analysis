@@ -9,6 +9,10 @@ const LIMITS = [
   { pattern: /^\/api\/billing\/verify/, max: 10, label: 'billing-verify' },
   { pattern: /^\/api\/billing/, max: 60, label: 'billing' },
   // Endpoint yang dipanggil berkala oleh terminal: longgar, tetapi tetap dibatasi.
+  // analyze menarik candle multi-sumber (Yahoo/TradingView/Binance) dan quotes
+  // memanggil scanner TradingView — keduanya mahal, bukan endpoint gratis.
+  { pattern: /^\/api\/market\/analyze/, max: 120, label: 'analyze' },
+  { pattern: /^\/api\/market\/quotes/, max: 120, label: 'quotes' },
   { pattern: /^\/api\/market\/ohlcv/, max: 240, label: 'ohlcv' },
   { pattern: /^\/api\/analysis/, max: 120, label: 'analysis' },
   { pattern: /^\/api\/scanner/, max: 90, label: 'scanner' },
