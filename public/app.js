@@ -3679,6 +3679,7 @@ function startBinanceStream() {
       if (state.symbol !== mySym) { try { ws.close(); } catch (e) {} return; }
       try {
         var d = JSON.parse(evt.data);
+        try { window.__xsWsLastTick = Date.now(); } catch (eTs) {}
         if (d && Number(d.c) > 0) {
           var chg = Number(d.o) > 0 ? ((Number(d.c) - Number(d.o)) / Number(d.o)) * 100 : undefined;
           applyLiveTick(Number(d.c), chg);
@@ -3716,6 +3717,10 @@ function startCandleCountdown() {
     }
     var curBucket = Math.floor(nowSec / step);
     if (curBucket !== lastCandleBucket) {
+      /* Tab latar jangan menghitung ulang tiap candle tutup: itu invocation
+         Functions yang tak dilihat siapa pun. Saat tab kembali terlihat,
+         bucket masih berbeda sehingga satu penyegaran langsung berjalan. */
+      if (document.hidden) return;
       lastCandleBucket = curBucket;
       // Candle baru terbentuk -> sinkronisasi ulang data broker & kunci setup baru
       setTimeout(function () {
@@ -9699,7 +9704,15 @@ if (document.readyState === 'loading') {
 (function () {
   let rtBusy = false;
   let rtLastTick = 0;
-  const RT_TICK_MS = 5000;
+  let rtEdgeBackoffUntil = 0;
+  /* Kripto /USDT mengambil harga langsung dari Binance (gratis, tidak menyentuh
+     Functions). Aset TradFi (XAU, forex, saham) TIDAK punya sumber CORS gratis,
+     jadi setiap tick adalah 1 invocation Functions. Dulu tick 5 dtk untuk semua
+     aset = 720 invocation/jam per pengguna yang membuka XAU — satu-satunya
+     konsumen kuota 100rb/hari yang benar-benar berbahaya saat promosi. */
+  const RT_TICK_MS = 5000;            // kripto: langsung Binance
+  const RT_TRADFI_TICK_MS = 20000;    // TradFi: 180 invocation/jam, bukan 720
+  const RT_EDGE_BACKOFF_MS = 25000;   // Binance diblokir -> jangan hammer edge tiap 5 dtk
   setInterval(async function () {
     if (rtBusy) return;
     try {
@@ -9713,12 +9726,22 @@ if (document.readyState === 'loading') {
       if (typeof document !== 'undefined' && document.hidden) return;
       const workEl = document.getElementById('appWorkspaceWrapper');
       if (workEl && workEl.classList.contains('hidden')) return;
-      if (Date.now() - rtLastTick < RT_TICK_MS) return;
-      rtLastTick = Date.now();
-      rtBusy = true;
       const sym = state.symbol;
       const tf = state.tf || state.timeframe || 'H1';
-      if ((sym || '').indexOf('/USDT') > -1) {
+      const isCryptoPair = (sym || '').indexOf('/USDT') > -1;
+      if (Date.now() - rtLastTick < (isCryptoPair ? RT_TICK_MS : RT_TRADFI_TICK_MS)) return;
+      rtLastTick = Date.now();
+      /* WebSocket Binance sudah mengirim harga tiap ~1 dtk. Selama stream itu
+         hidup, REST ticker tiap 5 dtk hanya menambah trafik HP tanpa informasi
+         baru — jadi dilewati. Kalau stream diam >20 dtk (setengah mati), REST
+         mengambil alih lagi. */
+      if (isCryptoPair &&
+          binanceWs && binanceWs.readyState === 1 &&
+          (Date.now() - (window.__xsWsLastTick || 0) < 20000)) {
+        return;
+      }
+      rtBusy = true;
+      if (isCryptoPair) {
         try {
           const bc = new AbortController();
           const bt = setTimeout(function () { try { bc.abort(); } catch (e) {} }, 4000);
@@ -9737,8 +9760,12 @@ if (document.readyState === 'loading') {
               return;
             }
           }
-        } catch (eB) { /* lanjut ke edge Function di bawah */ }
+        } catch (eB) {
+          /* Binance diblokir ISP: jangan langsung menembak edge tiap 5 dtk. */
+          rtEdgeBackoffUntil = Date.now() + RT_EDGE_BACKOFF_MS;
+        }
       }
+      if (Date.now() < rtEdgeBackoffUntil) return;
       const res = await fetch('/api/market/analyze?quote=1&symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(tf));
       if (res.ok) {
         const d = await res.json();

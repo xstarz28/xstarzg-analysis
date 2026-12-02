@@ -621,6 +621,12 @@ chk('workspace investor dibatasi ke saham dan crypto dengan penjelasan DCA ekspl
   html.includes('id="lblInvDcaHowBody"') &&
   app.includes("var dcaStepLabels = ["));
 
+chk('hemat kuota: tick TradFi 20 dtk, backoff edge, WS Binance menggantikan REST, tab latar tidak hitung ulang',
+  app.includes('const RT_TRADFI_TICK_MS = 20000;') &&
+  app.includes('if (Date.now() < rtEdgeBackoffUntil) return;') &&
+  app.includes('window.__xsWsLastTick') &&
+  app.includes('if (document.hidden) return;\n      lastCandleBucket = curBucket;'));
+
 const screener = R('../public/instrument/screener.js');
 const screenerHtml = R('../public/instrument/index.html');
 chk('jalur cadangan (engine penuh belum termuat) tidak boleh menerbitkan sinyal, tier, atau level entry',
