@@ -876,6 +876,8 @@ export default {
     "fundingNavTitle": "Funding &amp; Carry Monitor — panen funding rate perp tanpa menebak arah harga",
     "footerScreenerTitle": "XStarZG Instrument Screener — instrumen skor tinggi yang lolos gate engine, diperbarui otomatis",
     "footerLegal": "📄 Syarat &amp; Risiko",
+    "riskBookNav": "Risiko Portofolio",
+    "riskBookNavTitle": "Buka Portfolio Risk — kalkulator ukuran posisi, ATR, dan batas risiko 3 posisi / 6R",
     "footerLegalTitle": "Syarat layanan, kebijakan privasi, pengembalian dana, dan pernyataan risiko"
   }
 };

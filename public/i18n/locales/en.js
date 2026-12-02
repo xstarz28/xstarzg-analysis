@@ -877,6 +877,8 @@ export default {
     "fundingNavTitle": "Funding &amp; Carry Monitor — harvest perp funding rates without guessing price direction",
     "footerScreenerTitle": "XStarZG Instrument Screener — high-score instruments that pass the engine gate, updated automatically",
     "footerLegal": "📄 Terms &amp; Risk",
+    "riskBookNav": "Portfolio Risk",
+    "riskBookNavTitle": "Open Portfolio Risk — position size calculator, ATR, and a 3-position / 6R risk limit",
     "footerLegalTitle": "Terms of service, privacy policy, refunds, and risk statement"
   }
 };
