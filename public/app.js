@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.44';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.45';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.44';
+      s.src = '/js/engine-boot.js?v=2027.45';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.44';
+    bootScript.src = '/js/engine-boot.js?v=2027.45';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,7 +1091,7 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
-/* v2027.44: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+/* v2027.45: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
    Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
    ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
    angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
@@ -4002,7 +4002,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.44) ====================
+/* ==================== MORNING DESK NOTE (v2027.45) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6888,8 +6888,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.44',
-        badge: '/assets/favicon.svg?v=2027.44',
+        icon: '/assets/favicon.svg?v=2027.45',
+        badge: '/assets/favicon.svg?v=2027.45',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7267,7 +7267,10 @@ function paPoll() {
 }
 function initPriceAlarmUi() {
   var btn = $id('paAddBtn'), inp = $id('paPriceInput');
-  setTxt('paTitle', paTx('🔔 ALARM HARGA (LEVEL)', '🔔 PRICE ALARM (LEVEL)'));
+  /* Nama pair wajib terlihat di judul: level dari screener bisa masuk ke pair
+     yang berbeda bila deep link gagal (mis. tamu kehabisan kuota), dan level
+     24.742,71 pada PEPE/USDT akan tampak jelas salah sebelum dipasang. */
+  setTxt('paTitle', paTx('🔔 ALARM HARGA (LEVEL)', '🔔 PRICE ALARM (LEVEL)') + (state.symbol ? ' · ' + state.symbol : ''));
   setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.',
     'Rings when price crosses this level in either direction while the terminal is open — a waiting tool, not an order instruction.'));
   if (!btn || !inp) return;
@@ -7282,6 +7285,13 @@ function initPriceAlarmUi() {
         return;
       }
       var ref = (state.symbol && num(state.livePrice, 0) > 0) ? num(state.livePrice) : null;
+      /* Tolak level yang tidak masuk akal untuk pair yang sedang terbuka; tanpa
+         ini level saham bisa tersimpan untuk pair crypto karena deep link gagal. */
+      if (ref && (v > ref * 1.9 || v < ref * 0.1)) {
+        showAlarmToast(paTx('Level tidak cocok dengan pair ini', 'Level does not match this pair'),
+          state.symbol + paTx(': level ', ': level ') + formatPrice(v, state.symbol) + paTx(' terlalu jauh dari harga terakhir ', ' is too far from the last price ') + formatPrice(ref, state.symbol) + paTx('. Pastikan pair-nya benar.', '. Make sure the pair is correct.'));
+        return;
+      }
       var made = paAdd(state.symbol, v, ref);
       if (!made) {
         showAlarmToast(paTx('Alarm tidak ditambahkan', 'Alarm not added'), paTx('Level itu sudah dipantau untuk pair ini.', 'That level is already watched for this pair.'));
@@ -8658,7 +8668,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.44: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.45: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -10894,7 +10904,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.44: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.45: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -10989,7 +10999,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.44: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.45: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
