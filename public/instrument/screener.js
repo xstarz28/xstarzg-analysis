@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.43';
+const ENGINE_VERSION = '2027.44';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -71,7 +71,7 @@ const EN_PHRASES = {
   'Meme coin DEX — live': 'Meme coin DEX — live',
   'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
   'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
-  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Untuk baris snapshot ini kolom Aksi order menulis PASANG ALARM di level entry saat trigger M5 searah — bukan perintah order — atau BELUM ADA ORDER — TUNGGU saat belum. Order hanya dipasang bila terminal (feed broker) menunjukkan M5 siap.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. For these snapshot rows the Order action column prints SET AN ALARM at the entry level when the M5 trigger is aligned — not an order instruction — or NO ORDER YET — WAIT when it is not. Place the order only when the terminal (broker feed) shows M5 ready.',
+  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Untuk baris snapshot ini kolom Aksi order menulis PASANG ALARM di level entry saat trigger M5 searah — bukan perintah order, tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Order hanya dipasang bila terminal (feed broker) menunjukkan M5 siap.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. For these snapshot rows the Order action column prints SET AN ALARM at the entry level when the M5 trigger is aligned — not an order instruction; the link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. Place the order only when the terminal (broker feed) shows M5 ready.',
   'Buka screener penuh & bot sinyal 24/7': 'Open the full screener & 24/7 signal bot',
   '60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.': '60+ instruments across asset classes, M5 triggers, entry/SL/TP levels, a signal journal, and Telegram alerts.',
   'Aktifkan VIP — $29 USDT / 30 hari ↗': 'Activate VIP — $29 USDT / 30 days ↗'
@@ -732,10 +732,16 @@ function planCell(row) {
          Jadi untuk baris snapshot perintahnya BUKAN "pasang order", melainkan
          "pasang alarm di level itu", lalu putuskan di terminal. Level tetap
          ditulis lengkap supaya trader tahu persis angka yang ditunggu. */
+      /* Tautan membawa levelnya ke terminal (&alert=): kolom alarm di terminal
+         langsung terisi, trader tinggal menekan Pasang. Jadi perintah "pasang
+         alarm di 24.742,71" benar-benar bisa dijalankan dalam satu klik. */
       td.innerHTML =
         '<strong style="color:#fbbf24;letter-spacing:.2px;">' +
-        tx('PASANG ALARM DI ' + fmtPrice(m5lv.entry), 'SET AN ALARM AT ' + fmtPrice(m5lv.entry)) + '</strong>' +
-        '<span class="sub">' + tx('snapshot H4, bukan order — entry hanya bila terminal menunjukkan M5 siap', 'H4 snapshot, not an order — enter only when the terminal shows M5 ready') + '</span>' +
+        '<a href="/?symbol=' + encodeURIComponent(row.symbol) + '&tf=M5&alert=' + encodeURIComponent(m5lv.entry) + '" ' +
+        'style="color:#fbbf24;text-decoration:none;border-bottom:1px dotted rgba(251,191,36,.6);" ' +
+        'title="' + tx('Buka terminal dengan level ini sudah terisi, lalu tekan Pasang', 'Open the terminal with this level prefilled, then press Set') + '">' +
+        tx('PASANG ALARM DI ' + fmtPrice(m5lv.entry), 'SET AN ALARM AT ' + fmtPrice(m5lv.entry)) + ' ↗</a></strong>' +
+        '<span class="sub">' + tx('alarm harga di terminal — order hanya bila terminal menunjukkan M5 siap', 'terminal price alarm — order only when the terminal shows M5 ready') + '</span>' +
         '<span class="sub">' + tx('acuan', 'reference') + ': ' + dirWord + ' LIMIT ' + fmtPrice(m5lv.entry) +
         ' · <em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) + '</span>';
     } else {

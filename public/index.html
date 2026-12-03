@@ -8,16 +8,16 @@
     html, body { background-color: #020617; color: #f8fafc; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     .hidden { display: none !important; }
   </style>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2027.43" />
-  <link rel="apple-touch-icon" href="/assets/favicon.svg?v=2027.43" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2027.44" />
+  <link rel="apple-touch-icon" href="/assets/favicon.svg?v=2027.44" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="asset-version" content="0c01ee62e2" />
-  <script src="/js/version-guard.js?v=2027.43"></script>
-  <link rel="stylesheet" href="/styles.css?v=0c01ee62e2" />
+  <meta name="asset-version" content="71fdcf2f4d" />
+  <script src="/js/version-guard.js?v=2027.44"></script>
+  <link rel="stylesheet" href="/styles.css?v=71fdcf2f4d" />
   <!-- SEO & Search Engine Discovery -->
   <meta name="description" content="XStarZG Analysis — Terminal Analisis Kuantitatif, Smart Money Concepts (SMC) & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Komoditas & Saham IDX). Presisi institusional dengan manajemen risiko otomatis." />
   <meta name="keywords" content="XStarZG, XStarZG Analysis, Trading Terminal, Quantitative Analysis, Smart Money Concepts, SMC, ICT Order Block, Fair Value Gap, FVG, Crypto Screener, Forex Signals, XAUUSD, Emas IDR, Saham IDX, Risk Management, Trading Decision Support" />
@@ -70,7 +70,7 @@
         "operatingSystem": "All (Web Browser, Windows, macOS, Linux, Android, iOS)",
         "inLanguage": ["id", "en"],
         "browserRequirements": "Requires JavaScript. Requires HTML5.",
-        "softwareVersion": "2027.43",
+        "softwareVersion": "2027.44",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -515,6 +515,19 @@
           <div id="alarmStatusChip" class="hidden" style="margin-bottom:8px;padding:6px 10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);border-radius:8px;font-size:11px;color:#7dd3fc;display:flex;align-items:center;justify-content:space-between;">
             <span><span id="lblAlarmChipLabel">🔔 Alarm Aktif: Memantau</span> <strong id="alarmMonitoredSym">-</strong></span>
             <span style="font-size:10.5px;color:#38bdf8;cursor:pointer;text-decoration:underline;" id="btnTestAlarmSound">🔊 Tes Bunyi</span>
+          </div>
+          <!-- ALARM HARGA (gaya TradingView): level tunggu, bukan perintah order -->
+          <div id="priceAlarmBox" style="margin-bottom:8px;padding:8px 10px;background:rgba(15,23,42,0.7);border:1px solid rgba(251,191,36,0.35);border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <span id="paTitle" style="font-size:10px;font-weight:800;letter-spacing:0.4px;color:#fbbf24;text-transform:uppercase;">🔔 ALARM HARGA (LEVEL)</span>
+              <span id="paCount" style="font-size:9.5px;color:#94a3b8;white-space:nowrap;">0</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <input id="paPriceInput" type="number" step="any" inputmode="decimal" placeholder="Harga yang ditunggu" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.4);background:#0f172a;color:#f8fafc;font-size:12px;">
+              <button type="button" id="paAddBtn" class="btn-secondary-outline" style="padding:6px 10px;font-size:11.5px;border-color:rgba(251,191,36,0.5);color:#fbbf24;white-space:nowrap;">Pasang</button>
+            </div>
+            <div id="paList" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;"></div>
+            <div id="paHint" style="margin-top:6px;font-size:10px;line-height:1.4;color:#94a3b8;">Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.</div>
           </div>
           <!-- INSTITUTIONAL CONFLUENCE MATRIX (Pro Terminal Style) -->
           <div id="confluenceMatrixBox" style="margin-bottom:10px;padding:8px 10px;background:rgba(15,23,42,0.65);border:1px solid var(--border-subtle);border-radius:10px;">
@@ -1321,7 +1334,7 @@
 
   <!-- ================= PERINGATAN RISIKO PERMANEN (20 bahasa) ================= -->
   <div class="risk-disclaimer-bar" data-i18n="ui.eDisclaimer">⚠️ Bukan nasihat keuangan. Semua keputusan & hasil investasi/trading sepenuhnya tanggung jawabmu sendiri — jangan lupa money management (atur risiko per posisi & disiplin stop-loss).</div>
-  <script defer src="/app.js?v=0c01ee62e2"></script>
-  <script type="module" src="/i18n/boot.js?v=2027.43"></script>
+  <script defer src="/app.js?v=71fdcf2f4d"></script>
+  <script type="module" src="/i18n/boot.js?v=2027.44"></script>
 </body>
 </html>

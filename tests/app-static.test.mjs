@@ -36,10 +36,10 @@ const chk = (n, c) => { if (c) { passed++; } else { failed++; console.log('FAIL:
 // keduanya aman di-cache browser; yang penting URL-nya selalu berversi.
 chk('index.html memakai versi aset ber-hash (styles)', /styles\.css\?v=[a-z0-9]{6,}/i.test(html));
 chk('index.html memuat app.js ber-versi secara defer', /<script defer src="\/app\.js\?v=[a-z0-9]{6,}">/i.test(html));
-chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.43'") && app.includes('ensureQuantEnginesLoaded();'));
-chk('index.html memakai v=2027.43 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027\.43">/.test(html));
-chk('engine-boot import shared v=2027.43 (2x)', /quant-core\.js\?v=2027\.43/.test(boot) && /signal-engine\.js\?v=2027\.43/.test(boot));
-chk('i18n index import locale v=2027.43', /locales\/\$\{currentLang\}\.js\?v=2027\.43/.test(i18nIndex));
+chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.44'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('index.html memakai v=2027.44 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027\.44">/.test(html));
+chk('engine-boot import shared v=2027.44 (2x)', /quant-core\.js\?v=2027\.44/.test(boot) && /signal-engine\.js\?v=2027\.44/.test(boot));
+chk('i18n index import locale v=2027.44', /locales\/\$\{currentLang\}\.js\?v=2027\.44/.test(i18nIndex));
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
 
 // --- Isolasi kalkulator (aturan #3.3) ---
@@ -53,13 +53,13 @@ chk('input kalkulator hanya memicu updateRiskSizing', calcInputBindings.includes
 chk('kalkulator menolak menghitung saat tidak ada sinyal terkunci', app.includes("valCalcLotSize', '--'"));
 
 
-chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.43') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.43'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.44') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.44'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('pemindaian Best TF otomatis dinonaktifkan', /function scheduleBestTfScan\(\) \{\s*return;/.test(app));
 chk('cache candle radar memakai URL stabil tanpa timestamp unik', !/api\/market\/analyze\?symbol=' \+ encodeURIComponent\(symbol\) \+ '&tf=' \+ encodeURIComponent\(tf \|\| 'H1'\) \+ '&_t='/.test(app));
 chk('expanded crypto catalog hanya dimuat saat kategori CRYPTO dipilih', app.includes("if (catSel.value === 'CRYPTO')") && app.includes('lazyLoadCryptoPairs()'));
 
 
-chk('library chart hanya dimuat saat workspace dibuka', !/<script src="\/vendor\/lightweight-charts\.js/.test(html) && app.includes("chartScript.src = '/vendor/lightweight-charts.js?v=2027.43'") && app.includes('ensureChartVendorLoaded();'));
+chk('library chart hanya dimuat saat workspace dibuka', !/<script src="\/vendor\/lightweight-charts\.js/.test(html) && app.includes("chartScript.src = '/vendor/lightweight-charts.js?v=2027.44'") && app.includes('ensureChartVendorLoaded();'));
 
 
 chk('timeframe switch retains last valid chart and cancels prior analysis fetch', (() => { const a = app.indexOf('/* ---- Timeframe bar ---- */'); const b = app.indexOf('/* ---- Tab filter & sort DEX Meme Radar */', a); const block = a >= 0 ? app.slice(a, b > a ? b : a + 2500) : ''; return block.includes('state.tf = tf') && !block.includes('state.candles = []') && app.includes('activeAnalysisController.abort()'); })());
@@ -335,7 +335,7 @@ chk('pindah workspace tidak mengecilkan kanvas chart menjadi 0x0 (chart kosong)'
   app.includes('chartInstance.applyOptions({ width: w, height: h || 470 });') &&
   app.includes("height: chartBox.clientHeight || 470"));
 chk('modul analisis kelompok dimuat lewat engine-boot berversi baru',
-  engineBoot.includes('/js/shared/group-analysis.js?v=2027.43') && engineBoot.includes('window.XSGroup'));
+  engineBoot.includes('/js/shared/group-analysis.js?v=2027.44') && engineBoot.includes('window.XSGroup'));
 /* JURNAL SINYAL REAL-TIME MONITORING MENUJU TP/SL & COTTON M5 FIX */
 chk('jurnal sinyal memantau pergerakan harga real-time menuju TP/SL',
   app.includes('function monitorLiveSignalProgress(') &&
@@ -656,9 +656,21 @@ chk('screener menandai skor TF besar sebagai BIAS untuk SEMUA kelas aset dan men
   screenerHtml.includes('tier-bias'));
 chk('baris snapshot TradFi menyuruh PASANG ALARM + cek terminal, bukan langsung PASANG LIMIT',
   screener.includes("tx('PASANG ALARM DI '") &&
-  screener.includes('H4 snapshot, not an order — enter only when the terminal shows M5 ready') &&
+  screener.includes('terminal price alarm — order only when the terminal shows M5 ready') &&
   screenerHtml.includes('PASANG ALARM di level entry') &&
+  screener.includes('&alert=') &&
   screener.includes("if (isSnapshot) {"));
+chk('alarm harga level (gaya TradingView) ada di terminal: input level, lintasan, kuis kuotasi, dan bukan perintah order',
+  app.includes("var PA_KEY = 'xs_price_alarms_v1';") &&
+  app.includes('function paCheck(symbol, price)') &&
+  app.includes('(ref > lvl && p <= lvl) || (ref < lvl && p >= lvl)') &&
+  app.includes("fetch('/api/market/quotes'") &&
+  app.includes('initPriceAlarmUi()') &&
+  app.includes('paAdd(state.symbol, v, ref)') &&
+  app.includes("var q = new URLSearchParams(location.search);") &&
+  html.includes('id="paPriceInput"') &&
+  html.includes('id="paAddBtn"') &&
+  html.includes('id="paList"'));
 chk('posisi berjalan tidak diumumkan ulang sebagai sinyal baru',
   sentinelScript.includes('const runningLock = cache.slPlusLocks ? cache.slPlusLocks[lockKey] : null;') &&
   sentinelScript.includes('!runningLive && a.signalEligible') && app.includes('BUKAN SINYAL'));

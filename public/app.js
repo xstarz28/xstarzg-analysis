@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.43';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.44';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.43';
+      s.src = '/js/engine-boot.js?v=2027.44';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.43';
+    bootScript.src = '/js/engine-boot.js?v=2027.44';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,7 +1091,7 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
-/* v2027.43: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+/* v2027.44: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
    Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
    ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
    angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
@@ -3538,6 +3538,7 @@ function applyLiveTick(price, changePct, silent) {
   if (!state.candles || !state.candles.length) {
     state.livePrice = price;
     setTxt('hdrLivePrice', formatPrice(price, state.symbol)); // tampilan harga tidak boleh tertinggal
+    try { paCheck(state.symbol, price); } catch (e) {}
     return;
   }
   var step = TF_SECONDS[state.tf] || 3600;
@@ -3559,6 +3560,7 @@ function applyLiveTick(price, changePct, silent) {
   updateMainSeries(bar);
   var prev = num(state.livePrice, price);
   state.livePrice = price;
+  try { paCheck(state.symbol, price); } catch (e) {}
   if (changePct !== undefined && Number.isFinite(Number(changePct))) state.liveChangePct = Number(changePct);
   var el = $id('hdrLivePrice');
   if (el) {
@@ -4000,7 +4002,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.43) ====================
+/* ==================== MORNING DESK NOTE (v2027.44) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6886,8 +6888,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.43',
-        badge: '/assets/favicon.svg?v=2027.43',
+        icon: '/assets/favicon.svg?v=2027.44',
+        badge: '/assets/favicon.svg?v=2027.44',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7097,7 +7099,213 @@ function updateAlarmUi() {
     }
     if (chip) chip.classList.add('hidden');
   }
+  try { initPriceAlarmUi(); } catch (e) {}
 }
+
+/* ==================== 8C. PRICE LEVEL ALARM (gaya TradingView) ====================
+   Lonceng di atas hanya berbunyi untuk SINYAL (skor >= 78 + top-down selaras).
+   Trader sering justru butuh "bangunkan saya kalau harga menyentuh 24.742,71"
+   tanpa menunggu sinyal — itulah perintah PASANG ALARM di screener. Jadi alarm
+   level harga di sini terpisah: pengguna mengetik harga, terminal memantau
+   kuotasi nyata tiap 20 detik, lalu berbunyi saat harga MELINTASI level itu dari
+   arah mana pun. Alarm ini hanya alat tunggu, bukan perintah order: setelah
+   berbunyi trader tetap membuka terminal untuk melihat putusan M5. */
+var PA_KEY = 'xs_price_alarms_v1';
+var PA_TICK_MS = 20000;
+function paIsId() {
+  var lang = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function') ? window.XSI18N.getLanguage() : (navigator.language || 'en');
+  return String(lang || 'en').toLowerCase().indexOf('id') === 0;
+}
+/* Label dipasangkan id/en (bukan 20 berkas locale) supaya tidak ada teks
+   Indonesia yang bocor ke bahasa lain: non-Indonesia selalu mendapat English. */
+function paTx(id, en) { return paIsId() ? id : en; }
+function paLoad() {
+  try {
+    var raw = localStorage.getItem(PA_KEY);
+    var list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).slice(-40);
+  } catch (e) { return []; }
+}
+var priceAlarms = paLoad();
+function paPersist() {
+  try {
+    var keep = priceAlarms.filter(function (a) {
+      return a.status === 'ACTIVE' || (Date.now() - num(a.triggeredAt, 0)) < 3 * 86400000;
+    }).slice(-40);
+    localStorage.setItem(PA_KEY, JSON.stringify(keep));
+  } catch (e) {}
+}
+function paActiveFor(symbol) {
+  var sym = String(symbol || '').toUpperCase();
+  return priceAlarms.filter(function (a) { return a.status === 'ACTIVE' && String(a.symbol).toUpperCase() === sym; });
+}
+function paAdd(symbol, price, refPrice) {
+  var sym = String(symbol || state.symbol || '').toUpperCase();
+  var lvl = num(price, 0);
+  if (!sym || !(lvl > 0)) return null;
+  var dup = priceAlarms.some(function (a) {
+    return a.status === 'ACTIVE' && String(a.symbol).toUpperCase() === sym && Math.abs(num(a.price) - lvl) / lvl < 0.000001;
+  });
+  if (dup) return null;
+  var alarm = {
+    id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    symbol: sym, price: lvl, tf: state.tf || 'H1',
+    refPrice: num(refPrice, 0) || null,
+    status: 'ACTIVE', createdAt: Date.now(), triggeredAt: null, triggeredPrice: null
+  };
+  priceAlarms.push(alarm);
+  paPersist();
+  paRenderList();
+  paPoll();
+  return alarm;
+}
+function paRemove(id) {
+  priceAlarms = priceAlarms.filter(function (a) { return a.id !== id; });
+  paPersist();
+  paRenderList();
+}
+function paFire(alarm, price) {
+  var sym = alarm.symbol;
+  var title = paTx('🔔 ALARM HARGA TERSENTUH: ' + sym, '🔔 PRICE ALARM HIT: ' + sym);
+  var body = (paTx('Harga ', 'Price ') + formatPrice(price, sym) + paTx(' menyentuh level ', ' reached your level ') + formatPrice(alarm.price, sym) +
+    paTx(' — buka terminal sekarang dan lihat putusan M5. Alarm ini bukan perintah order.', ' — open the terminal now and read the M5 verdict. This alarm is not an order instruction.'));
+  triggerAlarmAlert(title, body, sym, alarm.tf);
+  var tg = paTx(
+    '🔔 <b>[ALARM HARGA TERSENTUH — ' + sym + ']</b>\n\nHarga: <b>' + formatPrice(price, sym) + '</b>\nLevel ditunggu: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Buka terminal dan lihat putusan M5 sebelum memasang order.</i>',
+    '🔔 <b>[PRICE ALARM HIT — ' + sym + ']</b>\n\nPrice: <b>' + formatPrice(price, sym) + '</b>\nWatched level: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Open the terminal and read the M5 verdict before placing an order.</i>');
+  try { sendTelegramAlert(tg); } catch (e) {}
+}
+/* Deteksi lintasan (crossing), bukan "jarak <= 0.2%" seperti alarm entry:
+   level 24.742,71 harus berbunyi saat harga benar-benar melewatinya. */
+function paCheck(symbol, price) {
+  var sym = String(symbol || '').toUpperCase();
+  var p = num(price, 0);
+  if (!sym || !(p > 0)) return;
+  var changed = false;
+  priceAlarms.forEach(function (a) {
+    if (a.status !== 'ACTIVE' || String(a.symbol).toUpperCase() !== sym) return;
+    var lvl = num(a.price, 0);
+    if (!(lvl > 0)) return;
+    if (!(num(a.refPrice, 0) > 0)) { a.refPrice = p; changed = true; return; }
+    var ref = num(a.refPrice);
+    var crossed = (ref > lvl && p <= lvl) || (ref < lvl && p >= lvl) || (ref === lvl && p !== lvl);
+    a.refPrice = p;
+    if (!crossed) return;
+    a.status = 'TRIGGERED';
+    a.triggeredAt = Date.now();
+    a.triggeredPrice = p;
+    changed = true;
+    try { paFire(a, p); } catch (e) {}
+  });
+  if (changed) { paPersist(); paRenderList(); }
+}
+function paRenderList() {
+  var box = $id('paList');
+  if (!box) return;
+  var cnt = $id('paCount');
+  var active = priceAlarms.filter(function (a) { return a.status === 'ACTIVE'; }).length;
+  if (cnt) cnt.textContent = active + paTx(' aktif', ' active');
+  box.innerHTML = '';
+  var list = priceAlarms.slice().sort(function (a, b) {
+    if (a.status !== b.status) return a.status === 'ACTIVE' ? -1 : 1;
+    return num(b.createdAt) - num(a.createdAt);
+  });
+  if (!list.length) {
+    var empty = document.createElement('div');
+    empty.style.cssText = 'font-size:10.5px;color:#64748b;';
+    empty.textContent = paTx('Belum ada alarm harga. Ketik level lalu Pasang.', 'No price alarms yet. Type a level, then Set.');
+    box.appendChild(empty);
+    return;
+  }
+  list.forEach(function (a) {
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 6px;border-radius:6px;background:' +
+      (a.status === 'ACTIVE' ? 'rgba(251,191,36,0.10)' : 'rgba(16,185,129,0.12)') + ';border:1px solid ' +
+      (a.status === 'ACTIVE' ? 'rgba(251,191,36,0.35)' : 'rgba(16,185,129,0.4)') + ';';
+    var label = document.createElement('span');
+    label.style.cssText = 'flex:1;min-width:0;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    label.textContent = a.symbol + ' @ ' + formatPrice(a.price, a.symbol) + ' · ' +
+      (a.status === 'ACTIVE' ? paTx('menunggu', 'watching') : paTx('TERPENUHI', 'TRIGGERED'));
+    label.title = a.status === 'ACTIVE'
+      ? paTx('Berbunyi saat harga melintasi level ini (naik atau turun).', 'Rings when price crosses this level in either direction.')
+      : paTx('Tersentuh di ', 'Hit at ') + formatPrice(a.triggeredPrice, a.symbol);
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = '✕';
+    del.title = paTx('Hapus alarm', 'Remove alarm');
+    del.style.cssText = 'background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;padding:0 2px;';
+    del.addEventListener('click', function () { paRemove(a.id); });
+    row.appendChild(label);
+    row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+/* Satu request kuotasi untuk semua simbol yang punya alarm, jadi hemat kuota
+   (endpoint yang sama dengan watchlist terminal). */
+var paPollBusy = false;
+function paPoll() {
+  if (paPollBusy || document.hidden) return;
+  var syms = [];
+  priceAlarms.forEach(function (a) {
+    if (a.status === 'ACTIVE' && syms.indexOf(a.symbol) < 0) syms.push(a.symbol);
+  });
+  if (!syms.length) return;
+  paPollBusy = true;
+  fetch('/api/market/quotes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ symbols: syms.slice(0, 60) })
+  }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
+    paPollBusy = false;
+    if (!d || !d.quotes) return;
+    Object.keys(d.quotes).forEach(function (s) {
+      var q = d.quotes[s];
+      if (q && num(q.price) > 0) paCheck(s, q.price);
+    });
+  }).catch(function () { paPollBusy = false; });
+}
+function initPriceAlarmUi() {
+  var btn = $id('paAddBtn'), inp = $id('paPriceInput');
+  setTxt('paTitle', paTx('🔔 ALARM HARGA (LEVEL)', '🔔 PRICE ALARM (LEVEL)'));
+  setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.',
+    'Rings when price crosses this level in either direction while the terminal is open — a waiting tool, not an order instruction.'));
+  if (!btn || !inp) return;
+  if (inp) inp.placeholder = paTx('Harga yang ditunggu', 'Price to watch');
+  if (!btn.__paWired) {
+    btn.__paWired = true;
+    btn.textContent = paTx('Pasang', 'Set');
+    btn.addEventListener('click', function () {
+      var v = num(inp.value, 0);
+      if (!(v > 0)) {
+        showAlarmToast(paTx('Harga belum diisi', 'No price entered'), paTx('Ketik level harga yang ingin ditunggu dulu.', 'Type the price level you want to watch first.'));
+        return;
+      }
+      var ref = (state.symbol && num(state.livePrice, 0) > 0) ? num(state.livePrice) : null;
+      var made = paAdd(state.symbol, v, ref);
+      if (!made) {
+        showAlarmToast(paTx('Alarm tidak ditambahkan', 'Alarm not added'), paTx('Level itu sudah dipantau untuk pair ini.', 'That level is already watched for this pair.'));
+        return;
+      }
+      inp.value = '';
+      showAlarmToast(paTx('🔔 Alarm dipasang', '🔔 Alarm set'),
+        state.symbol + ' @ ' + formatPrice(v, state.symbol) + paTx(' — berbunyi saat harga melintasi level ini.', ' — rings when price crosses this level.'));
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') btn.click(); });
+  }
+  /* Deep link dari screener: /?symbol=UNTR.JK&alert=24742.71 */
+  try {
+    var q = new URLSearchParams(location.search);
+    var deep = num(q.get('alert'), 0);
+    if (deep > 0 && !inp.value) {
+      inp.value = String(deep);
+      inp.focus();
+    }
+  } catch (e) {}
+  paRenderList();
+}
+setInterval(paPoll, PA_TICK_MS);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) paPoll(); });
 
 /* Alarm lonceng juga dicatat ke cloud agar bot cloud tetap memantaunya walau
    dashboard/browser sudah ditutup. Catatan jujur: jadwal bot bergantung pada
@@ -8450,7 +8658,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.43: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.44: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -8894,6 +9102,7 @@ function bindUiEvents() {
     playAlertChime();
     showAlarmToast('🔊 TES SUARA ALARM', 'Denting lonceng institusional aktif & jernih. Begitu sinyal [' + (alarmState.symbol || state.symbol || 'GRAM/USDT') + '] terbuka, suara ini akan berbunyi.');
   });
+  try { initPriceAlarmUi(); } catch (e) {}
   /* ---- Signal Journal search & SL+ alerts ---- */
   var inpJnlSearch = $id('inpJournalSearch');
   if (inpJnlSearch) {
@@ -10685,7 +10894,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.43: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.44: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -10780,7 +10989,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.43: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.44: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
