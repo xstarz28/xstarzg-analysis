@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.48';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.49';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.48';
+      s.src = '/js/engine-boot.js?v=2027.49';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.48';
+    bootScript.src = '/js/engine-boot.js?v=2027.49';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,7 +1091,7 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
-/* v2027.48: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+/* v2027.49: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
    Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
    ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
    angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
@@ -1105,6 +1105,26 @@ function catalogTotals(cat) {
     if (k && Object.prototype.hasOwnProperty.call(out, k)) out[k]++;
   }
   return out;
+}
+/* Satu kalimat yang menyatakan apa yang dihitung: katalog KURASI, plus berapa
+   pair spot Binance yang sudah ditemukan lewat pencarian live. Tanpa ini angka
+   225 terlihat seperti "hanya segitu" padahal pencarian bebas tersedia. */
+function universeNoteText(c) {
+  var isId = (function () { try { return String((window.XSI18N && XSI18N.getLanguage && XSI18N.getLanguage()) || navigator.language || 'en').toLowerCase().indexOf('id') === 0; } catch (e) { return false; } })();
+  var dyn = 0;
+  try {
+    var list = (QC && QC.DEFAULT_INSTRUMENTS) || [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].isDynamic) dyn++;
+  } catch (e) {}
+  var txt = isId
+    ? c.total + ' instrumen kurasi (' + c.crypto + ' crypto) — pair lain bisa dicari bebas dengan mengetik simbolnya, mis. WIF/USDT atau HYPE/USDT.'
+    : c.total + ' curated instruments (' + c.crypto + ' crypto) — any other pair can be searched by symbol, e.g. WIF/USDT or HYPE/USDT.';
+  if (dyn > 0) {
+    txt += isId
+      ? ' ' + dyn + ' pair spot Binance sudah terdaftar dari pencarian live.'
+      : ' ' + dyn + ' Binance spot pairs are already registered from live search.';
+  }
+  return txt;
 }
 function updateLandingCounts() {
   try {
@@ -1120,11 +1140,13 @@ function updateLandingCounts() {
     if (!c.total) return;
     if (elTotal) elTotal.textContent = String(c.total);
     if (elCrypto) elCrypto.textContent = String(c.crypto);
+    var elNote = $id('heroUniverseNote');
+    if (elNote) elNote.textContent = universeNoteText(c);
     if (elBadge) {
       elBadge.textContent = fillTpl(T('ui.catalogTotal', '{n} instrumen'), { n: c.total });
       elBadge.title = fillTpl(T('ui.catalogBreakdown', '{total} instrumen aktif: {crypto} crypto · {forex} forex · {metals} logam · {commodities} komoditas · {stocks} saham'), {
         total: c.total, crypto: c.crypto, forex: c.forex, metals: c.metals, commodities: c.commodities, stocks: c.stocks
-      });
+      }) + ' · ' + universeNoteText(c);
     }
   } catch (e) {}
 }
@@ -1155,7 +1177,10 @@ function lazyLoadCryptoPairs() {
             added++;
           }
         }
-        if (added > 0) renderInstrumentCatalog();
+        if (added > 0) {
+          renderInstrumentCatalog();
+          try { updateLandingCounts(); } catch (e) {}
+        }
       })
       .catch(function () {});
   } catch (e) {}
@@ -2775,7 +2800,7 @@ function renderGroupAnalysisInto(containerId, group, dex) {
           anForGroup = Object.assign({}, anForGroup, {
             fundamentalCot: Object.assign({}, fcG, {
               upcomingCatalyst: nxG.ev.title + ' • ' + newsWibTime(nxG.ev.ts) + ' WIB • ' + nxG.ev.impact,
-              macroDriver: (nxG.imp.dir > 0 ? '▲' : '▼') + ' ~' + nxG.imp.pct + '% • ' +
+              macroDriver: (nxG.imp.dir > 0 ? '▲' : '▼') + ' ' + nxG.imp.pct + '/100 ' + (isId ? 'skor bias' : 'bias score') + ' • ' +
                 (isId ? 'arah dampak dari kalender ekonomi (heuristik judul, bukan probabilitas)' : 'calendar impact direction (headline heuristic, not a probability)')
             })
           });
@@ -4002,7 +4027,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.48) ====================
+/* ==================== MORNING DESK NOTE (v2027.49) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -4171,10 +4196,24 @@ function deskMeasuredSentiment() {
   };
 }
 function deskChip(sym, dir, pct, color) {
-  // Angka pada chip = kekuatan bias heuristik dari jadwal/rilis, BUKAN probabilitas
-  // kejadian. Diberi tooltip supaya tidak dibaca sebagai peluang statistik.
-  return '<span title="Bias arah heuristik, bukan probabilitas" style="display:inline-block;font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);color:' +
-    (color || (dir > 0 ? '#34d399' : '#fb7185')) + ';margin:2px 4px 0 0;font-weight:700;">' + escH(sym) + ' ' + (dir > 0 ? '▲' : '▼') + (pct ? ' ~' + pct + '%' : '') + '</span>';
+  /* Angka pada chip = SKOR BIAS 0-100 hasil heuristik judul & dampak agenda,
+     BUKAN probabilitas kejadian dan BUKAN persentase pergerakan harga. Dulu
+     ditulis "~76%" sehingga pembaca wajar mengira harga akan anjlok 76%; sekarang
+     ditulis "76/100" dengan tooltip yang menyatakan artinya. */
+  var isId = deskLang() === 'id';
+  var tip = isId
+    ? 'Skor bias arah 0-100 dari judul & dampak agenda kalender (heuristik) — bukan peluang statistik dan bukan % pergerakan harga'
+    : 'Directional bias score 0-100 from the calendar headline & impact (heuristic) — not a probability and not a price move percentage';
+  return '<span title="' + tip + '" style="display:inline-block;font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);color:' +
+    (color || (dir > 0 ? '#34d399' : '#fb7185')) + ';margin:2px 4px 0 0;font-weight:700;">' + escH(sym) + ' ' + (dir > 0 ? '▲' : '▼') + (pct ? ' <b>' + pct + '</b>/100' : '') + '</span>';
+}
+function deskBiasLegend() {
+  var isId = deskLang() === 'id';
+  return '<div style="font-size:10px;color:#94a3b8;line-height:1.45;margin:0 0 5px;">' +
+    (isId
+      ? 'Angka <b>x/100</b> = skor bias arah dari judul &amp; dampak agenda kalender (heuristik), bukan peluang statistik dan bukan persentase pergerakan harga.'
+      : 'The <b>x/100</b> figure is a directional bias score from the calendar headline &amp; impact (heuristic), not a probability and not a percentage price move.') +
+    '</div>';
 }
 function deskBlock(title, body, accent) {
   return '<div style="background:rgba(15,23,42,0.65);border:1px solid ' + (accent || 'rgba(51,65,85,0.6)') + ';border-radius:10px;padding:10px 11px;min-width:0;">' +
@@ -4186,7 +4225,8 @@ function deskCatalystValue(symbol, fallbackTxt) {
   if (!nx) return localizeEngineString(fallbackTxt || '-');
   var vol = newsVolProfile(nx.ev.impact);
   return escH(nx.ev.title) + ' • ' + newsWibTime(nx.ev.ts) + ' WIB • ' + escH(nx.ev.impact) +
-    ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ~' + nx.imp.pct + '% • ~' + vol.mult + '× ATR';
+    ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
+    ' • ~' + vol.mult + '× ATR';
 }
 function deskCatalystNote(symbol, fallbackTxt) {
   var nx = newsNextForSymbol(symbol, 72);
@@ -4213,6 +4253,7 @@ function renderDeskNote() {
   if (!agenda.length) {
     agendaBody = '<span style="color:#94a3b8;">' + T('ui.deskAgendaNone', 'No mapped agenda for today — showing the next catalysts.') + '</span>';
   } else {
+    agendaBody += deskBiasLegend();
     agenda.forEach(function (ev) {
       var impCol = ev.impact === 'HIGH' ? '#f43f5e' : ev.impact === 'MEDIUM' ? '#f59e0b' : '#64748b';
       var chips = '';
@@ -4240,7 +4281,7 @@ function renderDeskNote() {
   var board = newsBiasBoard(evs, 24);
   var up = board.filter(function (b) { return b.score > 0; }).slice(0, 5);
   var down = board.filter(function (b) { return b.score < 0; }).slice(0, 5);
-  var consBody = '';
+  var consBody = curr.length || board.length ? deskBiasLegend() : '';
   if (!curr.length && !board.length) {
     consBody = '<span style="color:#94a3b8;">' + T('ui.deskConsensusNone', 'No directional consensus yet — wait for the release.') + '</span>';
   } else {
@@ -4532,7 +4573,7 @@ function renderNewsPanel() {
     for (var k = 0; k < list.length; k++) {
       var im = list[k];
       chips += '<button type="button" class="btn-news-sym" data-sym="' + escH(im.sym) + '" title="Buka grafik ' + escH(im.sym) + '" style="font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.6);color:' + (im.dir > 0 ? '#34d399' : '#fb7185') + ';cursor:pointer;font-weight:700;">'
-        + escH(im.sym) + ' ' + (im.dir > 0 ? '▲' : '▼') + ' ~' + im.pct + '%</button>';
+        + escH(im.sym) + ' ' + (im.dir > 0 ? '▲' : '▼') + ' ' + im.pct + '/100</button>';
     }
     var isEn = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function' && window.XSI18N.getLanguage() !== 'id');
     var brokerAlert = ev.impact === 'HIGH'
@@ -6888,8 +6929,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.48',
-        badge: '/assets/favicon.svg?v=2027.48',
+        icon: '/assets/favicon.svg?v=2027.49',
+        badge: '/assets/favicon.svg?v=2027.49',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8702,7 +8743,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.48: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.49: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -10938,7 +10979,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.48: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.49: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -11033,7 +11074,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.48: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.49: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),

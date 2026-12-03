@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.48';
+const ENGINE_VERSION = '2027.49';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -159,7 +159,9 @@ let CATALOG_TOTAL = 0;
 function renderCatalogTotal() {
   const node = el('pillUniverse');
   if (!node) return;
-  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (CATALOG_TOTAL || '—') + '</b> ' + tx('instrumen', 'instruments');
+  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (CATALOG_TOTAL || '—') + '</b> ' + tx('instrumen kurasi', 'curated instruments');
+  node.title = tx('Katalog inti screener (kurasi). Pair spot Binance dipindai langsung di tabel crypto, dan pair lain bisa dianalisis di terminal dengan mengetik simbolnya.',
+    'The screener core catalog (curated). Binance spot pairs are scanned directly in the crypto table, and any other pair can be analysed in the terminal by typing its symbol.');
 }
 renderCatalogTotal();
 import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
