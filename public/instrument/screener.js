@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.41';
+const ENGINE_VERSION = '2027.42';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -149,6 +149,23 @@ const TIER_CLASS = { ELITE: 'tier-elite', PRO: 'tier-pro' };
 /* ------------------------------- utilitas -------------------------------- */
 
 const el = id => document.getElementById(id);
+
+/* Jumlah instrumen katalog — SUMBER YANG SAMA dengan terminal (quant-core.js),
+   bukan angka karangan. Dulu halaman ini dan beranda menulis "700+", padahal
+   katalog bawaan hanya 225 instrumen (75 crypto + 28 forex + 10 logam +
+   16 komoditas + 96 saham). Bila daftar pair Binance tambahan termuat, angka di
+   terminal ikut naik; di sini yang ditampilkan adalah ukuran katalog inti. */
+let CATALOG_TOTAL = 0;
+function renderCatalogTotal() {
+  const node = el('pillUniverse');
+  if (!node) return;
+  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (CATALOG_TOTAL || '—') + '</b> ' + tx('instrumen', 'instruments');
+}
+renderCatalogTotal();
+import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
+  CATALOG_TOTAL = Array.isArray(m.DEFAULT_INSTRUMENTS) ? m.DEFAULT_INSTRUMENTS.length : 0;
+  renderCatalogTotal();
+}).catch(() => {});
 
 function fmtNum(value, digits) {
   if (value === null || value === undefined || !isFinite(value)) return '—';

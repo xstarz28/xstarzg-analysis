@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.41';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.42';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.41';
+      s.src = '/js/engine-boot.js?v=2027.42';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.41';
+    bootScript.src = '/js/engine-boot.js?v=2027.42';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,18 +1091,41 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
+/* v2027.42: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+   Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
+   ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
+   angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
+   jumlah nyata currentCatalog(). Bila daftar pair Binance tambahan sudah dimuat,
+   angkanya ikut naik sendiri — tidak ada lagi angka karangan. */
+function catalogTotals(cat) {
+  cat = cat || [];
+  var out = { total: cat.length, crypto: 0, forex: 0, metals: 0, commodities: 0, stocks: 0 };
+  for (var i = 0; i < cat.length; i++) {
+    var k = cat[i] && cat[i].assetClass;
+    if (k && Object.prototype.hasOwnProperty.call(out, k)) out[k]++;
+  }
+  return out;
+}
 function updateLandingCounts() {
   try {
     var elTotal = $id('heroTotalInstruments');
-    if (!elTotal) return;
-    var cat = currentCatalog();
-    if (!cat || !cat.length) return;
-    var cryptoN = 0;
-    for (var i = 0; i < cat.length; i++) if (cat[i].assetClass === 'crypto') cryptoN++;
-    var floor10 = function (v) { return Math.floor(v / 10) * 10; };
-    elTotal.textContent = floor10(cat.length) + '+';
     var elCrypto = $id('heroCryptoCount');
-    if (elCrypto) elCrypto.textContent = cryptoN > 75 ? floor10(cryptoN) + '+' : '500+';
+    var elBadge = $id('catalogTotalBadge');
+    /* FALLBACK_CATALOG hanya 12 baris untuk tampilan darurat sebelum mesin dimuat.
+       Jangan pernah menulis angka itu sebagai "total instrumen": biarkan angka
+       statis 225 di HTML sampai katalog nyata (QC.DEFAULT_INSTRUMENTS) tersedia. */
+    var realCatalog = (QC && QC.DEFAULT_INSTRUMENTS && QC.DEFAULT_INSTRUMENTS.length) ? QC.DEFAULT_INSTRUMENTS : null;
+    if (!realCatalog) return;
+    var c = catalogTotals(realCatalog);
+    if (!c.total) return;
+    if (elTotal) elTotal.textContent = String(c.total);
+    if (elCrypto) elCrypto.textContent = String(c.crypto);
+    if (elBadge) {
+      elBadge.textContent = fillTpl(T('ui.catalogTotal', '{n} instrumen'), { n: c.total });
+      elBadge.title = fillTpl(T('ui.catalogBreakdown', '{total} instrumen aktif: {crypto} crypto · {forex} forex · {metals} logam · {commodities} komoditas · {stocks} saham'), {
+        total: c.total, crypto: c.crypto, forex: c.forex, metals: c.metals, commodities: c.commodities, stocks: c.stocks
+      });
+    }
   } catch (e) {}
 }
 function lazyLoadCryptoPairs() {
@@ -3977,7 +4000,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.41) ====================
+/* ==================== MORNING DESK NOTE (v2027.42) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6863,8 +6886,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.41',
-        badge: '/assets/favicon.svg?v=2027.41',
+        icon: '/assets/favicon.svg?v=2027.42',
+        badge: '/assets/favicon.svg?v=2027.42',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8346,7 +8369,7 @@ function ensureQuotaFor(symbol) {
     if (gm) gm.classList.remove('hidden');
   } else {
     var reason = $id('vipModalReasonText');
-    if (reason) reason.textContent = T('ui.quotaFull', 'Kuota {limit} instrumen akun FREE Anda sudah penuh ({list}). Upgrade VIP $29 USDT untuk membuka seluruh 700+ instrumen tanpa batas.').replace('{limit}', limit).replace('{list}', unlocked.join(', '));
+    if (reason) reason.textContent = T('ui.quotaFull', 'Kuota {limit} instrumen akun FREE Anda sudah penuh ({list}). Upgrade VIP $29 USDT untuk membuka seluruh 225 instrumen tanpa batas.').replace('{limit}', limit).replace('{list}', unlocked.join(', '));
     var pm = $id('paymentModal');
     if (pm) pm.classList.remove('hidden');
   }
@@ -8427,7 +8450,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.41: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.42: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -8607,7 +8630,7 @@ function bindVipFlow() {
     });
   });
   bind('btnRenewVipFromBanner', function () {
-    open(T('ui.vipRenewReason', 'Renew your VIP license so your access to 700+ instruments is not interrupted.'));
+    open(T('ui.vipRenewReason', 'Renew your VIP license so your access to 225 instruments is not interrupted.'));
   });
   var osm = $id('ownerSubscribersModal');
   bind('btnOpenOwnerSubscribers', function () {
@@ -9274,7 +9297,7 @@ function bindUiEvents() {
       closeTelegramVipModal();
       var pm = $id('paymentModal');
       var r = $id('vipModalReasonText');
-      if (r) r.textContent = 'Tingkatkan akun ke VIP Pro untuk membuka bot notifikasi Telegram 24/7 di HP serta akses tanpa batas ke seluruh 700+ instrumen.';
+      if (r) r.textContent = 'Tingkatkan akun ke VIP Pro untuk membuka bot notifikasi Telegram 24/7 di HP serta akses tanpa batas ke seluruh 225 instrumen.';
       if (pm) pm.classList.remove('hidden');
       try { hydrateVipInvoice(); } catch (e) {}
     });
@@ -10662,7 +10685,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.41: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.42: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -10757,7 +10780,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.41: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.42: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
