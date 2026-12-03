@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.45';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.46';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.45';
+      s.src = '/js/engine-boot.js?v=2027.46';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.45';
+    bootScript.src = '/js/engine-boot.js?v=2027.46';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,7 +1091,7 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
-/* v2027.45: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+/* v2027.46: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
    Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
    ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
    angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
@@ -4002,7 +4002,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.45) ====================
+/* ==================== MORNING DESK NOTE (v2027.46) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6888,8 +6888,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.45',
-        badge: '/assets/favicon.svg?v=2027.45',
+        icon: '/assets/favicon.svg?v=2027.46',
+        badge: '/assets/favicon.svg?v=2027.46',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7157,7 +7157,7 @@ function paAdd(symbol, price, refPrice) {
   priceAlarms.push(alarm);
   paPersist();
   paRenderList();
-  paPoll();
+  paPoll(true);
   return alarm;
 }
 function paRemove(id) {
@@ -7244,8 +7244,15 @@ function paRenderList() {
 /* Satu request kuotasi untuk semua simbol yang punya alarm, jadi hemat kuota
    (endpoint yang sama dengan watchlist terminal). */
 var paPollBusy = false;
-function paPoll() {
-  if (paPollBusy || document.hidden) return;
+var paLastPollAt = 0;
+function paPoll(force) {
+  if (paPollBusy) return;
+  /* Tab latar tetap dipantau (lebih lambat, 55 dtk) supaya alarm harga tidak
+     mati begitu trader berpindah tab/aplikasi. Tab yang benar-benar ditutup
+     tetap menghentikan alarm — itu batas jujur dari alarm sisi-browser ini. */
+  var gap = document.hidden ? 55000 : 15000;
+  if (!force && Date.now() - paLastPollAt < gap) return;
+  paLastPollAt = Date.now();
   var syms = [];
   priceAlarms.forEach(function (a) {
     if (a.status === 'ACTIVE' && syms.indexOf(a.symbol) < 0) syms.push(a.symbol);
@@ -7271,8 +7278,8 @@ function initPriceAlarmUi() {
      yang berbeda bila deep link gagal (mis. tamu kehabisan kuota), dan level
      24.742,71 pada PEPE/USDT akan tampak jelas salah sebelum dipasang. */
   setTxt('paTitle', paTx('🔔 ALARM HARGA (LEVEL)', '🔔 PRICE ALARM (LEVEL)') + (state.symbol ? ' · ' + state.symbol : ''));
-  setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.',
-    'Rings when price crosses this level in either direction while the terminal is open — a waiting tool, not an order instruction.'));
+  setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal masih terbuka, termasuk saat tab di latar belakang — alat tunggu, bukan perintah order.',
+    'Rings when price crosses this level in either direction while the terminal is still open, including a backgrounded tab — a waiting tool, not an order instruction.'));
   if (!btn || !inp) return;
   if (inp) inp.placeholder = paTx('Harga yang ditunggu', 'Price to watch');
   if (!btn.__paWired) {
@@ -7315,7 +7322,7 @@ function initPriceAlarmUi() {
   paRenderList();
 }
 setInterval(paPoll, PA_TICK_MS);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) paPoll(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) paPoll(true); });
 
 /* Alarm lonceng juga dicatat ke cloud agar bot cloud tetap memantaunya walau
    dashboard/browser sudah ditutup. Catatan jujur: jadwal bot bergantung pada
@@ -8668,7 +8675,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.45: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.46: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -10904,7 +10911,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.45: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.46: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -10999,7 +11006,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.45: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.46: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
