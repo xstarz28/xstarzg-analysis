@@ -592,20 +592,25 @@ export function buildInstitutionalLevels(dir, ctx) {
       .filter(v => typeof v === 'number' && Number.isFinite(v) && v > minTargetBase + 0.05 * a).sort((x, y) => x - y);
     const p1 = pool.find(v => (v - entry) / r >= minTp1R);
     tp1 = p1 ? p1 : minTargetBase + Math.max(minTp1R * r, tp1Pad * r);
-    const p2 = pool.find(v => (v - entry) / r >= rrMin2 && v > tp1 + 0.1 * r);
-    tp2 = p2 ? p2 : Math.max(tp1 + Math.max(0.5 * r, (rrMin2 - minTp1R) * r), minTargetBase + rrMin2 * r);
-    const p3 = pool.filter(v => v > tp2 + 0.1 * r).pop();
-    tp3 = p3 ? p3 : Math.max(tp2 + 0.8 * r, minTargetBase + distPoint * r);
+    /* TP2/TP3 wajib benar-benar TERPISAH, bukan hanya lebih tinggi 0.1R: dua kolam
+       likuiditas yang berdekatan (mis. 70,41 lalu 70,36 pada SHORT) dulu lolos
+       sebagai TP1/TP2 sehingga target 1 dan 2 praktis sama. Jarak minimum: 0.5R. */
+    const p2 = pool.find(v => (v - entry) / r >= rrMin2);
+    tp2 = p2 && p2 - tp1 >= 0.5 * r
+      ? p2
+      : Math.max(tp1 + Math.max(0.5 * r, (rrMin2 - minTp1R) * r), minTargetBase + rrMin2 * r);
+    const p3 = pool.filter(v => v > tp2).pop();
+    tp3 = p3 && p3 - tp2 >= 0.8 * r ? p3 : Math.max(tp2 + 0.8 * r, minTargetBase + distPoint * r);
     // Garansi mutlak urutan matematis: max(entry, ctx.price) < tp1 < tp2 < tp3
     const floor1 = Math.max(entry, ctx.price);
     if (tp1 <= floor1) tp1 = floor1 + Math.max(tp1Pad * r, 0.4 * a);
-    if (tp2 <= tp1) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
-    if (tp3 <= tp2) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
+    if (tp2 <= tp1 + 0.5 * r) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
+    if (tp3 <= tp2 + 0.8 * r) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
     // Garansi R:R SCALP minimum 1:2 (TP1 >= 2.0R)
     if (brainMode === 'SCALP' && (tp1 - entry) / r < 2.0) {
       tp1 = entry + 2.0 * r;
-      if (tp2 <= tp1) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
-      if (tp3 <= tp2) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
+      if (tp2 <= tp1 + 0.5 * r) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
+      if (tp3 <= tp2 + 0.8 * r) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
     }
     return { dir, entry, sl, tp1, tp2, tp3, rrRatio: brainMode === 'SCALP' ? ((tp1 - entry) / r) : ((tp2 - entry) / r) };
   }
@@ -625,20 +630,23 @@ export function buildInstitutionalLevels(dir, ctx) {
     .filter(v => typeof v === 'number' && Number.isFinite(v) && v < maxTargetBase - 0.05 * a && v > 0).sort((x, y) => y - x);
   const p1 = pool.find(v => (entry - v) / r >= minTp1R);
   tp1 = p1 ? p1 : maxTargetBase - Math.max(minTp1R * r, tp1Pad * r);
-  const p2 = pool.find(v => (entry - v) / r >= rrMin2 && v < tp1 - 0.1 * r);
-  tp2 = p2 ? p2 : Math.min(tp1 - Math.max(0.5 * r, (rrMin2 - minTp1R) * r), maxTargetBase - rrMin2 * r);
-  const p3 = pool.filter(v => v < tp2 - 0.1 * r && v > 0).pop();
-  tp3 = p3 ? p3 : Math.min(tp2 - 0.8 * r, maxTargetBase - distPoint * r);
+  /* Cermin LONG: TP2 minimal 0.5R di bawah TP1, TP3 minimal 0.8R di bawah TP2. */
+  const p2 = pool.find(v => (entry - v) / r >= rrMin2);
+  tp2 = p2 && tp1 - p2 >= 0.5 * r
+    ? p2
+    : Math.min(tp1 - Math.max(0.5 * r, (rrMin2 - minTp1R) * r), maxTargetBase - rrMin2 * r);
+  const p3 = pool.filter(v => v < tp2 && v > 0).pop();
+  tp3 = p3 && tp2 - p3 >= 0.8 * r ? p3 : Math.min(tp2 - 0.8 * r, maxTargetBase - distPoint * r);
   // Garansi mutlak urutan matematis: min(entry, ctx.price) > tp1 > tp2 > tp3 > 0
   const ceiling1 = Math.min(entry, ctx.price);
   if (tp1 >= ceiling1) tp1 = ceiling1 - Math.max(tp1Pad * r, 0.4 * a);
-  if (tp2 >= tp1) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
-  if (tp3 >= tp2) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
+  if (tp2 >= tp1 - 0.5 * r) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
+  if (tp3 >= tp2 - 0.8 * r) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
   // Garansi R:R SCALP minimum 1:2 (TP1 >= 2.0R)
   if (brainMode === 'SCALP' && (entry - tp1) / r < 2.0) {
     tp1 = entry - 2.0 * r;
-    if (tp2 >= tp1) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
-    if (tp3 >= tp2) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
+    if (tp2 >= tp1 - 0.5 * r) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
+    if (tp3 >= tp2 - 0.8 * r) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
   }
   if (tp3 <= 0) tp3 = Math.max(entry * 0.1, tp2 * 0.95);
   return { dir, entry, sl, tp1, tp2, tp3, rrRatio: brainMode === 'SCALP' ? ((entry - tp1) / r) : ((entry - tp2) / r) };

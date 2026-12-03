@@ -100,6 +100,38 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('SHORT TP turun berurutan', S.tp1 > S.tp2 && S.tp2 > S.tp3 && S.entry > S.tp1);
 }
 
+/* Regresi SOL/USDT: TP1 70,41 dan TP2 70,36 hanya 0,05 terpisah (0,3R) karena
+   dua kolam likuiditas berdekatan dipakai apa adanya. TP1/TP2/TP3 wajib terpisah
+   minimal 0,5R / 0,8R — kalau struktur terlalu rapat, pakai jarak R minimum. */
+{
+  const sol = {
+    price: 71.0933, atr: 0.1333, poc: null,
+    impulseLow: 68.57, impulseHigh: 71.2,
+    recentLow: 70.41, val: 70.36, s1: 68.57, s2: null,
+    eqLow: null, prevSessLow: null, oldLow: null, pdl: null, pwl: null,
+    bullOb: null, bearOb: null, bullFvg: null, bearFvg: null
+  };
+  const S = SE.buildInstitutionalLevels('SHORT', sol);
+  const rS = S.sl - S.entry;
+  chk('SOL/USDT SHORT: entry & SL sesuai feed (71,12 / 71,28)', Math.abs(S.entry - 71.12) < 0.01 && Math.abs(S.sl - 71.28) < 0.01);
+  chk('SOL/USDT SHORT: TP2 tidak lagi menempel TP1 (jarak >= 0,5R)', S.tp1 - S.tp2 >= 0.5 * rS - 1e-9);
+  chk('SOL/USDT SHORT: TP3 minimal 0,8R di bawah TP2', S.tp2 - S.tp3 >= 0.8 * rS - 1e-9);
+  chk('SOL/USDT SHORT: TP1 yang 4,4R tidak boleh dilabeli 1,5R', (S.entry - S.tp1) / rS > 2.5);
+
+  /* Cermin LONG dengan struktur rapat di atas entry. */
+  const longCtx = {
+    price: 100, atr: 1, poc: null,
+    impulseLow: 98, impulseHigh: 104,
+    recentHigh: 108.8, vah: 108.9, r1: 110, r2: null,
+    t1Sup: null, eqHigh: null, prevSessHigh: null, oldHigh: null, pdh: null, pwh: null,
+    bullOb: { top: 99.4, bottom: 98.8 }, bearOb: null, bullFvg: null, bearFvg: null
+  };
+  const L = SE.buildInstitutionalLevels('LONG', longCtx);
+  const rL = L.entry - L.sl;
+  chk('LONG struktur rapat: TP2 minimal 0,5R di atas TP1', L.tp2 - L.tp1 >= 0.5 * rL - 1e-9);
+  chk('LONG struktur rapat: TP3 minimal 0,8R di atas TP2', L.tp3 - L.tp2 >= 0.8 * rL - 1e-9);
+}
+
 /* v2026.51 Dual-Brain: SCALP memakai risiko TP1-berat (target mikro); SNIPER SNIPER struktural */
 {
   const ctxS = {

@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.53';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.54';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.53';
+      s.src = '/js/engine-boot.js?v=2027.54';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.53';
+    bootScript.src = '/js/engine-boot.js?v=2027.54';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3241,9 +3241,19 @@ function renderPanels(a) {
   if (window.__calcWidget && window.__calcWidget.elBalance && !isEst) {
     try { window.__calcWidget.setLevelsFromSignal({ entry: L.entry, stopLoss: L.sl }); } catch (e) {}
   }
-  setTxt('valTP1', isEst ? '--' : formatPrice(L.tp1, a.symbol));
-  setTxt('valTP2', isEst ? '--' : formatPrice(L.tp2, a.symbol));
-  setTxt('valTP3', isEst ? '--' : formatPrice(L.tp3, a.symbol));
+  /* Label TP dulu mencetak "(1.5R)", "(2.5R)", "(4.0R)" secara statis, padahal
+     levelnya datang dari kolam likuiditas struktural: pada SOL/USDT TP1 70,41 dan
+     TP2 70,36 yang hanya 0,05 (0,3R) terpisah tetap dilabeli 1,5R dan 2,5R. Sekarang
+     R per target dihitung dari level yang benar-benar ditampilkan, bukan dikarang. */
+  var riskUnit = Math.abs(num(L.sl) - num(L.entry));
+  var tpR = function (level) {
+    var lv = num(level);
+    if (!(riskUnit > 0) || !(lv > 0)) return '';
+    return ' · ' + (Math.abs(lv - num(L.entry)) / riskUnit).toFixed(1) + 'R';
+  };
+  setTxt('valTP1', isEst ? '--' : formatPrice(L.tp1, a.symbol) + tpR(L.tp1));
+  setTxt('valTP2', isEst ? '--' : formatPrice(L.tp2, a.symbol) + tpR(L.tp2));
+  setTxt('valTP3', isEst ? '--' : formatPrice(L.tp3, a.symbol) + tpR(L.tp3));
   if (L.fib && L.fib.retracement && L.fib.extension) {
     setTxt('valFibo500', formatPrice(L.fib.retracement.r500, a.symbol));
     setTxt('valFibo618', formatPrice(L.fib.retracement.r618, a.symbol));
@@ -6929,8 +6939,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.53',
-        badge: '/assets/favicon.svg?v=2027.53',
+        icon: '/assets/favicon.svg?v=2027.54',
+        badge: '/assets/favicon.svg?v=2027.54',
         requireInteraction: true
       });
       n.onclick = function () {
