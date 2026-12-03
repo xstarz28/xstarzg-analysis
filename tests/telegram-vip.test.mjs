@@ -307,6 +307,53 @@ await asyncTest('manual chat ID link saves subscriber and dispatches confirmatio
   }
 });
 
+await asyncTest('manual chat ID that never started the bot is rejected honestly (chat not found)', async () => {
+  const mockDb = new MockD1();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('api.telegram.org')) {
+      if (url.includes('/sendMessage')) {
+        return new Response(JSON.stringify({ ok: false, error_code: 400, description: 'Bad Request: chat not found' }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }
+    return originalFetch(url, options);
+  };
+
+  try {
+    const env = {
+      DB: mockDb,
+      TELEGRAM_BOT_TOKEN: '12345678:TEST_TOKEN',
+      TELEGRAM_BOT_USERNAME: 'xstarzg_vip_bot',
+      JWT_SECRET: 'test_jwt_secret_123'
+    };
+
+    const vipToken = await signJwt({
+      email: 'new_vip@pro.com',
+      tier: 'VIP',
+      vipUntil: Date.now() + 86400000 * 30
+    }, env.JWT_SECRET);
+
+    const req = new Request('https://xstarzg.com/api/notify/telegram-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${vipToken}` },
+      body: JSON.stringify({ chatId: '7434103403' })
+    });
+
+    const res = await handleLink({ request: req, env });
+    assert.strictEqual(res.status, 400);
+    const data = await res.json();
+    assert.strictEqual(data.ok, false);
+    assert.strictEqual(data.errorCode, 'BOT_NOT_STARTED');
+    assert.strictEqual(data.botLink, 'https://t.me/xstarzg_vip_bot');
+    // Jangan simpan subscriber yang tidak bisa dikirimi pesan: itulah yang dulu
+    // membuat UI menulis "Connected" padahal bot menjawab chat not found.
+    assert.strictEqual(mockDb.tables.telegram_subscribers.get('7434103403'), undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 // 3. /api/notify/telegram-webhook test
 await asyncTest('telegram-webhook blocks strangers with ⛔ Akses Ditolak', async () => {
   const mockDb = new MockD1();

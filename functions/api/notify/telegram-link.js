@@ -49,6 +49,38 @@ async function setSystemSetting(env, key, value) {
   }
 }
 
+/* Telegram melarang bot mengirim pesan pertama ke akun yang belum pernah
+   memulai percakapan. Penolakan itu datang sebagai "chat not found" /
+   "bot was blocked" / "user is deactivated" — semuanya berarti: penerima harus
+   membuka bot dan menekan START dulu. Diterjemahkan ke kode yang bisa dipakai UI. */
+function telegramTargetError(description, botUsername) {
+  const desc = String(description || '');
+  const botLink = botUsername ? `https://t.me/${botUsername}` : null;
+  if (/chat not found|peer_id_invalid|bot was blocked|user is deactivated|bot can't initiate|chat_id is empty/i.test(desc)) {
+    return {
+      errorCode: 'BOT_NOT_STARTED',
+      botLink,
+      error: 'Telegram refused this chat: the bot has never been started from that account. Open the bot, press START (or send /start), then connect again.'
+    };
+  }
+  return { errorCode: 'TELEGRAM_REJECTED', botLink, error: desc || 'Telegram rejected the message.' };
+}
+
+async function sendTelegramHtml(token, chatId, text) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' })
+    });
+    const data = await res.json().catch(() => null);
+    if (data && data.ok) return { ok: true };
+    return { ok: false, description: (data && data.description) || ('HTTP ' + res.status) };
+  } catch (e) {
+    return { ok: false, description: e.message };
+  }
+}
+
 async function secretFingerprint(secret) {
   const value = String(secret || '');
   if (!value) return 'none';
@@ -389,9 +421,9 @@ export async function onRequest(context) {
           const tData = await tRes.json();
           if (tData && tData.ok) {
             return Response.json({ ok: true, message: 'Pesan tes berhasil dikirim ke Telegram Anda!' }, { status: 200, headers: CORS });
-          } else {
-            return Response.json({ ok: false, error: (tData && tData.description) || 'Gagal mengirim pesan ke Telegram.' }, { status: 400, headers: CORS });
           }
+          const rejected = telegramTargetError((tData && tData.description) || ('HTTP ' + tRes.status), botUsername);
+          return Response.json({ ok: false, ...rejected }, { status: 400, headers: CORS });
         } catch (err) {
           return Response.json({ ok: false, error: err.message }, { status: 500, headers: CORS });
         }
@@ -445,6 +477,28 @@ export async function onRequest(context) {
       const vipUntil = isOwner ? 9999999999999 : (d1Until || user.vipUntil || 0);
       const clientLang = (body.lang || '').slice(0, 5).toLowerCase() === 'id' ? 'id' : 'en';
 
+      /* Verifikasi nyata ke Telegram SEBELUM menyimpan apa pun. Dulu baris
+         subscriber disimpan dan UI langsung menulis "Connected", padahal
+         sendMessage-nya gagal "chat not found" karena akun itu belum pernah
+         menekan START di bot resmi — pengguna VIP baru lalu mengira sistemnya
+         rusak. Sekarang: kirim dulu, simpan hanya bila Telegram menerimanya. */
+      const activeBotToken = botToken || (env && env.TELEGRAM_BOT_TOKEN);
+      const cleanToken = activeBotToken ? String(activeBotToken).trim().replace(/^bot/i, '') : '';
+      let delivered = false;
+      if (cleanToken) {
+        const welcomeText = `👑 <b>SELAMAT! AKUN TELEGRAM ANDA BERHASIL TERHUBUNG</b>\n\n` +
+          `Email: <b>${user.email}</b>\n` +
+          `Hak Akses: <b>${tier} MEMBER</b>\n` +
+          `Status: <b>✅ AKTIF 24/7</b>\n\n` +
+          `Notifikasi Sinyal Skor Besar Institusional (≥ 75%) dan Live SL+ 0-Risk Alert akan otomatis berdering di sini tanpa perlu membuka website!`;
+        const sent = await sendTelegramHtml(cleanToken, chatId, welcomeText);
+        if (!sent.ok) {
+          const rejected = telegramTargetError(sent.description, botUsername);
+          return Response.json({ ok: false, ...rejected }, { status: 400, headers: CORS });
+        }
+        delivered = true;
+      }
+
       if (env && env.DB) {
         try {
           await env.DB.prepare(`
@@ -491,32 +545,15 @@ export async function onRequest(context) {
         }
       }
 
-      // Kirim pesan sambutan langsung ke Telegram pengguna jika bot token terpasang
-      const activeBotToken = botToken || (env && env.TELEGRAM_BOT_TOKEN);
-      if (activeBotToken) {
-        try {
-          const cleanToken = String(activeBotToken).trim().replace(/^bot/i, '');
-          await fetch(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: `👑 <b>SELAMAT! AKUN TELEGRAM ANDA BERHASIL TERHUBUNG</b>\n\n` +
-                `Email: <b>${user.email}</b>\n` +
-                `Hak Akses: <b>${tier} MEMBER</b>\n` +
-                `Status: <b>✅ AKTIF 24/7</b>\n\n` +
-                `Notifikasi Sinyal Skor Besar Institusional (≥ 75%) dan Live SL+ 0-Risk Alert akan otomatis berdering di sini tanpa perlu membuka website!`,
-              parse_mode: 'HTML'
-            })
-          });
-        } catch (e) {}
-      }
-
       return Response.json({
         ok: true,
         isLinked: true,
         chatId,
-        message: 'Akun Telegram VIP berhasil dihubungkan!'
+        delivered,
+        verified: delivered,
+        message: delivered
+          ? 'Akun Telegram VIP berhasil dihubungkan dan sudah menerima pesan sambutan.'
+          : 'Akun Telegram VIP tersimpan, tetapi token bot belum terpasang sehingga pengiriman belum bisa diverifikasi.'
       }, { status: 200, headers: CORS });
     } catch (err) {
       return Response.json({ ok: false, error: err.message }, { status: 500, headers: CORS });

@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.55';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.56';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.55';
+      s.src = '/js/engine-boot.js?v=2027.56';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.55';
+    bootScript.src = '/js/engine-boot.js?v=2027.56';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -6950,8 +6950,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.55',
-        badge: '/assets/favicon.svg?v=2027.55',
+        icon: '/assets/favicon.svg?v=2027.56',
+        badge: '/assets/favicon.svg?v=2027.56',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7838,15 +7838,15 @@ function updateTelegramUi() {
   if (chkSwing) chkSwing.checked = telegramConfig.horizons ? (telegramConfig.horizons.swing !== false) : true;
 }
 
-function formatTelegramError(rawErr) {
+function formatTelegramError(rawErr, errorCode) {
   var err = String(rawErr || '');
   var curLang = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function') ? window.XSI18N.getLanguage() : (navigator.language || 'en-US');
   var isEn = curLang !== 'id';
 
-  if (/chat not found/i.test(err)) {
+  if (errorCode === 'BOT_NOT_STARTED' || /chat not found/i.test(err)) {
     return isEn ?
-      'Chat ID not found! Ensure you opened your bot in Telegram and clicked START, and your Chat ID from @userinfobot is correct.' :
-      'Chat ID tidak ditemukan! Pastikan Anda sudah membuka bot Anda di Telegram dan klik tombol START, serta Chat ID dari @userinfobot sudah benar.';
+      'This Telegram account has never started the official bot, so Telegram refuses its first message (chat not found). Press “Open Bot in Telegram & Press START” above, send /start once, then connect the ID again — or press Send Test Message.' :
+      'Akun Telegram ini belum pernah memulai bot resmi, jadi Telegram menolak pesan pertama (chat not found). Tekan tombol “Buka Bot di Telegram & Tekan START” di atas, kirim /start sekali, lalu hubungkan ID-nya lagi — atau tekan Kirim Pesan Tes.';
   }
   if (/unauthorized/i.test(err)) {
     return isEn ?
@@ -9644,7 +9644,10 @@ function bindUiEvents() {
         }).then(function (r) {
           return r.json().then(function (d) {
             if (!r.ok || !d.ok) {
-              throw new Error((d && (d.error || d.message)) || ('HTTP ' + r.status));
+              var linkErr = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status));
+              linkErr.code = d && d.errorCode;
+              linkErr.botLink = d && d.botLink;
+              throw linkErr;
             }
             return d;
           });
@@ -9660,7 +9663,13 @@ function bindUiEvents() {
       }).catch(function (e) {
         if (msgTgUidStatus) {
           msgTgUidStatus.style.color = '#f43f5e';
-          msgTgUidStatus.textContent = fillTpl(T('ui.tgFailedGeneric', '❌ Failed: {err}'), { err: e.message || '-' });
+          msgTgUidStatus.textContent = '❌ ' + formatTelegramError(e.message, e.code);
+        }
+        /* Bot belum pernah dimulai: jangan biarkan tombol di atas mati, arahkan
+           ke bot resmi supaya pengguna bisa menekan START lalu mencoba lagi. */
+        if (e && e.code === 'BOT_NOT_STARTED' && e.botLink && linkStart) {
+          currentDeepLinkUrl = currentDeepLinkUrl || e.botLink;
+          linkStart.href = currentDeepLinkUrl;
         }
       }).finally(function () {
         btnSaveTgUid.disabled = false;
@@ -9687,7 +9696,11 @@ function bindUiEvents() {
           body: JSON.stringify({ action: 'test_ping', chatId: cid })
         }).then(function (r) {
           return r.json().then(function (d) {
-            if (!r.ok || !d.ok) throw new Error((d && (d.error || d.message)) || T('ui.tgSendFailed', 'Failed to send the message.'));
+            if (!r.ok || !d.ok) {
+              var pingErr = new Error((d && (d.error || d.message)) || T('ui.tgSendFailed', 'Failed to send the message.'));
+              pingErr.code = d && d.errorCode;
+              throw pingErr;
+            }
             return d;
           });
         });
@@ -9704,7 +9717,7 @@ function bindUiEvents() {
       }).catch(function (err) {
         if (msgTestPing) {
           msgTestPing.style.color = '#f43f5e';
-          msgTestPing.textContent = '❌ ' + err.message;
+          msgTestPing.textContent = '❌ ' + formatTelegramError(err.message, err.code);
         }
       }).finally(function () {
         btnTestPing.disabled = false;
