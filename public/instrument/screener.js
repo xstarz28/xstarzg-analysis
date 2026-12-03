@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.42';
+const ENGINE_VERSION = '2027.43';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -71,7 +71,7 @@ const EN_PHRASES = {
   'Meme coin DEX — live': 'Meme coin DEX — live',
   'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
   'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
-  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Kolom Aksi order menulis PASANG BUY/SELL LIMIT di level entry saat trigger M5 searah, atau BELUM ADA ORDER — TUNGGU saat belum — konfirmasi ulang di terminal sebelum memasang order.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. The Order action column prints PLACE BUY/SELL LIMIT at the entry level when the M5 trigger is aligned, or NO ORDER YET — WAIT when it is not — reconfirm in the terminal before placing an order.',
+  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Untuk baris snapshot ini kolom Aksi order menulis PASANG ALARM di level entry saat trigger M5 searah — bukan perintah order — atau BELUM ADA ORDER — TUNGGU saat belum. Order hanya dipasang bila terminal (feed broker) menunjukkan M5 siap.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. For these snapshot rows the Order action column prints SET AN ALARM at the entry level when the M5 trigger is aligned — not an order instruction — or NO ORDER YET — WAIT when it is not. Place the order only when the terminal (broker feed) shows M5 ready.',
   'Buka screener penuh & bot sinyal 24/7': 'Open the full screener & 24/7 signal bot',
   '60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.': '60+ instruments across asset classes, M5 triggers, entry/SL/TP levels, a signal journal, and Telegram alerts.',
   'Aktifkan VIP — $29 USDT / 30 hari ↗': 'Activate VIP — $29 USDT / 30 days ↗'
@@ -724,12 +724,27 @@ function planCell(row) {
   const dirWord = row.direction === 'LONG' ? 'BUY' : 'SELL';
   const isSnapshot = row.assetClass !== 'CRYPTO';
   if (m5lv && isFinite(m5lv.entry)) {
-    td.innerHTML =
-      '<strong style="color:#34d399;letter-spacing:.2px;">' +
-      tx('PASANG ' + dirWord + ' LIMIT', 'PLACE ' + dirWord + ' LIMIT') + '</strong> @ ' + fmtPrice(m5lv.entry) +
-      '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
-      ' · ' + tx('antrian limit, bukan market', 'pending limit, not market') + '</span>' +
-      (isSnapshot ? '<span class="sub">' + tx('dari snapshot — konfirmasi ulang di terminal', 'from the snapshot — reconfirm in the terminal') + '</span>' : '');
+    if (isSnapshot) {
+      /* TradFi row = snapshot H4 yang dibangun tiap 15 menit dan dihitung dari feed
+         Yahoo, sedangkan keputusan entry resmi datang dari feed broker di terminal.
+         Kasus nyata UNTR.JK: snapshot menulis PASANG BUY LIMIT sementara terminal
+         masih WATCH (M5/M1 berbalik) — order dari snapshot bisa jadi pisau jatuh.
+         Jadi untuk baris snapshot perintahnya BUKAN "pasang order", melainkan
+         "pasang alarm di level itu", lalu putuskan di terminal. Level tetap
+         ditulis lengkap supaya trader tahu persis angka yang ditunggu. */
+      td.innerHTML =
+        '<strong style="color:#fbbf24;letter-spacing:.2px;">' +
+        tx('PASANG ALARM DI ' + fmtPrice(m5lv.entry), 'SET AN ALARM AT ' + fmtPrice(m5lv.entry)) + '</strong>' +
+        '<span class="sub">' + tx('snapshot H4, bukan order — entry hanya bila terminal menunjukkan M5 siap', 'H4 snapshot, not an order — enter only when the terminal shows M5 ready') + '</span>' +
+        '<span class="sub">' + tx('acuan', 'reference') + ': ' + dirWord + ' LIMIT ' + fmtPrice(m5lv.entry) +
+        ' · <em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) + '</span>';
+    } else {
+      td.innerHTML =
+        '<strong style="color:#34d399;letter-spacing:.2px;">' +
+        tx('PASANG ' + dirWord + ' LIMIT', 'PLACE ' + dirWord + ' LIMIT') + '</strong> @ ' + fmtPrice(m5lv.entry) +
+        '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
+        ' · ' + tx('antrian limit, bukan market', 'pending limit, not market') + '</span>';
+    }
   } else {
     const why = m5
       ? 'M5 ' + (m5.direction || '—') + (m5.score != null ? ' ' + m5.score + '/100' : '')
