@@ -11,7 +11,7 @@
   /* Penjaga boot dipasang PALING AWAL: logika versi di bawah boleh berhenti lebih
      awal (versi perangkat sudah cocok), dan dulu itu membuat penjaga tidak pernah aktif. */
   scheduleBootWatchdog();
-  /* v2027.46: penanda versi di URL. Ini pengaman anti-loop saat localStorage DAN
+  /* v2027.47: penanda versi di URL. Ini pengaman anti-loop saat localStorage DAN
      sessionStorage diblokir (mode privat/kebijakan cookie ketat): dulu setiap muat
      ulang menganggap versi belum cocok, membersihkan cache, lalu memuat ulang lagi —
      tab berputar tanpa henti, jendela jadi berat, dan dashboard tidak pernah tampil. */
@@ -77,7 +77,7 @@
   /* Penjaga boot: app.js menyiapkan window.state di baris pertama. Kalau setelah
      12 detik state masih tidak ada, bundle utama gagal dimuat (aset 404 karena
      HTML lama dari cache, service worker macet, atau jaringan putus).
-     v2027.46: state yang ADA juga belum tentu berarti layar tergambar. Bila tidak
+     v2027.47: state yang ADA juga belum tentu berarti layar tergambar. Bila tidak
      ada satu pun layar nyata yang terlihat (muka, gerbang login, atau workspace),
      pengguna hanya melihat halaman gelap tanpa keterangan. Sekarang kondisi itu
      ikut dilaporkan dengan tombol pemulihan yang sama. */

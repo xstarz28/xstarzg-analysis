@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.46';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.47';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.46';
+      s.src = '/js/engine-boot.js?v=2027.47';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.46';
+    bootScript.src = '/js/engine-boot.js?v=2027.47';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1091,7 +1091,7 @@ function renderInstrumentCatalog(query) {
 }
 // Isi angka JUJUR di hero landing berdasar isi katalog nyata (tidak pernah dilebih-lebihkan).
 // Setelah feed Binance termuat penuh, jumlah crypto otomatis naik ke angka real-nya.
-/* v2027.46: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
+/* v2027.47: angka instrumen HARUS persis, bukan dibulatkan untuk terlihat besar.
    Dulu hero menulis 700+ (hasil pembulatan ke bawah + "+") dan label kategori
    ikut mengklaim 700+, padahal katalog bawaan hanya 225 instrumen. Sekarang satu
    angka yang sama dipakai di beranda, bar instrumen terminal, dan screener:
@@ -4002,7 +4002,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.46) ====================
+/* ==================== MORNING DESK NOTE (v2027.47) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6888,8 +6888,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.46',
-        badge: '/assets/favicon.svg?v=2027.46',
+        icon: '/assets/favicon.svg?v=2027.47',
+        badge: '/assets/favicon.svg?v=2027.47',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7152,6 +7152,7 @@ function paAdd(symbol, price, refPrice) {
     id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
     symbol: sym, price: lvl, tf: state.tf || 'H1',
     refPrice: num(refPrice, 0) || null,
+    lastPriceAt: num(refPrice, 0) ? Date.now() : null,
     status: 'ACTIVE', createdAt: Date.now(), triggeredAt: null, triggeredPrice: null
   };
   priceAlarms.push(alarm);
@@ -7187,6 +7188,7 @@ function paCheck(symbol, price) {
     if (a.status !== 'ACTIVE' || String(a.symbol).toUpperCase() !== sym) return;
     var lvl = num(a.price, 0);
     if (!(lvl > 0)) return;
+    a.lastPriceAt = Date.now();
     if (!(num(a.refPrice, 0) > 0)) { a.refPrice = p; changed = true; return; }
     var ref = num(a.refPrice);
     var crossed = (ref > lvl && p <= lvl) || (ref < lvl && p >= lvl) || (ref === lvl && p !== lvl);
@@ -7225,8 +7227,14 @@ function paRenderList() {
       (a.status === 'ACTIVE' ? 'rgba(251,191,36,0.35)' : 'rgba(16,185,129,0.4)') + ';';
     var label = document.createElement('span');
     label.style.cssText = 'flex:1;min-width:0;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    /* Alarm yang sumber harganya tidak tersedia tidak boleh tampak "menunggu"
+       selamanya tanpa penjelasan — itu alarm palsu. Setelah 10 menit tanpa
+       kuotasi, barisnya menyatakan tidak terpantau. */
+    var stale = a.status === 'ACTIVE' && (!a.lastPriceAt || (Date.now() - num(a.lastPriceAt, 0)) > 600000);
     label.textContent = a.symbol + ' @ ' + formatPrice(a.price, a.symbol) + ' · ' +
-      (a.status === 'ACTIVE' ? paTx('menunggu', 'watching') : paTx('TERPENUHI', 'TRIGGERED'));
+      (a.status === 'ACTIVE'
+        ? (stale ? paTx('harga tidak terpantau', 'no price feed') : paTx('menunggu', 'watching'))
+        : paTx('TERPENUHI', 'TRIGGERED'));
     label.title = a.status === 'ACTIVE'
       ? paTx('Berbunyi saat harga melintasi level ini (naik atau turun).', 'Rings when price crosses this level in either direction.')
       : paTx('Tersentuh di ', 'Hit at ') + formatPrice(a.triggeredPrice, a.symbol);
@@ -7265,12 +7273,28 @@ function paPoll(force) {
     body: JSON.stringify({ symbols: syms.slice(0, 60) })
   }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (d) {
     paPollBusy = false;
-    if (!d || !d.quotes) return;
-    Object.keys(d.quotes).forEach(function (s) {
-      var q = d.quotes[s];
+    var quotes = (d && d.quotes) || {};
+    Object.keys(quotes).forEach(function (s) {
+      var q = quotes[s];
       if (q && num(q.price) > 0) paCheck(s, q.price);
     });
+    /* Sebagian pair (terutama altcoin kecil) tidak ada di sumber kuotasi server.
+       Tanpa cadangan ini alarmnya diam tanpa sebab, jadi harga crypto diambil
+       langsung dari feed publik yang sama dengan chart live. */
+    syms.filter(function (s) { return !(quotes[s] && num(quotes[s].price) > 0); })
+      .slice(0, 5)
+      .forEach(function (s) {
+        paCryptoPrice(s).then(function (p) { if (p > 0) paCheck(s, p); });
+      });
   }).catch(function () { paPollBusy = false; });
+}
+function paCryptoPrice(sym) {
+  var m = /^([A-Z0-9]{2,12})\/USDT$/.exec(String(sym || '').toUpperCase());
+  if (!m) return Promise.resolve(0);
+  return fetch('https://data-api.binance.vision/api/v3/ticker/price?symbol=' + m[1] + 'USDT', { cache: 'no-store' })
+    .then(function (r) { return r && r.ok ? r.json() : null; })
+    .then(function (d) { return num(d && d.price, 0); })
+    .catch(function () { return 0; });
 }
 function initPriceAlarmUi() {
   var btn = $id('paAddBtn'), inp = $id('paPriceInput');
@@ -8675,7 +8699,7 @@ function enterWorkspace() {
           return;
         }
         if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
-        /* v2027.46: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+        /* v2027.47: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
            Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
            tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
            keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
@@ -10911,7 +10935,7 @@ if (document.readyState === 'loading') {
     return true;
   }
 
-  /* v2027.46: script Google TIDAK BOLEH menggantung tanpa batas.
+  /* v2027.47: script Google TIDAK BOLEH menggantung tanpa batas.
      Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
      tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
      (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
@@ -11006,7 +11030,7 @@ if (document.readyState === 'loading') {
       });
   }
 
-  /* v2027.46: mulai Google Sign-In SETELAH event `load`.
+  /* v2027.47: mulai Google Sign-In SETELAH event `load`.
      Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
      menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
      terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
