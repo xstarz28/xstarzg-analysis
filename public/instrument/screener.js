@@ -1041,7 +1041,10 @@ function renderCex() {
           ' · <em>SL</em> ' + fmtPrice(h.sl) + ' · <em>TP1</em> ' + fmtPrice(h.tp1) +
           (h.publishedAt ? ' · ' + tx('tayang ' + wibTime(h.publishedAt) + ' WIB', 'shown ' + wibTime(h.publishedAt) + ' WIB') : '') + '</span>'
         : '') +
-      '<span class="sub" style="color:' + st.color + ';">' + st.text + '</span>';
+      '<span class="sub" style="color:' + st.color + ';">' + st.text + '</span>' +
+      (h.entry
+        ? '<span class="sub">' + tx('status dinilai dari harga tutup H1 tiap siklus — bukan wick', 'status is judged from the H1 close each cycle — not wicks') + '</span>'
+        : '');
     td.appendChild(detailLink(h.symbol));
     tr.appendChild(td);
     body.appendChild(tr);
