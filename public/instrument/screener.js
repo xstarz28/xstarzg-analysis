@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.56';
+const ENGINE_VERSION = '2027.57';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -67,7 +67,7 @@ const EN_PHRASES = {
   'Teaser publik': 'Public teaser',
   'Skor & arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.': 'H1 score & direction only, computed in your browser straight from Binance Vision. The full list (60+ instruments), M5 triggers, entry levels, the journal, and the Telegram bot are for VIP members only.',
   'Crypto CEX — live': 'Crypto CEX — live',
-  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG BUY/SELL LIMIT beserta SL/TP saat trigger siap, atau BELUM ADA ORDER — TUNGGU saat belum. Angka M5 memakai tangga TF yang sama seperti terminal, tetapi feed-nya Binance (terminal memakai feed broker aktif), jadi selisih kecil mungkin terjadi.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints PLACE BUY/SELL LIMIT with SL/TP when the trigger is ready, or NO ORDER YET — WAIT when it is not. M5 numbers use the same TF ladder as the terminal, but the feed is Binance (the terminal uses your active broker feed), so small differences can occur.',
+  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG ALARM DI <level> saat trigger siap — itu radar, bukan order; tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Level yang sudah tayang lalu keluar daftar tetap tampil 24 jam sebagai DIBATALKAN beserta alasannya, levelnya, dan apakah level itu belum tersentuh, sudah tersentuh, kena SL, atau kena TP1. Order hanya dipasang bila terminal menunjukkan M5 siap.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints SET AN ALARM AT <level> when the trigger is ready — that is radar, not an order; its link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. A level that was shown and then left the list stays visible for 24 hours as CANCELLED with its reason, its levels, and whether that level was never reached, was reached, hit SL, or hit TP1. Place the order only when the terminal shows M5 ready.',
   'Meme coin DEX — live': 'Meme coin DEX — live',
   'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
   'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
@@ -785,11 +785,22 @@ function planCell(row) {
         '<span class="sub">' + tx('acuan', 'reference') + ': ' + dirWord + ' LIMIT ' + fmtPrice(m5lv.entry) +
         ' · <em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) + '</span>';
     } else {
+      /* CEX juga radar, bukan order. Baris ini dihitung ulang tiap 15 detik
+         (skor, konsensus, trigger M5), jadi level yang tayang bisa berubah atau
+         keluar daftar pada siklus berikutnya. Dulu kolom ini menulis "PASANG
+         SELL LIMIT" sehingga pembaca memasang order dari angka yang belum tentu
+         bertahan semenit, lalu bingung saat barisnya hilang. Sekarang perintahnya
+         sama dengan baris snapshot: pasang ALARM di level itu, putuskan di
+         terminal saat harga datang. */
       td.innerHTML =
-        '<strong style="color:#34d399;letter-spacing:.2px;">' +
-        tx('PASANG ' + dirWord + ' LIMIT', 'PLACE ' + dirWord + ' LIMIT') + '</strong> @ ' + fmtPrice(m5lv.entry) +
-        '<span class="sub"><em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) +
-        ' · ' + tx('antrian limit, bukan market', 'pending limit, not market') + '</span>';
+        '<strong style="color:#fbbf24;letter-spacing:.2px;">' +
+        '<a href="/?symbol=' + encodeURIComponent(row.symbol) + '&tf=M5&alert=' + encodeURIComponent(m5lv.entry) + '" ' +
+        'style="color:#fbbf24;text-decoration:none;border-bottom:1px dotted rgba(251,191,36,.6);" ' +
+        'title="' + tx('Buka terminal dengan level ini sudah terisi, lalu tekan Pasang', 'Open the terminal with this level prefilled, then press Set') + '">' +
+        tx('PASANG ALARM DI ' + fmtPrice(m5lv.entry), 'SET AN ALARM AT ' + fmtPrice(m5lv.entry)) + ' ↗</a></strong>' +
+        '<span class="sub">' + tx('alarm harga di terminal — bukan order', 'terminal price alarm — not an order') + '</span>' +
+        '<span class="sub">' + tx('acuan', 'reference') + ': ' + dirWord + ' LIMIT ' + fmtPrice(m5lv.entry) +
+        ' · <em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) + '</span>';
     }
   } else {
     const why = m5
@@ -805,6 +816,40 @@ function planCell(row) {
   }
   td.appendChild(detailLink(row.symbol));
   return td;
+}
+
+/* Kenapa baris ini keluar daftar? Dibaca dari kondisi siklus terakhir, bukan
+   ditebak: skor di bawah ambang, konsensus TF turun, atau gate engine (veto /
+   top-down) menolak. */
+function leaveReason(row) {
+  if (!row) return tx('data instrumen gagal dianalisis pada siklus ini', 'instrument data failed to analyse this cycle');
+  if (isFinite(row.score) && row.score < CFG.minScore) {
+    return tx('skor turun ke ' + row.score + ' (ambang ' + CFG.minScore + ')', 'score fell to ' + row.score + ' (gate ' + CFG.minScore + ')');
+  }
+  if (row.agreement !== null && row.agreement !== undefined && row.agreement < CFG.minAgreement) {
+    return tx('konsensus TF turun ke ' + Math.round(row.agreement) + '% (minimal ' + CFG.minAgreement + '%)', 'TF consensus fell to ' + Math.round(row.agreement) + '% (minimum ' + CFG.minAgreement + '%)');
+  }
+  return tx('gate engine tidak lagi lolos (veto / top-down tidak searah)', 'the engine gate is no longer met (veto / top-down not aligned)');
+}
+
+/* Nasib level yang tadi tayang: belum tersentuh, tersentuh tapi belum SL/TP1,
+   atau sudah kena SL / TP1. Diisi dari harga siklus berikutnya, jadi pertanyaan
+   "limit saya kena lalu kena SL?" dijawab angkanya, bukan cuma "hilang". */
+function planStatusText(h) {
+  if (!h || !h.entry) {
+    return { color: '#94a3b8', text: tx('tidak ada level yang sempat tayang — tidak ada yang bisa terisi', 'no level was ever shown — nothing could be filled') };
+  }
+  const at = wibTime(h.touchedAt || h.publishedAt || h.ts);
+  if (h.outcome === 'SL') {
+    return { color: '#fb7185', text: tx('entry tersentuh ' + at + ' WIB lalu SL kena sebelum TP1 — rencana ini KALAH', 'entry was reached ' + at + ' WIB and SL hit before TP1 — this plan LOST') };
+  }
+  if (h.outcome === 'TP1') {
+    return { color: '#34d399', text: tx('entry tersentuh ' + at + ' WIB lalu TP1 kena', 'entry was reached ' + at + ' WIB and TP1 hit') };
+  }
+  if (h.touchedAt) {
+    return { color: '#fbbf24', text: tx('entry tersentuh ' + at + ' WIB, belum SL/TP1', 'entry was reached ' + at + ' WIB, neither SL nor TP1 yet') };
+  }
+  return { color: '#94a3b8', text: tx('entry belum tersentuh — limit tidak jadi terisi', 'entry never reached — the limit was never filled') };
 }
 
 function renderCex() {
@@ -823,17 +868,59 @@ function renderCex() {
 
   /* Riwayat 24 jam (sama seperti TradFi): simbol yang kemarin lolos lalu hari ini
      tidak, dulu HILANG tanpa jejak — persis yang membuat SOL/USDT terlihat "sinyal
-     palsu yang dihapus". Sekarang barisnya tetap tampil sebagai KELUAR DAFTAR. */
+     palsu yang dihapus". Sekarang barisnya tetap tampil sebagai DIBATALKAN,
+     lengkap dengan alasan keluar, level yang tadi tayang, dan nasib level itu. */
   const hist = loadHist();
   const nowTs = Date.now();
   Object.keys(hist).forEach(k => { if (nowTs - Number(hist[k].ts || 0) > 24 * 3600e3) delete hist[k]; });
+  const liveBySym = {};
+  all.forEach(r => { liveBySym[r.symbol] = r; });
   const seen = {};
   passRows.forEach(r => {
     seen[r.symbol] = true;
+    const prev = hist[r.symbol] || {};
+    /* Episode baru = simbol ini sebelumnya keluar daftar (punya reason). Dalam
+       satu episode, rencana PERTAMA yang tayang dibekukan: baris riwayat harus
+       menunjuk level yang benar-benar dilihat pengguna, bukan level siklus
+       terakhir yang tidak pernah dia pasang. */
+    const base = prev.reason ? null : prev;
+    const m5lv = r.m5 && r.m5.ready && r.m5.levels ? r.m5.levels : null;
+    let entry = null, sl = null, tp1 = null, publishedAt = 0, touchedAt = 0, outcome = null;
+    if (m5lv && !(base && base.entry)) {
+      entry = m5lv.entry; sl = m5lv.sl; tp1 = m5lv.tp1; publishedAt = nowTs;
+    } else if (base && base.entry) {
+      entry = base.entry; sl = base.sl; tp1 = base.tp1;
+      publishedAt = base.publishedAt || 0; touchedAt = base.touchedAt || 0; outcome = base.outcome || null;
+    }
     hist[r.symbol] = {
       score: r.score, dir: r.direction, tier: r.tier, name: r.name,
-      assetClass: 'CRYPTO', timeframe: 'H1', ts: nowTs
+      assetClass: 'CRYPTO', timeframe: 'H1', ts: nowTs,
+      entry, sl, tp1, publishedAt, touchedAt, outcome, reason: null
     };
+  });
+  /* Harga siklus berikutnya dipakai untuk menilai level yang SUDAH tayang,
+     termasuk setelah barisnya keluar daftar (state.cexRows masih memuat semua
+     instrumen yang berhasil dianalisis). */
+  Object.keys(hist).forEach(sym => {
+    const h = hist[sym];
+    if (!h || h.assetClass !== 'CRYPTO' || !h.entry) return;
+    const live = liveBySym[sym];
+    if (!live || !isFinite(live.price) || live.price <= 0) {
+      if (!seen[sym] && !h.reason) h.reason = leaveReason(null);
+      return;
+    }
+    const short = String(h.dir || '').toUpperCase() === 'SHORT';
+    if (!h.touchedAt) {
+      const crossed = short ? live.price >= h.entry : live.price <= h.entry;
+      if (crossed) h.touchedAt = nowTs;
+    }
+    if (h.touchedAt && !h.outcome && isFinite(h.sl) && isFinite(h.tp1)) {
+      const hitSl = short ? live.price >= h.sl : live.price <= h.sl;
+      const hitTp = short ? live.price <= h.tp1 : live.price >= h.tp1;
+      if (hitSl) h.outcome = 'SL';
+      else if (hitTp) h.outcome = 'TP1';
+    }
+    if (!seen[sym] && !h.reason) h.reason = leaveReason(live);
   });
   saveHist(hist);
   const gone = Object.keys(hist)
@@ -874,7 +961,7 @@ function renderCex() {
     r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score : '-',
     r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
     r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~')
-    + '|gone:' + gone.map(g => g.symbol + ':' + g.score + ':' + g.ts).join(',');
+    + '|gone:' + gone.map(g => [g.symbol, g.score, g.ts, g.reason || '', g.entry || '', g.touchedAt || 0, g.outcome || ''].join(':')).join(',');
   if (state.lastSig.cex === sig) return;
   state.lastSig.cex = sig;
   const scrollY = window.scrollY;
@@ -943,11 +1030,18 @@ function renderCex() {
     const td = document.createElement('td');
     td.className = 'plan';
     td.setAttribute('data-l', colLabel('Rencana', 'Plan'));
+    const goneWord = String(h.dir || '').toUpperCase() === 'LONG' ? 'BUY' : 'SELL';
+    const st = planStatusText(h);
     td.innerHTML =
-      '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('KELUAR DAFTAR — BUKAN SINYAL', 'NO LONGER LISTED — NOT A SIGNAL') + '</strong>' +
-      '<span class="sub">' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') +
-      ' · ' + tx('skor', 'score') + ' ' + h.score + '/100</span>' +
-      '<span class="sub">' + tx('riwayat 24 jam — tidak lagi memenuhi gate H1', '24-hour history — no longer meets the H1 gate') + '</span>';
+      '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('DIBATALKAN — BUKAN SINYAL', 'CANCELLED — NOT A SIGNAL') + '</strong>' +
+      '<span class="sub">' + tx('alasan', 'reason') + ': ' + String(h.reason || leaveReason(liveBySym[h.symbol])).replace(/[<>&]/g, '') +
+      ' · ' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') + '</span>' +
+      (h.entry
+        ? '<span class="sub">' + tx('level yang tadi tayang', 'the level shown') + ': ' + goneWord + ' LIMIT ' + fmtPrice(h.entry) +
+          ' · <em>SL</em> ' + fmtPrice(h.sl) + ' · <em>TP1</em> ' + fmtPrice(h.tp1) +
+          (h.publishedAt ? ' · ' + tx('tayang ' + wibTime(h.publishedAt) + ' WIB', 'shown ' + wibTime(h.publishedAt) + ' WIB') : '') + '</span>'
+        : '') +
+      '<span class="sub" style="color:' + st.color + ';">' + st.text + '</span>';
     td.appendChild(detailLink(h.symbol));
     tr.appendChild(td);
     body.appendChild(tr);
