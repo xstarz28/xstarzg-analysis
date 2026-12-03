@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.54';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.55';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.54';
+      s.src = '/js/engine-boot.js?v=2027.55';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.54';
+    bootScript.src = '/js/engine-boot.js?v=2027.55';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -2013,6 +2013,12 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 }
                 var liveScoreBeforeLock = num(a.confluenceScore, 0);
                 var liveConvictionBeforeLock = num(a.convictionScore, liveScoreBeforeLock);
+                /* Kelayakan candle SEKARANG disimpan terpisah: applyLockedSignal()
+                   memaksa signalEligible=true agar lock tetap dipantau, sehingga tanpa
+                   flag ini panel menulis "PLACE A SELL LIMIT" meski skor engine sudah
+                   jatuh (mis. 57%) dan gerbang menolak entry baru. */
+                var liveEligibleBeforeLock = a.signalEligible === true;
+                var liveDirBeforeLock = a.direction;
                 SE.applyLockedSignal(a, lock, verdict);
                 /* Skor utama tetap skor ENGINE saat ini; skor lock hanya bukti
                    komitmen (a.lockScore) dan tidak boleh menggantikan angka yang
@@ -2022,6 +2028,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                    dihitung dari data terkini. */
                 a.confluenceScore = liveScoreBeforeLock;
                 a.convictionScore = liveConvictionBeforeLock;
+                a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;
                 if (a.feedUnverified || isFeedEstimate || !feedReal) {
                   a.signalEligible = false;
                   a.convictionScore = 50;
@@ -2068,6 +2075,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 saveSignalLock(symbol, tfA, nl);
                 SE.applyLockedSignal(a, nl, { status: 'ACTIVE', bePlusActive: false });
                 try { checkTelegramHighScoreSignal(a, { sym: symbol, tf: tfA }); } catch (e) {}
+                a.signalEligibleLive = true;
               }
             }
           }
@@ -3105,8 +3113,11 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
   } else if (oc && oc.status === 'TP_HIT') {
     html = T('ui.verdictDone', '✅ SETUP COMPLETE — TP has been reached. There is no new order from this setup.');
     bg = 'rgba(16,185,129,0.12)'; border = 'rgba(16,185,129,0.40)'; color = '#6ee7b7';
-  } else if (a.lockedSignal && a.signalEligible !== true) {
-    var lk = a.lockedSignal || {};
+  } else if (a.lockedSignal && a.signalEligibleLive !== true) {
+    /* Lock tetap dipantau, tetapi candle SEKARANG tidak lagi lolos gerbang: ini
+       bukan perintah entry baru. signalEligibleLive hanya true bila engine saat ini
+       masih menerbitkan sinyal yang sama arahnya (lihat applyLockedSignal di atas). */
+    var lk = (typeof a.lockedSignal === 'object' && a.lockedSignal) ? a.lockedSignal : {};
     html = fillTpl(T('ui.verdictLocked', '⏳ LOCKED SETUP STILL MONITORED — this {tf} {dir} setup was locked earlier (score {score}, winrate {wr}%); current confluence is {now}. This is NOT a new entry: the active candle no longer passes the gate, so do not add a position. The original Entry/SL/TP stay valid until TP/SL is hit.'), {
       tf: (a.lockTf || a.timeframe || state.tf),
       dir: dirWord,
@@ -6939,8 +6950,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.54',
-        badge: '/assets/favicon.svg?v=2027.54',
+        icon: '/assets/favicon.svg?v=2027.55',
+        badge: '/assets/favicon.svg?v=2027.55',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7041,6 +7052,7 @@ function checkSignalAlarm(analysis) {
         };
         saveSignalLock(sym, tf, nlAlarm);
         try { if (typeof SE !== 'undefined' && SE.applyLockedSignal) SE.applyLockedSignal(analysis, nlAlarm, { status: 'ACTIVE', bePlusActive: false }); } catch (e) {}
+        analysis.signalEligibleLive = true;
         try { renderSignalJournal(); } catch (e) {}
       }
     } catch (e) {}

@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.54';
+const ENGINE_VERSION = '2027.55';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -821,14 +821,35 @@ function renderCex() {
   const readyCount = passRows.filter(r => r.m5 && r.m5.ready).length;
   passRows.forEach(markSeen);
 
+  /* Riwayat 24 jam (sama seperti TradFi): simbol yang kemarin lolos lalu hari ini
+     tidak, dulu HILANG tanpa jejak — persis yang membuat SOL/USDT terlihat "sinyal
+     palsu yang dihapus". Sekarang barisnya tetap tampil sebagai KELUAR DAFTAR. */
+  const hist = loadHist();
+  const nowTs = Date.now();
+  Object.keys(hist).forEach(k => { if (nowTs - Number(hist[k].ts || 0) > 24 * 3600e3) delete hist[k]; });
+  const seen = {};
+  passRows.forEach(r => {
+    seen[r.symbol] = true;
+    hist[r.symbol] = {
+      score: r.score, dir: r.direction, tier: r.tier, name: r.name,
+      assetClass: 'CRYPTO', timeframe: 'H1', ts: nowTs
+    };
+  });
+  saveHist(hist);
+  const gone = Object.keys(hist)
+    .filter(sym => !seen[sym] && hist[sym] && hist[sym].assetClass === 'CRYPTO' && hist[sym].score != null)
+    .map(sym => Object.assign({ symbol: sym }, hist[sym]))
+    .sort((a, b) => b.ts - a.ts);
+
   const body = el('rowsCex');
   el('cexMeta').textContent = all.length
     ? tx(`${all.length} dipindai • ${passRows.length} lolos gate H1 • ${candRows.length} kandidat longgar • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`,
       `${all.length} scanned • ${passRows.length} passed the H1 gate • ${candRows.length} loose candidates • ${readyCount} ready for an M5 entry • ${state.errors.cex} failed • ${ago(state.lastCexAt)}`)
+      + (gone.length ? tx(` • ${gone.length} keluar daftar (riwayat 24 jam)`, ` • ${gone.length} left the list (24-hour history)`) : '')
     : tx('menunggu scan pertama…', 'waiting for the first scan…');
   el('pillCex').innerHTML = `Crypto CEX: <b>${passRows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
-  if (!rows.length) {
+  if (!rows.length && !gone.length) {
     el('tableCex').hidden = true;
     el('stateCex').hidden = false;
     el('stateCex').className = 'empty';
@@ -852,7 +873,8 @@ function renderCex() {
   const sig = 'cex|' + rows.map(r => [r.symbol, r._cand ? 'C' : 'P', r.score, r.direction, r.action,
     r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score : '-',
     r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
-    r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~');
+    r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~')
+    + '|gone:' + gone.map(g => g.symbol + ':' + g.score + ':' + g.ts).join(',');
   if (state.lastSig.cex === sig) return;
   state.lastSig.cex = sig;
   const scrollY = window.scrollY;
@@ -891,8 +913,43 @@ function renderCex() {
     tr.appendChild(tfCell(row));
     tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell(fmtSigned(row.changePct), 'num', 'Δ'));
-    tr.appendChild(planCell(row));
+        tr.appendChild(planCell(row));
+    body.appendChild(tr);
+  });
 
+  gone.slice(0, 20).forEach(h => {
+    const tr = document.createElement('tr');
+    tr.style.opacity = '0.62';
+    tr.appendChild(cell('—', 'num rank', '#'));
+
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = h.symbol;
+    tdSym.appendChild(sym);
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = (h.name || '') + ' • ' + tx('keluar daftar', 'left the list');
+    tdSym.appendChild(sub);
+    tr.appendChild(tdSym);
+
+    tr.appendChild(dirCell({ direction: h.dir || 'NEUTRAL' }));
+    tr.appendChild(scoreCell({ score: h.score, tier: h.tier, assetClass: 'CRYPTO', timeframe: h.timeframe || 'H1' }));
+    tr.appendChild(cell('—', 'num', colLabel('Harga', 'Price')));
+    tr.appendChild(cell('—', 'num', 'Δ'));
+
+    const td = document.createElement('td');
+    td.className = 'plan';
+    td.setAttribute('data-l', colLabel('Rencana', 'Plan'));
+    td.innerHTML =
+      '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('KELUAR DAFTAR — BUKAN SINYAL', 'NO LONGER LISTED — NOT A SIGNAL') + '</strong>' +
+      '<span class="sub">' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') +
+      ' · ' + tx('skor', 'score') + ' ' + h.score + '/100</span>' +
+      '<span class="sub">' + tx('riwayat 24 jam — tidak lagi memenuhi gate H1', '24-hour history — no longer meets the H1 gate') + '</span>';
+    td.appendChild(detailLink(h.symbol));
+    tr.appendChild(td);
     body.appendChild(tr);
   });
   if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
