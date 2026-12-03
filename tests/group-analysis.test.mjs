@@ -93,6 +93,29 @@ test('trader score only counts aligned confluences and never sums every indicato
   assert.ok(partial.technical.some(item => item.counted === false), 'indikator konteks tetap ditampilkan tanpa dihitung');
 });
 
+test('an aligned-but-unconfirmed M5 trigger is not described as a reversal', () => {
+  const waiting = buildGroupAnalysis({
+    group: 'trader',
+    analysis: analysisFixture({
+      direction: 'SHORT',
+      topDown: { macroBias: 'BEARISH', structBias: 'BEARISH', execBias: 'BEARISH', isAligned: true, execConfirmed: false }
+    }),
+    lang: 'id'
+  });
+  assert.ok(/BELUM terkonfirmasi dua candle/i.test(waiting.scoreNote), 'bias searah yang belum terkonfirmasi harus ditulis menunggu trigger');
+  assert.ok(!/BERBALIK|pisau jatuh/i.test(waiting.scoreNote), 'jangan sebut pembalikan saat M5/M1 justru searah setup');
+
+  const against = buildGroupAnalysis({
+    group: 'trader',
+    analysis: analysisFixture({
+      direction: 'LONG',
+      topDown: { macroBias: 'BULLISH', structBias: 'BULLISH', execBias: 'BEARISH', isAligned: true, execConfirmed: false }
+    }),
+    lang: 'id'
+  });
+  assert.ok(/BERBALIK arah/i.test(against.scoreNote), 'bias M5/M1 yang berlawanan tetap harus disebut pembalikan');
+});
+
 test('investor group applies valuation, cycle and macro filters', () => {
   const discount = buildGroupAnalysis({ group: 'investor', analysis: analysisFixture({ lastPrice: 2500 }), lang: 'id' });
   assert.equal(discount.group, 'investor');

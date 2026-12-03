@@ -433,7 +433,9 @@ export function buildGroupAnalysis({ group = 'trader', analysis = null, candles 
   const execBias = td.execBias || 'NEUTRAL';
   /* Konfirmasi eksekusi memakai bukti M5/M1 (persistensi 2 candle) bila engine
      menyediakannya; bila belum terverifikasi di TF ini, jangan diklaim konfirmasi. */
-  const execConfirmed = direction !== 'NEUTRAL' && execBias === direction && td.execConfirmed !== false;
+  const execDirection = execBias === 'BULLISH' ? 'LONG' : execBias === 'BEARISH' ? 'SHORT' : 'NEUTRAL';
+  const execAgrees = direction !== 'NEUTRAL' && execDirection === direction;
+  const execConfirmed = execAgrees && td.execConfirmed !== false;
   const rawBand = scoreBand(score, direction === 'BULLISH' ? 'LONG' : direction === 'BEARISH' ? 'SHORT' : direction);
   const awaitingOfficial = safeGroup === 'trader' && built.official === false && direction !== 'NEUTRAL';
   const band = awaitingOfficial && (rawBand === 'ELITE' || rawBand === 'PRO') ? 'WATCH' : rawBand;
@@ -459,9 +461,16 @@ export function buildGroupAnalysis({ group = 'trader', analysis = null, candles 
       ? (language === 'id'
         ? 'Eksekusi M5/M1 belum terverifikasi dari feed TF ini — bot cloud memeriksa M5/M1 sebelum mengirim sinyal; M15 tetap acuan struktur.'
         : 'M5/M1 execution is not verifiable from this TF feed — the cloud bot checks M5/M1 before sending a signal; M15 remains the structure reference.')
-      : (language === 'id'
+      : !execAgrees
+      ? (language === 'id'
         ? 'Eksekusi M5/M1 BERBALIK arah (' + execBias + ') — sniper menahan entry; limit order sekarang akan menangkap pisau jatuh.'
-        : 'M5/M1 execution has turned AGAINST the setup (' + execBias + ') — the sniper holds fire; a limit order now would catch a falling knife.'));
+        : 'M5/M1 execution has turned AGAINST the setup (' + execBias + ') — the sniper holds fire; a limit order now would catch a falling knife.')
+      /* Arah M5/M1 sama dengan setup tetapi dua candle konfirmasi belum lengkap:
+         ini BUKAN pembalikan. Menulis "berbalik arah" saat biasnya searah membuat
+         panel tampak menolak sinyal 88/ELITE padahal gerbang hanya belum terkonfirmasi. */
+      : (language === 'id'
+        ? 'Eksekusi M5/M1 searah (' + execBias + ') tetapi BELUM terkonfirmasi dua candle penutup — sniper menunggu trigger lengkap; level di bawah masih acuan, bukan order.'
+        : 'M5/M1 direction agrees (' + execBias + ') but is not confirmed by two closed candles yet — the sniper waits for the full trigger; the levels are reference, not an order.'));
   }
   if (awaitingOfficial) {
     noteParts.push(language === 'id'
