@@ -53,8 +53,14 @@ export async function fetchMarketCandles(symbol, tf = 'H1') {
     } catch (_) {}
   }
   // 2. Cloudflare Edge Function (Bypasses ISP blocks & serves all 180+ multi-asset instruments on M1-1Y)
+  //    Batas 12 dtk wajib: fetch tanpa timeout bisa menggantung menit-menitan saat
+  //    edge lambat, dan pemanggilnya (prefetch multi-TF) ikut menahan status
+  //    "memuat" di layar sehingga terminal terlihat hang.
   try {
-    const res = await fetch(`/api/market/ohlcv?symbol=${encodeURIComponent(meta.symbol)}&tf=${encodeURIComponent(tf)}`);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 12000);
+    const res = await fetch(`/api/market/ohlcv?symbol=${encodeURIComponent(meta.symbol)}&tf=${encodeURIComponent(tf)}`, { signal: ctrl.signal });
+    clearTimeout(timer);
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.candles) && data.candles.length > 20) return data;

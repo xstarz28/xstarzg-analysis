@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.40';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.41';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.40';
+      s.src = '/js/engine-boot.js?v=2027.41';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.40';
+    bootScript.src = '/js/engine-boot.js?v=2027.41';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3977,7 +3977,7 @@ function newsFmtTime(ts) {
   catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
 }
 
-/* ==================== MORNING DESK NOTE (v2027.40) ====================
+/* ==================== MORNING DESK NOTE (v2027.41) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
    agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
@@ -6863,8 +6863,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.40',
-        badge: '/assets/favicon.svg?v=2027.40',
+        icon: '/assets/favicon.svg?v=2027.41',
+        badge: '/assets/favicon.svg?v=2027.41',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8426,7 +8426,15 @@ function enterWorkspace() {
           try { window.runFullAnalysis(true); } catch (e) {}
           return;
         }
-        if (tries < 60) setTimeout(function () { autoRunWhenReady(tries + 1); }, 250);
+        if (tries < 60) { setTimeout(function () { autoRunWhenReady(tries + 1); }, 250); return; }
+        /* v2027.41: 15 dtk menunggu modul engine tanpa hasil = bukan "sebentar lagi".
+           Dulu overlay grafik berputar selamanya dan panel analisis tetap kosong
+           tanpa satu kata pun — persis keluhan "dashboard tidak menampilkan
+           keterangan apapun". Sekarang dinyatakan gagal, dengan tombol Coba lagi. */
+        try {
+          setTxt('lblEngineStatus', '⚠ ' + T('ui.chartFailed', 'Mesin analisis belum siap. Periksa koneksi lalu tekan Coba lagi.'));
+          setChartStatus('error', T('ui.chartFailed', 'Chart belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.'));
+        } catch (e) {}
       };
       autoRunWhenReady(0);
       scheduleChartResize();
@@ -10654,14 +10662,36 @@ if (document.readyState === 'loading') {
     return true;
   }
 
+  /* v2027.41: script Google TIDAK BOLEH menggantung tanpa batas.
+     Dulu <script src="accounts.google.com/gsi/client"> ditambahkan ke <head>
+     tanpa timeout. Di jaringan yang memblokir/menggantungkan accounts.google.com
+     (ISP, DNS kantor/sekolah, ad-blocker) request itu tidak pernah selesai,
+     sehingga event `load` halaman tidak pernah terjadi: indikator muat di tab
+     terus berputar, halaman terasa berat, dan tombol login tidak pernah muncul.
+     Sekarang: batas waktu 9 dtk, elemen script dibuang saat gagal, dan pemuatan
+     ditunda sampai halaman benar-benar selesai dimuat (lihat scheduleGoogleSignIn). */
+  var GIS_TIMEOUT_MS = 9000;
   function loadGis() {
     return new Promise(function (resolve, reject) {
       if (window.google && window.google.accounts && window.google.accounts.id) return resolve();
+      var settled = false;
       var s = document.createElement('script');
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { s.remove(); } catch (e) {}
+        reject(new Error('gsi_timeout'));
+      }, GIS_TIMEOUT_MS);
       s.src = 'https://accounts.google.com/gsi/client';
       s.async = true; s.defer = true;
-      s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('gsi_load_failed')); };
+      s.onload = function () { if (settled) return; settled = true; clearTimeout(timer); resolve(); };
+      s.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { s.remove(); } catch (e) {}
+        reject(new Error('gsi_load_failed'));
+      };
       document.head.appendChild(s);
     });
   }
@@ -10727,6 +10757,25 @@ if (document.readyState === 'loading') {
       });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startGoogleSignIn);
-  else startGoogleSignIn();
+  /* v2027.41: mulai Google Sign-In SETELAH event `load`.
+     Alasannya bukan kosmetik: <script> pihak ketiga yang masih menggantung ikut
+     menahan event `load`, jadi indikator muat tab tidak pernah berhenti walau
+     terminal sudah tampil. Dengan menunda ke `load` (plus batas waktu di loadGis),
+     halaman dinyatakan selesai dimuat lebih dulu; widget login menyusul.
+     Bila perangkat benar-benar offline, percobaan login tetap bisa diulang dan
+     startGoogleSignIn melepas flag-nya sendiri saat gagal. */
+  function scheduleGoogleSignIn() {
+    if (window.__xsGsiScheduled) return;
+    window.__xsGsiScheduled = true;
+    var run = function () { setTimeout(startGoogleSignIn, 250); };
+    try {
+      if (document.readyState === 'complete') run();
+      else window.addEventListener('load', run, { once: true });
+      /* Jaring pengaman: sebagian WebView/APK tidak pernah mengirim `load`.
+         Jangan biarkan tombol login menunggu selamanya. */
+      setTimeout(function () { if (!window.__xsGsiStarted) run(); }, 6000);
+    } catch (e) { run(); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleGoogleSignIn);
+  else scheduleGoogleSignIn();
 })();
