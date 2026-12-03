@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.49';
+const ENGINE_VERSION = '2027.50';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -103,6 +103,13 @@ function translateDom() {
     n.nodeValue = raw.replace(key, EN_PHRASES[key]);
   }
 }
+const LOOSE_KEY = 'xs_scr_loose_v1';
+const HIST_KEY = 'xs_scr_hist_v1';
+let looseMode = false;
+try { looseMode = localStorage.getItem(LOOSE_KEY) === '1'; } catch (e) {}
+function loadHist() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function saveHist(h) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) {} }
+
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
@@ -168,6 +175,23 @@ import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
   CATALOG_TOTAL = Array.isArray(m.DEFAULT_INSTRUMENTS) ? m.DEFAULT_INSTRUMENTS.length : 0;
   renderCatalogTotal();
 }).catch(() => {});
+
+/* Mode longgar (opsional): tampilkan kandidat yang skornya mendekati ambang
+   sebagai KANDIDAT — bukan sinyal, tanpa M5, tanpa jurnal, tanpa Telegram. */
+(function initLooseToggle() {
+  const box = document.getElementById('chkCexLoose');
+  const lbl = document.getElementById('cexLooseLbl');
+  if (lbl) lbl.textContent = tx('Mode longgar: tampilkan kandidat mendekati lolos (label KANDIDAT, bukan sinyal)',
+    'Loose mode: show near-miss candidates (labelled CANDIDATE, not a signal)');
+  if (!box) return;
+  box.checked = looseMode;
+  box.addEventListener('change', () => {
+    looseMode = box.checked;
+    try { localStorage.setItem(LOOSE_KEY, looseMode ? '1' : '0'); } catch (e) {}
+    state.lastSig.cex = null;
+    try { renderCex(); } catch (e) {}
+  });
+})();
 
 function fmtNum(value, digits) {
   if (value === null || value === undefined || !isFinite(value)) return '—';
@@ -725,6 +749,20 @@ function planCell(row) {
   const m5lv = m5 && m5.ready && m5.levels ? m5.levels : null;
   const dirWord = row.direction === 'LONG' ? 'BUY' : 'SELL';
   const isSnapshot = row.assetClass !== 'CRYPTO';
+  /* Baris mode longgar: muncul karena skor mendekati ambang, BUKAN karena lolos.
+     Tidak ada M5, tidak ada level, tidak masuk jurnal, tidak dikirim ke Telegram. */
+  if (row._cand) {
+    const vetoTxt = (row.vetoes && row.vetoes.length)
+      ? row.vetoes.slice(0, 2).join('; ')
+      : (row.score < CFG.minScore ? tx('skor ' + row.score + ' < ambang ' + CFG.minScore, 'score ' + row.score + ' < gate ' + CFG.minScore)
+        : tx('konsensus TF < ' + CFG.minAgreement + '%', 'TF consensus < ' + CFG.minAgreement + '%'));
+    td.innerHTML =
+      '<strong style="color:#fbbf24;letter-spacing:.2px;">' + tx('KANDIDAT — BUKAN SINYAL', 'CANDIDATE — NOT A SIGNAL') + '</strong>' +
+      '<span class="sub">' + tx('mode longgar', 'loose mode') + ': ' + row.score + '/100 · ' + String(vetoTxt).replace(/[<>&]/g, '') + '</span>' +
+      '<span class="sub">' + tx('tidak masuk jurnal, tidak dikirim ke Telegram, tidak menyuruh pasang order', 'not journaled, not sent to Telegram, and not an order instruction') + '</span>';
+    td.appendChild(detailLink(row.symbol));
+    return td;
+  }
   if (m5lv && isFinite(m5lv.entry)) {
     if (isSnapshot) {
       /* TradFi row = snapshot H4 yang dibangun tiap 15 menit dan dihitung dari feed
@@ -771,18 +809,24 @@ function planCell(row) {
 
 function renderCex() {
   const all = [...state.cexRows.values()];
-  const rows = all.filter(r => r.pass).sort((a, b) =>
+  const looseTh = Math.max(40, CFG.minScore - 8);
+  const passRows = all.filter(r => r.pass);
+  passRows.forEach(r => { r._cand = false; });
+  const candRows = looseMode ? all.filter(r => !r.pass && r.score >= looseTh) : [];
+  candRows.forEach(r => { r._cand = true; });
+  const rows = passRows.concat(candRows).sort((a, b) =>
+    (a._cand ? 1 : 0) - (b._cand ? 1 : 0) ||
     ((b.m5 && b.m5.ready) ? 1 : 0) - ((a.m5 && a.m5.ready) ? 1 : 0) ||
     (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
-  const readyCount = rows.filter(r => r.m5 && r.m5.ready).length;
-  rows.forEach(markSeen);
+  const readyCount = passRows.filter(r => r.m5 && r.m5.ready).length;
+  passRows.forEach(markSeen);
 
   const body = el('rowsCex');
   el('cexMeta').textContent = all.length
-    ? tx(`${all.length} dipindai • ${rows.length} lolos gate H1 • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`,
-      `${all.length} scanned • ${rows.length} passed the H1 gate • ${readyCount} ready for an M5 entry • ${state.errors.cex} failed • ${ago(state.lastCexAt)}`)
+    ? tx(`${all.length} dipindai • ${passRows.length} lolos gate H1 • ${candRows.length} kandidat longgar • ${readyCount} siap entry M5 • ${state.errors.cex} gagal • ${ago(state.lastCexAt)}`,
+      `${all.length} scanned • ${passRows.length} passed the H1 gate • ${candRows.length} loose candidates • ${readyCount} ready for an M5 entry • ${state.errors.cex} failed • ${ago(state.lastCexAt)}`)
     : tx('menunggu scan pertama…', 'waiting for the first scan…');
-  el('pillCex').innerHTML = `Crypto CEX: <b>${rows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
+  el('pillCex').innerHTML = `Crypto CEX: <b>${passRows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
   if (!rows.length) {
     el('tableCex').hidden = true;
@@ -805,7 +849,7 @@ function renderCex() {
      tidak disentuh sama sekali. Sebelumnya tiap siklus memanggil
      body.innerHTML = '' sehingga tinggi halaman berubah dan layar HP
      "ikut bergerak" saat CEX/DEX memindai. */
-  const sig = 'cex|' + rows.map(r => [r.symbol, r.score, r.direction, r.action,
+  const sig = 'cex|' + rows.map(r => [r.symbol, r._cand ? 'C' : 'P', r.score, r.direction, r.action,
     r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score : '-',
     r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
     r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~');
@@ -944,14 +988,42 @@ function renderTradFi() {
   const builtAt = Date.parse(snap.generatedAt) || 0;
   const ageMin = builtAt ? Math.max(0, Math.round((Date.now() - builtAt) / 60000)) : null;
   const stale = ageMin !== null && ageMin > 45;
+
+  const rows = Array.isArray(snap.instruments) ? snap.instruments : [];
+
+  /* Snapshot hanya berisi instrumen yang LOLOS gate. Tanpa jejak, baris yang
+     hilang pada rebuild berikutnya tampak seperti "sinyal palsu" — persis kasus
+     UNTR.JK. Sekarang setiap simbol yang pernah tampil disimpan 24 jam; kalau
+     tidak lagi lolos, barisnya tetap tampil dengan label KELUAR DAFTAR beserta
+     waktu & skor terakhirnya, sehingga jelas ini filter yang berubah, bukan
+     sinyal yang dibatalkan diam-diam. */
+  const hist = loadHist();
+  const nowTs = Date.now();
+  const stampTs = builtAt || nowTs;
+  Object.keys(hist).forEach(k => { if (nowTs - Number(hist[k].ts || 0) > 24 * 3600e3) delete hist[k]; });
+  const seen = {};
+  rows.forEach(row => {
+    if (!row || !row.symbol) return;
+    seen[row.symbol] = true;
+    hist[row.symbol] = {
+      score: row.score, dir: row.direction, tier: row.tier, name: row.name,
+      assetClass: row.assetClass, timeframe: row.timeframe || snap.timeframe, ts: stampTs
+    };
+  });
+  saveHist(hist);
+  const gone = Object.keys(hist)
+    .filter(sym => !seen[sym] && hist[sym] && hist[sym].score != null)
+    .map(sym => Object.assign({ symbol: sym }, hist[sym]))
+    .sort((a, b) => b.ts - a.ts);
+
   el('tradfiMeta').textContent = `${snap.universeSize} ${tx('dipindai', 'scanned')} • TF ${snap.timeframe} • ${snap.passed} ${tx('lolos', 'passed')} • ${tx('snapshot', 'snapshot')} ${wibTime(builtAt)} WIB`
     + (ageMin !== null ? tx(` (${ageMin} mnt lalu)`, ` (${ageMin} min ago)`) : '')
     + (stale ? tx(' ⚠️ snapshot lama — angka live ada di terminal', ' ⚠️ stale snapshot — live numbers are in the terminal') : '')
-    + tx(` • trigger M5 dihitung saat snapshot dibuat`, ` • M5 triggers computed when the snapshot was built`);
+    + tx(` • trigger M5 dihitung saat snapshot dibuat`, ` • M5 triggers computed when the snapshot was built`)
+    + (gone.length ? tx(` • ${gone.length} keluar daftar (riwayat 24 jam)`, ` • ${gone.length} left the list (24-hour history)`) : '');
   el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> ${tx('lolos', 'passed')}`;
 
-  const rows = Array.isArray(snap.instruments) ? snap.instruments : [];
-  if (!rows.length) {
+  if (!rows.length && !gone.length) {
     el('tableTradfi').hidden = true;
     el('stateTradfi').hidden = false;
     el('stateTradfi').textContent = tx(`Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`,
@@ -989,6 +1061,42 @@ function renderTradFi() {
        jadi kolom ini menyebut PASANG LIMIT atau BELUM ADA ORDER — bukan "bias saja". */
     tr.appendChild(planCell(row));
 
+    body.appendChild(tr);
+  });
+
+  gone.slice(0, 20).forEach(h => {
+    const tr = document.createElement('tr');
+    tr.style.opacity = '0.62';
+    tr.appendChild(cell('—', 'num rank', '#'));
+
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
+    const sym = document.createElement('span');
+    sym.className = 'sym';
+    sym.textContent = h.symbol;
+    tdSym.appendChild(sym);
+    const sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = (h.name || '') + ' • ' + (CLASS_LABEL[h.assetClass] || h.assetClass) + ' • ' + tx('keluar daftar', 'left the list');
+    tdSym.appendChild(sub);
+    tr.appendChild(tdSym);
+
+    tr.appendChild(dirCell({ direction: h.dir || 'NEUTRAL' }));
+    tr.appendChild(scoreCell({ score: h.score, tier: h.tier, assetClass: h.assetClass, timeframe: h.timeframe }));
+    tr.appendChild(cell('—', 'num', colLabel('Harga', 'Price')));
+    tr.appendChild(cell('—', 'num', 'Δ'));
+
+    const td = document.createElement('td');
+    td.className = 'plan';
+    td.setAttribute('data-l', colLabel('Rencana', 'Plan'));
+    td.innerHTML =
+      '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('KELUAR DAFTAR — BUKAN SINYAL', 'NO LONGER LISTED — NOT A SIGNAL') + '</strong>' +
+      '<span class="sub">' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') +
+      ' · ' + tx('skor', 'score') + ' ' + h.score + '/100</span>' +
+      '<span class="sub">' + tx('riwayat 24 jam — tidak lagi memenuhi gate snapshot', '24-hour history — no longer meets the snapshot gate') + '</span>';
+    td.appendChild(detailLink(h.symbol));
+    tr.appendChild(td);
     body.appendChild(tr);
   });
 }
