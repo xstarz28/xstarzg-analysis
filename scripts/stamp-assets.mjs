@@ -36,6 +36,21 @@ if (html !== before) {
   console.log(`[stamp] versi aset tetap → ${version}`);
 }
 
+/* Halaman investor memuat /investor/investor.js dengan ?v=<hash isi>.
+   Tanpa cap versi, browser bisa terus memakai investor.js lama (pernah membuat
+   grafik mini & valuasi tampil kosong walau data baru sudah tersedia). */
+const investorIndexPath = path.join(root, 'public/investor/index.html');
+const investorHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'public/investor/investor.js'))).digest('hex').slice(0, 10);
+let invHtml = fs.readFileSync(investorIndexPath, 'utf8');
+const invBefore = invHtml;
+invHtml = invHtml.replace(/(\/investor\/investor\.js\?v=)[\w.-]+/g, `$1${investorHash}`);
+if (invHtml !== invBefore) {
+  fs.writeFileSync(investorIndexPath, invHtml);
+  console.log(`[stamp] versi investor diperbarui → ${investorHash}`);
+} else {
+  console.log(`[stamp] versi investor tetap → ${investorHash}`);
+}
+
 /* Halaman screener memuat modulnya sendiri tanpa hash: HP yang sudah membuka
    halaman ini bisa terus memakai screener lama. Versi diturunkan dari isi file
    screener supaya setiap perubahan ikut mengganti URL-nya. */

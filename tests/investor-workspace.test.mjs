@@ -196,6 +196,15 @@ test('halaman investor memakai satu endpoint dan tidak memanggil data per instru
   assert.ok(html.includes('bukan nasihat investasi'));
 });
 
+test('investor.js diberi cap versi isi dan tidak di-cache permanen', () => {
+  const html = fs.readFileSync(path.join(process.cwd(), 'public/investor/index.html'), 'utf8');
+  assert.ok(/\/investor\/investor\.js\?v=[a-f0-9]{6,}/.test(html), 'script investor wajib punya ?v=<hash>');
+  const headers = fs.readFileSync(path.join(process.cwd(), 'public/_headers'), 'utf8');
+  assert.ok(/\/investor\/investor\.js[\s\S]{0,80}no-cache/.test(headers), 'investor.js harus revalidate');
+  const stamp = fs.readFileSync(path.join(process.cwd(), 'scripts/stamp-assets.mjs'), 'utf8');
+  assert.ok(stamp.includes('public/investor/investor.js'), 'stamp-assets harus memperbarui versi investor.js');
+});
+
 for (const item of QUEUE) {
   try { await item.fn(); console.log(`  ✅ PASS: ${item.name}`); passed++; }
   catch (err) { console.error(`  ❌ FAIL: ${item.name}\n`, err.message); failed++; }
