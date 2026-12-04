@@ -44,6 +44,11 @@ const ROWS = [
     symbol: 'SOL/USDT', tf: 'M5', direction: 'SHORT', entry: 70, sl: 72, tp1: 66,
     tp2: null, tp3: null, score: 77, issued_at: now - 40 * HOUR, filled: 0,
     outcome_status: 'MISSED', outcome_reason: 'Target tercapai sebelum limit order terisi', outcome_at: now - 12 * HOUR
+  },
+  {
+    symbol: 'AVAX/USDT', tf: 'M5', direction: 'LONG', entry: 30, sl: 29, tp1: 32,
+    tp2: null, tp3: null, score: 80, issued_at: now - 8 * HOUR, filled: 1,
+    outcome_status: 'BE_SAVED', outcome_reason: 'Posisi keluar di breakeven setelah SL+', outcome_at: now - 4 * HOUR
   }
 ];
 
@@ -70,7 +75,7 @@ await test('hanya mengembalikan trade tertutup dan tidak pernah membocorkan emai
   assert.strictEqual(res.status, 200);
   const data = await res.json();
   assert.strictEqual(data.ok, true);
-  assert.strictEqual(data.trades.length, 4);
+  assert.strictEqual(data.trades.length, 5);
 
   const dump = JSON.stringify(data).toLowerCase();
   assert.ok(!dump.includes('@'), 'respons tidak boleh memuat alamat email');
@@ -86,9 +91,10 @@ await test('hanya mengembalikan trade tertutup dan tidak pernah membocorkan emai
 await test('winrate hanya dari TP vs SL; EXPIRED dan MISSED dihitung terpisah', async () => {
   const res = await onRequest({ request: request(), env: { DB: mockDb(ROWS) } });
   const { stats } = await res.json();
-  assert.strictEqual(stats.closed, 4);
+  assert.strictEqual(stats.closed, 5);
   assert.strictEqual(stats.tp, 1);
   assert.strictEqual(stats.sl, 1);
+  assert.strictEqual(stats.be, 1, 'breakeven bukan kerugian');
   assert.strictEqual(stats.neutral, 2);
   assert.strictEqual(stats.decided, 2);
   assert.strictEqual(stats.winRatePct, 50);

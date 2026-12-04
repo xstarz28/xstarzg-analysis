@@ -19,7 +19,11 @@ const CORS = {
 };
 
 const RESOLVED_TP = new Set(['TP_HIT', 'TP1_HIT', 'TP2_HIT', 'TP3_HIT']);
-const RESOLVED_SL = new Set(['SL_HIT', 'SL_PLUS', 'BE_SAVED']);
+/* SL_HIT saja yang dihitung kalah. BE_SAVED = posisi keluar di breakeven setelah
+   SL digeser ke BE+ (0-risk). Dulu ia ikut dihitung sebagai SL sehingga winrate
+   tampak lebih buruk dari kenyataan — itu juga tidak jujur. */
+const RESOLVED_SL = new Set(['SL_HIT']);
+const BREAKEVEN = new Set(['BE_SAVED']);
 
 function num(value) {
   const n = Number(value);
@@ -67,6 +71,7 @@ function summarise(trades) {
   const counts = {};
   let tp = 0;
   let sl = 0;
+  let be = 0;
   let neutral = 0;
   let holdSum = 0;
   let holdCount = 0;
@@ -75,6 +80,7 @@ function summarise(trades) {
     counts[status] = (counts[status] || 0) + 1;
     if (RESOLVED_TP.has(status)) tp++;
     else if (RESOLVED_SL.has(status)) sl++;
+    else if (BREAKEVEN.has(status)) be++;
     else neutral++;
     if (RESOLVED_TP.has(status) || RESOLVED_SL.has(status)) {
       if (t.holdHours != null) {
@@ -88,6 +94,7 @@ function summarise(trades) {
     closed: trades.length,
     tp,
     sl,
+    be,
     neutral,
     decided,
     winRatePct: decided ? round2((tp / decided) * 100) : null,
@@ -126,7 +133,7 @@ export async function onRequest({ request, env }) {
     generatedAt: Date.now(),
     rules: {
       winRateBasis: 'TP_HIT vs SL_HIT only',
-      excludedFromWinRate: ['EXPIRED', 'MISSED', 'CANCELLED', 'STRUCTURE_INVALID'],
+      excludedFromWinRate: ['EXPIRED', 'MISSED', 'CANCELLED', 'STRUCTURE_INVALID', 'BE_SAVED'],
       note: 'Only official cloud (sentinel) signals that have been closed are listed. No owner email is exposed.'
     },
     stats: summarise(trades),

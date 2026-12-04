@@ -82,8 +82,8 @@ function paintShell() {
   el('pgCta').textContent = tx('Buka XStarZG Analysis ↗', 'Open XStarZG Analysis ↗');
   el('tblTitle').textContent = tx('Rekam jejak trade tertutup', 'Closed-trade record');
   el('note').textContent = tx(
-    'Winrate dihitung hanya dari TP_HIT dan SL_HIT. Level yang tidak jadi posisi (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) dilaporkan terpisah supaya tidak bisa dipakai membesarkan angka. Waktu ditampilkan WIB; data diambil dari jurnal cloud XStarZG.',
-    'Win rate counts TP_HIT and SL_HIT only. Levels that never became positions (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) are reported separately so they cannot inflate the number. Times are shown in WIB (UTC+7); data comes from the XStarZG cloud journal.'
+    'Winrate dihitung hanya dari TP_HIT dan SL_HIT. Keluar di breakeven (BE_SAVED) tidak dihitung sebagai kalah, dan level yang tidak jadi posisi (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) dilaporkan terpisah supaya tidak bisa dipakai membesarkan angka. Waktu ditampilkan WIB; data diambil dari jurnal cloud XStarZG.',
+    'Win rate counts TP_HIT and SL_HIT only. A breakeven exit (BE_SAVED) is not counted as a loss, and levels that never became positions (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) are reported separately so they cannot inflate the number. Times are shown in WIB (UTC+7); data comes from the XStarZG cloud journal.'
   );
   const tr = el('theadRow');
   tr.textContent = '';
@@ -103,6 +103,7 @@ function paintStats(stats) {
     { value: String(stats.closed || 0), label: tx('Trade tertutup', 'Closed trades'), note: '' },
     { value: String(stats.tp || 0), label: 'TP', note: tx('target tercapai', 'target reached') },
     { value: String(stats.sl || 0), label: 'SL', note: tx('stop kena', 'stop hit') },
+    { value: String(stats.be || 0), label: 'BE', note: tx('keluar di breakeven', 'breakeven exit') },
     {
       value: stats.winRatePct == null ? '—' : fmtNum(stats.winRatePct, 1) + '%',
       label: tx('Winrate (TP vs SL)', 'Win rate (TP vs SL)'),
