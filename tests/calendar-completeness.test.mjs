@@ -166,3 +166,13 @@ if (failed) process.exit(1);
 
 console.log(`\nCALENDAR SUITE (lanjutan): ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
+
+/* TradingView membalas 403 tanpa Origin/Referer (diverifikasi dengan curl), jadi
+   jalur fetch-nya wajib mengirim header tersebut. */
+test('permintaan TradingView mengirim Origin/Referer', () => {
+  const src = fs.readFileSync(path.join(process.cwd(), 'functions/api/news/calendar.js'), 'utf8');
+  assert.ok(src.includes('async function fetchTv('));
+  assert.ok(src.includes("Origin: 'https://www.tradingview.com'"));
+  assert.ok(src.includes("Referer: 'https://www.tradingview.com/'"));
+  assert.ok(/fetchFirstOk\(FF_URLS/.test(src), 'FF tetap sumber utama');
+});

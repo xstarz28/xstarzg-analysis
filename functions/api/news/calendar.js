@@ -30,6 +30,18 @@ async function fetchFirstOk(urls, parser) {
   }
   return [];
 }
+/* TradingView menolak (403) permintaan tanpa Origin/Referer, jadi permintaan
+   kalender memakai header itu. Kalau tetap gagal, kalender jatuh ke FF saja. */
+async function fetchTv(now) {
+  try {
+    const txt = await fetchTextTimeout(tvUrl(now), 9000, {
+      Origin: 'https://www.tradingview.com',
+      Referer: 'https://www.tradingview.com/',
+      Accept: 'application/json'
+    });
+    return parseTv(txt);
+  } catch (e) { return []; }
+}
 let cache = { ts: 0, data: null };
 const TTL = 10 * 60 * 1000;
 
@@ -420,7 +432,7 @@ export async function onRequestGet(context) {
   const [ff, cd, tv] = await Promise.all([
     fetchFirstOk(FF_URLS, parseFx),
     fetchFirstOk(CRYPTO_RSS_URLS, parseCryptoRss),
-    fetchFirstOk([tvUrl(now)], parseTv)
+    fetchTv(now)
   ]);
   /* Gabung dua sumber kalender lalu dedupe (mata uang + waktu ±5 menit) supaya
      rilis yang sama tidak tampil dua kali, sementara agenda yang hanya dimiliki
