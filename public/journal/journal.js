@@ -154,7 +154,7 @@ function paintTrades(trades) {
     const tr = document.createElement('tr');
     tr.appendChild(rowCell(fmtTime(t.closedAt), L.closed, 'num'));
     tr.appendChild(rowCell(t.symbol, L.symbol));
-    tr.appendChild(rowCell(t.tf || '—', L.tf, 'no-label'));
+    tr.appendChild(rowCell(t.tf || '—', L.tf));
     const dir = document.createElement('td');
     dir.setAttribute('data-l', L.dir);
     dir.className = String(t.direction).toUpperCase() === 'SHORT' ? 'dir-short' : 'dir-long';
