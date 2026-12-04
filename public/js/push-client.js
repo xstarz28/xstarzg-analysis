@@ -1,0 +1,206 @@
+/* ============================================================================
+   NOTIFIKASI HP (WEB PUSH)
+   ----------------------------------------------------------------------------
+   Browser mendaftarkan perangkat ke layanan push (FCM di Android/Chrome,
+   APNs di iOS 16.4+ yang sudah "Add to Home Screen"), lalu endpoint-nya
+   disimpan di D1. Pengirimnya GitHub Actions, jadi tidak memakai kuota
+   Functions Cloudflare per kiriman.
+
+   Batas yang jujur: saat HP benar-benar mati tidak ada yang bisa masuk. Pesan
+   ditahan layanan push dan dikirim begitu HP hidup dan online lagi.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  function lang() {
+    try {
+      var cur = (window.XSI18N && window.XSI18N.getLanguage && window.XSI18N.getLanguage()) || '';
+      if (cur) return String(cur).toLowerCase().startsWith('id') ? 'id' : 'en';
+    } catch (e) {}
+    try {
+      var saved = localStorage.getItem('xstarzg_lang');
+      if (saved) return String(saved).toLowerCase().startsWith('id') ? 'id' : 'en';
+    } catch (e) {}
+    var nav = navigator.language || 'en';
+    return String(nav).toLowerCase().startsWith('id') ? 'id' : 'en';
+  }
+
+  function tx(id, en) {
+    return lang() === 'id' ? id : en;
+  }
+
+  function el(id) { return document.getElementById(id); }
+
+  function authToken() {
+    try {
+      return localStorage.getItem('xstarzg_jwt') || localStorage.getItem('xstarzg_token') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function headers() {
+    var h = { 'Content-Type': 'application/json' };
+    var token = authToken();
+    if (token) h.Authorization = 'Bearer ' + token;
+    return h;
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function supported() {
+    return !!(navigator.serviceWorker && window.PushManager && window.Notification);
+  }
+
+  function isIosNotInstalled() {
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    var standalone = window.navigator.standalone === true;
+    var displayMode = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    return ios && !standalone && !displayMode;
+  }
+
+  function setState(text, tone) {
+    var node = el('pushNotifyState');
+    if (!node) return;
+    node.textContent = text;
+    node.style.color = tone === 'ok' ? '#34d399' : tone === 'warn' ? '#fbbf24' : '#94a3b8';
+  }
+
+  function paintLabels() {
+    var hint = el('pushNotifyHint');
+    var btn = el('btnPushEnable');
+    if (hint) {
+      hint.textContent = tx(
+        'Notifikasi HP berdering walau aplikasi tidak dibuka. Pengirimnya layanan push browser, jadi tidak menambah kuota Functions. Saat HP mati total tidak ada yang bisa masuk — pesan dikirim lagi begitu HP hidup dan online.',
+        'Phone notifications ring even when the app is closed. Delivery goes through the browser push service, so it adds no Functions quota. Nothing can arrive while the phone is fully off — pending messages are delivered once it is back online.'
+      );
+    }
+    if (btn && !btn.dataset.state) btn.textContent = tx('Aktifkan notifikasi HP', 'Enable phone notifications');
+  }
+
+  async function currentSubscription() {
+    if (!supported()) return null;
+    try {
+      var reg = await navigator.serviceWorker.ready;
+      return await reg.pushManager.getSubscription();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function refreshState() {
+    if (!supported()) {
+      setState(tx('Browser ini tidak mendukung notifikasi push.', 'This browser does not support push notifications.'), 'warn');
+      var b0 = el('btnPushEnable');
+      if (b0) b0.disabled = true;
+      return;
+    }
+    if (isIosNotInstalled()) {
+      setState(tx('Di iPhone/iPad: buka menu Bagikan → "Add to Home Screen" dulu, lalu aktifkan dari aplikasi yang sudah terpasang.', 'On iPhone/iPad: use Share → "Add to Home Screen" first, then enable it from the installed app.'), 'warn');
+    }
+    if (Notification.permission === 'denied') {
+      setState(tx('Izin notifikasi diblokir. Buka pengaturan situs di browser, izinkan notifikasi, lalu muat ulang.', 'Notification permission is blocked. Allow notifications in the browser site settings, then reload.'), 'warn');
+    }
+    currentSubscription().then(function (sub) {
+      var btn = el('btnPushEnable');
+      if (sub) {
+        setState(tx('✅ Notifikasi HP aktif di perangkat ini.', '✅ Phone notifications are active on this device.'), 'ok');
+        if (btn) { btn.textContent = tx('Matikan notifikasi HP', 'Disable phone notifications'); btn.dataset.state = 'on'; }
+      }
+    });
+  }
+
+  async function enable() {
+    var btn = el('btnPushEnable');
+    paintLabels();
+    setState(tx('Meminta izin notifikasi…', 'Requesting notification permission…'), '');
+    var permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      setState(tx('Izin notifikasi tidak diberikan, jadi notifikasi HP belum aktif.', 'Notification permission was not granted, so phone notifications stay off.'), 'warn');
+      return;
+    }
+    var keyRes = await fetch('/api/push/public-key', { cache: 'no-store' });
+    if (!keyRes.ok) {
+      setState(tx('Notifikasi push belum aktif di server (kunci VAPID belum dipasang).', 'Push notifications are not configured on the server yet (VAPID key missing).'), 'warn');
+      return;
+    }
+    var keyData = await keyRes.json();
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyData.key)
+      });
+    }
+    var res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: headers(),
+      body: JSON.stringify({ subscription: sub.toJSON(), lang: lang() })
+    });
+    if (!res.ok) {
+      var err = {};
+      try { err = await res.json(); } catch (e) {}
+      if (err && err.error === 'AUTH_REQUIRED') {
+        setState(tx('Masuk dulu dengan akun VIP, lalu tekan lagi.', 'Sign in with a VIP account first, then press again.'), 'warn');
+      } else if (err && err.error === 'VIP_REQUIRED') {
+        setState(tx('Notifikasi HP khusus Member VIP, Owner, dan Affiliate.', 'Phone notifications are for VIP members, the Owner and affiliates.'), 'warn');
+      } else {
+        setState(tx('Server menolak langganan ini. Coba muat ulang lalu ulangi.', 'The server rejected this subscription. Reload and try again.'), 'warn');
+      }
+      if (btn) btn.disabled = false;
+      return;
+    }
+    setState(tx('✅ Notifikasi HP aktif di perangkat ini.', '✅ Phone notifications are active on this device.'), 'ok');
+    if (btn) { btn.textContent = tx('Matikan notifikasi HP', 'Disable phone notifications'); btn.dataset.state = 'on'; }
+  }
+
+  async function disable() {
+    var btn = el('btnPushEnable');
+    var sub = await currentSubscription();
+    if (sub) {
+      try {
+        await fetch('/api/push/subscribe', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: headers(),
+          body: JSON.stringify({ endpoint: sub.endpoint })
+        });
+      } catch (e) {}
+      try { await sub.unsubscribe(); } catch (e) {}
+    }
+    setState(tx('Notifikasi HP dimatikan di perangkat ini.', 'Phone notifications are off on this device.'), '');
+    if (btn) { btn.textContent = tx('Aktifkan notifikasi HP', 'Enable phone notifications'); btn.dataset.state = ''; }
+  }
+
+  function bind() {
+    var btn = el('btnPushEnable');
+    if (!btn) return;
+    paintLabels();
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      var action = btn.dataset.state === 'on' ? disable() : enable();
+      Promise.resolve(action).catch(function () {
+        setState(tx('Gagal mengubah status notifikasi. Coba lagi.', 'Could not change the notification state. Try again.'), 'warn');
+      }).then(function () { btn.disabled = false; refreshState(); });
+    });
+    refreshState();
+  }
+
+  window.XSPUSH = { enable: enable, disable: disable, state: refreshState, lang: lang };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+})();

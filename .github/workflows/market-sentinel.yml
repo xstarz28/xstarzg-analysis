@@ -41,8 +41,16 @@ jobs:
           restore-keys: |
             sentinel-cache-
 
+      # Paket pengirim Web Push. Sengaja tidak masuk package.json repo supaya
+      # build situs tidak ikut membawa dependensi yang hanya dipakai di CI.
+      - name: Install Web Push sender
+        run: npm install --no-save --no-fund web-push@3.6.7
+
       - name: Run Market Sentinel
         env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

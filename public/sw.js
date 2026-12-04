@@ -1,5 +1,5 @@
 // XStarZG Mobile App Service Worker (PWA Offline / Standalone Cache)
-// v2027.61 — jurnal publik: BE (breakeven) tidak lagi dihitung sebagai SL.
+// v2027.62 — notifikasi HP (Web Push) + DEX: tautan pool dan kolom kenapa lolos.
 // v2026.92 — PERBAIKAN KRITIS: cache lama tidak pernah dilepas.
 // Penyebab web "di-deploy tapi masih hang": handler fetch lama mencocokkan aset
 // dengan { ignoreSearch: true }, sehingga entri lama '/app.js' (tanpa query)
@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.61';
+const CACHE_NAME = 'xstarzg-pwa-v2027.62';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -50,6 +50,45 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+});
+
+/* ==================== WEB PUSH ====================
+   Notifikasi masuk lewat layanan push browser (FCM/APNs), bukan koneksi ke
+   server kita. Jadi HP tetap bisa berdering walau aplikasi tidak dibuka.
+   Kalau HP mati, pesan ditahan layanan push dan dikirim saat HP hidup lagi. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  const title = String(data.title || 'XStarZG').slice(0, 80);
+  const body = String(data.body || '').slice(0, 400);
+  const options = {
+    body: body,
+    icon: '/assets/logo.svg',
+    badge: '/assets/favicon.svg',
+    tag: String(data.tag || 'xstarzg-signal'),
+    data: { url: data.url || '/' },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of all) {
+      if (client.url.indexOf(location.origin) === 0 && 'focus' in client) {
+        try { await client.navigate(target); } catch (e) {}
+        return client.focus();
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
 });
 
 // Strategi cache:

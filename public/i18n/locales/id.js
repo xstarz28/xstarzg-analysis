@@ -788,7 +788,7 @@ export default {
     "tgOwnerBotPh": "Username bot Anda (misal: @sinyalku_bot)",
     "tgSave": "💾 Simpan",
     "tgTestPing": "Kirim Pesan Tes ke HP Saya Sekarang",
-    "tgNoteBody": "💡 <strong>Catatan Pengiriman Notifikasi:</strong><br/> Bot Telegram hanya akan mengirim pesan saat ada <b>Sinyal Baru Terbit (Skor ≥ 75%)</b> atau <b>Proteksi SL+ (0-Risk)</b> yang sedang aktif. Bot <i>tidak mengirim spam</i> untuk sinyal masa lalu yang sudah selesai (TP Hit / SL Hit / Expired) yang ada di jurnal.",
+    "tgNoteBody": "💡 <strong>Catatan Pengiriman Notifikasi:</strong><br/> Bot Telegram mengirim pesan saat ada <b>Sinyal Baru Terbit (Skor ≥ 75%)</b> atau <b>Proteksi SL+ (0-Risk)</b>, dan selalu mengirim satu pesan penutup ketika sebuah level berakhir tanpa TP/SL (kedaluwarsa atau dibatalkan) supaya diam tidak terlihat seperti bot mati. Trade yang sudah selesai (TP Hit / SL Hit / Expired) tidak dikirim ulang.",
     "tgLinkedId": "✅ HP Anda sudah terhubung (ID: {id})",
     "tgEnterBotUser": "⚠️ Masukkan username bot Telegram Anda di atas sekali saja, lalu klik Simpan!",
     "tgConnectUidHint": "💡 Hubungkan Chat ID Telegram Anda pada kolom di bawah untuk langsung mengaktifkan notifikasi!",

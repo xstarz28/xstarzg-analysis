@@ -182,6 +182,20 @@ async function getActiveSubscribers() {
 }
 
 async function sendTelegramMessage(text, payload = {}) {
+  /* Salinan ke HP lewat Web Push. Ini kanal kedua, bukan pengganti Telegram:
+     pengirimnya layanan push browser, jadi tidak memakai kuota Functions.
+     Dilewati dengan pesan jelas kalau VAPID/sentinel secret belum diset. */
+  try {
+    const { sendPushToAll, plainPushText } = await import('./push-send.mjs');
+    await sendPushToAll({
+      title: 'XSTARZG',
+      textId: plainPushText(payload.id || text, 220),
+      textEn: plainPushText(payload.en || text, 220)
+    });
+  } catch (pushError) {
+    console.log('[push] gagal mengirim notifikasi HP:', pushError && pushError.message);
+  }
+
   const activeBotToken = BOT_TOKEN || RESOLVED_BOT_TOKEN;
   const secret = getSentinelSecret();
   const recipients = await getActiveSubscribers();

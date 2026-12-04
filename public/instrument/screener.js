@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.61';
+const ENGINE_VERSION = '2027.62';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -60,6 +60,7 @@ const EN_PHRASES = {
   'Vol 24j': '24h Vol',
   'Beli/Jual': 'Buy/Sell',
   'Umur': 'Age',
+  'Kenapa lolos': 'Why it passed',
   'Crypto CEX:': 'Crypto CEX:',
   'Meme DEX:': 'Meme DEX:',
   'TradFi:': 'TradFi:',
@@ -477,6 +478,15 @@ function dexMetricScore(gate, pool) {
   return Math.round(0.22 * liqScore + 0.28 * turnScore + 0.25 * pressure + 0.15 * momentum + 0.10 * ageScore);
 }
 
+/* Alamat pool GeckoTerminal memakai slug jaringan yang berbeda untuk Ethereum:
+   API menyebut 'eth', situsnya 'ethereum'. Tanpa peta ini tautan pool 404. */
+const GECKO_NET_SLUG = { eth: 'ethereum', ethereum: 'ethereum', bsc: 'bsc', solana: 'solana', base: 'base', polygon_pos: 'polygon' };
+function dexPoolUrl(network, address) {
+  const slug = GECKO_NET_SLUG[String(network || '').toLowerCase()] || String(network || '').toLowerCase();
+  if (!slug || !address) return '';
+  return 'https://www.geckoterminal.com/' + slug + '/pools/' + encodeURIComponent(address);
+}
+
 function dexBaseRow(entry) {
   const pool = entry.pool;
   const baseSymbol = String(pool.name || 'DEX/PAIR').split('/')[0].trim()
@@ -487,6 +497,7 @@ function dexBaseRow(entry) {
     network: entry.network,
     dex: entry.dex || guessDex(entry.network),
     address: pool.address,
+    poolUrl: dexPoolUrl(entry.network, pool.address),
     price: Number(pool.base_token_price_usd) || null,
     priceChangeH1: entry.gate.priceChangeH1,
     score: dexMetricScore(entry.gate, pool),
@@ -1136,6 +1147,17 @@ function renderDex() {
     sub.className = 'sub';
     sub.textContent = (row.pair || '') + ' • ' + row.network + ' / ' + row.dex;
     tdSym.appendChild(sub);
+    /* Titik "worth dicek" untuk DEX: pool aslinya di GeckoTerminal (likuiditas,
+       transaksi, dan chart pool), bukan sekadar angka skor di tabel ini. */
+    if (row.poolUrl) {
+      const link = document.createElement('a');
+      link.className = 'detail-link';
+      link.href = row.poolUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = tx('pool asli di GeckoTerminal ↗', 'the pool on GeckoTerminal ↗');
+      tdSym.appendChild(link);
+    }
     tr.appendChild(tdSym);
 
     tr.appendChild(scoreCell(row));
@@ -1155,9 +1177,38 @@ function renderDex() {
     tr.appendChild(cell(fmtAge(row.gate.ageMs), 'num', colLabel('Umur', 'Age')));
     tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', colLabel('Δ 1j', 'Δ 1h')));
+    tr.appendChild(dexWhyCell(row));
     body.appendChild(tr);
   });
   if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
+}
+
+/* "Kenapa lolos": nilai gate yang benar-benar diukur, bukan label kosong.
+   Tanpa ini pengguna hanya melihat skor dan tidak tahu apa yang membuat baris
+   itu muncul — atau bahwa skor LIQ bukan izin entry. */
+function dexWhyCell(row) {
+  const td = document.createElement('td');
+  td.className = 'why';
+  td.setAttribute('data-l', colLabel('Kenapa lolos', 'Why it passed'));
+  const g = row.gate || {};
+  const ok = (v) => (v ? ' ✓' : '');
+  const gateLine = document.createElement('span');
+  gateLine.className = 'sub';
+  gateLine.textContent = tx('gate', 'gate') + ': ' +
+    'liq ' + fmtUsdShort(g.liq) + ok(g.liq >= CFG.dexGate.minLiquidityUsd) + ' · ' +
+    'vol24 ' + fmtUsdShort(g.vol24) + ok(g.vol24 >= CFG.dexGate.minVolume24hUsd) + ' · ' +
+    'umur ' + fmtAge(g.ageMs) + ok(g.ageMs >= CFG.dexGate.minAgeHours * 36e5) + ' · ' +
+    'b/s ' + (Number(g.ratio) || 0).toFixed(2) + ok((Number(g.ratio) || 0) >= CFG.dexGate.minBuySellRatio);
+  const scoreLine = document.createElement('span');
+  scoreLine.className = 'sub';
+  scoreLine.textContent = row.scoreKind === 'ENGINE'
+    ? tx('skor engine 28 pilar ' + row.score + ' (' + (row.timeframe || 'TF') + ') — masih bias, entry tunggu M5 di terminal',
+      'engine 28-pillar score ' + row.score + ' (' + (row.timeframe || 'TF') + ') — still bias, entry waits for M5 in the terminal')
+    : tx('skor LIQ ' + row.score + '/100 = likuiditas + perputaran + tekanan beli; bukan level entry',
+      'LIQ score ' + row.score + '/100 = liquidity + turnover + buy pressure; not an entry level');
+  td.appendChild(gateLine);
+  td.appendChild(scoreLine);
+  return td;
 }
 
 function renderTradFi() {
