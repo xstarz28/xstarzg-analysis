@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.74';
+const ENGINE_VERSION = '2027.75';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -216,7 +216,11 @@ function loadCatalogExtra() {
         if (!it || !it.symbol || it.symbol.slice(-4) !== 'USDT') return;
         const bs = String(it.symbol);
         if (/UPUSDT$|DOWNUSDT$|BEAR|BULL/.test(bs)) return;
-        EXTRA_SYMBOLS.add(bs.slice(0, -4) + '/USDT');
+        const base = bs.slice(0, -4);
+        // Filter yang sama dengan terminal (quant-core): base minimal 2 huruf dan
+        // harga ticker harus > 0, supaya jumlahnya identik dengan badge terminal.
+        if (base.length < 2 || !(Number(it.price) > 0)) return;
+        EXTRA_SYMBOLS.add(base + '/USDT');
       });
       syncCatalogExtra();
     })
