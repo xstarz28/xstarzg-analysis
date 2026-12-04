@@ -41,9 +41,9 @@ export const INVESTOR_UNIVERSE = [
   /* Dividen & defensif */
   { symbol: 'SCHD', name: 'Schwab US Dividend Equity (SCHD)', group: 'DIVIDEND', yahoo: 'SCHD', note: 'Dividen berkualitas AS' },
   { symbol: 'VYM', name: 'Vanguard High Dividend Yield (VYM)', group: 'DIVIDEND', yahoo: 'VYM', note: 'Imbal hasil dividen tinggi' },
-  { symbol: 'KO', name: 'Coca-Cola (KO)', group: 'DIVIDEND', yahoo: 'KO', note: 'Defensif, dividen stabil' },
-  { symbol: 'PG', name: 'Procter & Gamble (PG)', group: 'DIVIDEND', yahoo: 'PG', note: 'Kebutuhan pokok global' },
-  { symbol: 'JNJ', name: 'Johnson & Johnson (JNJ)', group: 'DIVIDEND', yahoo: 'JNJ', note: 'Kesehatan defensif' },
+  { symbol: 'KO', fundamental: 'US', name: 'Coca-Cola (KO)', group: 'DIVIDEND', yahoo: 'KO', note: 'Defensif, dividen stabil' },
+  { symbol: 'PG', fundamental: 'US', name: 'Procter & Gamble (PG)', group: 'DIVIDEND', yahoo: 'PG', note: 'Kebutuhan pokok global' },
+  { symbol: 'JNJ', fundamental: 'US', name: 'Johnson & Johnson (JNJ)', group: 'DIVIDEND', yahoo: 'JNJ', note: 'Kesehatan defensif' },
 
   /* Obligasi & suku bunga */
   { symbol: 'TLT', name: 'US Treasury 20+ Year (TLT)', group: 'BONDS', yahoo: 'TLT', note: 'Obligasi pemerintah AS panjang' },

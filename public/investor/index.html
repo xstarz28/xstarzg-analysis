@@ -71,7 +71,9 @@
   .note { padding:12px 14px; font-size:11.5px; color:var(--muted); line-height:1.6; border-top:1px solid var(--line); }
   .warn { color:#fcd34d; }
   @media (max-width:720px) {
-    th:nth-child(4), td:nth-child(4), th:nth-child(6), td:nth-child(6) { display:none; }
+    th:nth-child(5), td:nth-child(5), th:nth-child(7), td:nth-child(7),
+    th:nth-child(10), td:nth-child(10), th:nth-child(11), td:nth-child(11),
+    th:nth-child(12), td:nth-child(12) { display:none; }
     body { font-size:14px; }
   }
 </style>
@@ -113,6 +115,7 @@
         <thead>
           <tr>
             <th data-sort="symbol">Instrumen</th>
+            <th>Grafik</th>
             <th data-sort="price">Harga</th>
             <th data-sort="chg1m">1 Bln</th>
             <th data-sort="chg1y">1 Thn</th>
@@ -120,12 +123,16 @@
             <th data-sort="vol">Vol (20d)</th>
             <th data-sort="maxDD">Max DD</th>
             <th data-sort="score">Skor</th>
+            <th>P/E</th>
+            <th>P/B</th>
+            <th>Div</th>
           </tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
     <div class="note" id="catalogNote"></div>
+    <div class="note">Kolom P/E, P/B, dan Dividen hanya terisi untuk emiten yang melaporkan laporan keuangan ke SEC (mis. KO, PG, JNJ). ETF, indeks, obligasi, emas, dan kripto tidak punya laporan perusahaan — sel tetap "—" dan tidak diisi angka karangan.</div>
   </section>
 
   <section class="card" id="viewRotation" hidden>
@@ -171,6 +178,6 @@
     <div class="note" id="missingBody"></div>
   </section>
 </div>
-<script src="/investor/investor.js?v=2027.81"></script>
+<script src="/investor/investor.js?v=2027.82"></script>
 </body>
 </html>

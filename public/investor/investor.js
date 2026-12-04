@@ -50,6 +50,30 @@
     return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
   function scoreCls(s) { return s >= 65 ? 's-high' : s >= 45 ? 's-mid' : 's-low'; }
+  function sparkSvg(arr) {
+    if (!Array.isArray(arr) || arr.length < 2) return '<span style="color:#64748b">—</span>';
+    var w = 90, h = 26, min = Infinity, max = -Infinity;
+    arr.forEach(function (v) { if (v < min) min = v; if (v > max) max = v; });
+    var span = (max - min) || 1;
+    var pts = arr.map(function (v, i) {
+      var x = (i / (arr.length - 1)) * w;
+      var y = h - ((v - min) / span) * h;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    var up = arr[arr.length - 1] >= arr[0];
+    var color = up ? '#22c55e' : '#f43f5e';
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' +
+      tx('grafik 60 hari', '60-day chart') + '"><polyline points="' + pts + '" fill="none" stroke="' + color +
+      '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" /></svg>';
+  }
+  function fundCell(r, key, suffix) {
+    var f = r.fundamentals;
+    if (!f || !f.available || f[key] == null || !isFinite(f[key])) {
+      var why = f && f.reason ? f.reason : tx('tidak ada laporan SEC', 'no SEC filing');
+      return '<td title="' + String(why).replace(/"/g, '&quot;') + '">—</td>';
+    }
+    return '<td>' + Number(f[key]).toFixed(1) + (suffix || '') + '</td>';
+  }
   function trendLabel(t) {
     if (!t) return '—';
     return t === 'UP' ? tx('Naik', 'Up') : t === 'DOWN' ? tx('Turun', 'Down') : t === 'RECOVERING' ? tx('Pulih', 'Recovering') : tx('Melemah', 'Weakening');
@@ -121,13 +145,14 @@
     var tbody = el('catalogTable').querySelector('tbody');
     el('catalogCount').textContent = '(' + rows.length + ' ' + tx('instrumen', 'instruments') + ')';
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8"><div class="empty">' + tx('Tidak ada data untuk filter ini.', 'No data for this filter.') + '</div></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12"><div class="empty">' + tx('Tidak ada data untuk filter ini.', 'No data for this filter.') + '</div></td></tr>';
       return;
     }
     tbody.innerHTML = rows.map(function (r) {
       var href = r.symbol.indexOf('/') > -1 ? '/?symbol=' + encodeURIComponent(r.symbol) : '/?symbol=' + encodeURIComponent(r.symbol);
       return '<tr>' +
         '<td><a class="sym" href="' + href + '">' + r.symbol + '</a><span class="sub">' + r.name + '</span></td>' +
+        '<td>' + sparkSvg(r.spark) + '</td>' +
         '<td>' + price(r.price) + '</td>' +
         '<td class="' + clsPct(r.chg1m) + '">' + pct(r.chg1m) + '</td>' +
         '<td class="' + clsPct(r.chg1y) + '">' + (r.chg1y == null ? '—' : pct(r.chg1y, 0)) + '</td>' +
@@ -135,11 +160,14 @@
         '<td>' + plainPct(r.vol) + '</td>' +
         '<td class="down">' + (r.maxDD == null ? '—' : (r.maxDD * 100).toFixed(1) + '%') + '</td>' +
         '<td><span class="score ' + scoreCls(r.score) + '">' + r.score + '</span></td>' +
+        fundCell(r, 'per') +
+        fundCell(r, 'pb') +
+        fundCell(r, 'divYield', '%') +
         '</tr>';
     }).join('');
     el('catalogNote').innerHTML = tx(
-      'Skor 0–100 menggabungkan tren harga terhadap SMA50/200, momentum 12-1, volatilitas 20 hari, drawdown 1 tahun, dan RSI. Volatilitas &amp; drawdown dihitung dari candle harian nyata. Kripto memakai candle Binance; ETF/saham/indeks memakai Yahoo Finance.',
-      'The 0–100 score blends price trend vs SMA50/200, 12-1 momentum, 20-day volatility, 1-year drawdown and RSI. Volatility &amp; drawdown come from real daily candles. Crypto uses Binance candles; ETFs/stocks/indices use Yahoo Finance.');
+      'Skor 0–100 menggabungkan tren harga terhadap SMA50/200, momentum 12-1, volatilitas 20 hari, drawdown 1 tahun, dan RSI. Volatilitas &amp; drawdown dihitung dari candle harian nyata. Kripto memakai candle bursa atau histori Yahoo; ETF/saham/indeks memakai Yahoo Finance. Grafik mini memakai 60 candle harian terakhir dari snapshot yang sama.',
+      'The 0–100 score blends price trend vs SMA50/200, 12-1 momentum, 20-day volatility, 1-year drawdown and RSI. Volatility &amp; drawdown come from real daily candles. Crypto uses exchange candles or Yahoo history; ETFs/stocks/indices use Yahoo Finance. Mini charts use the last 60 daily candles from the same snapshot.');
   }
 
   function renderRotation() {
@@ -242,7 +270,7 @@
 
   function fail(message) {
     el('catalogTable').querySelector('tbody').innerHTML =
-      '<tr><td colspan="8"><div class="empty">' + tx('Data investor belum bisa dimuat: ', 'Investor data could not be loaded: ') + message + '</div></td></tr>';
+      '<tr><td colspan="12"><div class="empty">' + tx('Data investor belum bisa dimuat: ', 'Investor data could not be loaded: ') + message + '</div></td></tr>';
     el('pillCoverage').innerHTML = tx('Cakupan', 'Coverage') + ': <b>0</b>';
   }
 
@@ -250,7 +278,7 @@
   if (cached) { show(cached); }
   else {
     el('catalogTable').querySelector('tbody').innerHTML =
-      '<tr><td colspan="8"><div class="empty">' + tx('Menghitung metrik dari candle harian…', 'Computing metrics from daily candles…') + '</div></td></tr>';
+      '<tr><td colspan="12"><div class="empty">' + tx('Menghitung metrik dari candle harian…', 'Computing metrics from daily candles…') + '</div></td></tr>';
   }
   bind();
 

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { computeInvestorMetrics, annualVol, maxDrawdown, sma } from '../functions/lib/investor-metrics.js';
 import { INVESTOR_UNIVERSE, INVESTOR_GROUPS } from '../functions/lib/investor-universe.js';
+import { dividendYieldPct } from '../functions/lib/fundamentals.js';
 
 let passed = 0;
 let failed = 0;
@@ -137,9 +138,32 @@ test('snapshot menghitung semua instrumen dan memakai cache D1/edge', async () =
     assert.strictEqual(body2.rows.length, body1.rows.length);
     const scores = body1.rows.map((r) => r.score);
     assert.deepStrictEqual(scores, scores.slice().sort((a, b) => b - a), 'baris terurut skor menurun');
+    body1.rows.forEach((r) => {
+      assert.ok(Array.isArray(r.spark) && r.spark.length === 60, 'setiap baris membawa 60 candle untuk grafik mini: ' + r.symbol);
+      assert.ok(r.spark.every((v) => Number.isFinite(v) && v > 0));
+    });
+    const ko = body1.rows.find((r) => r.symbol === 'KO');
+    assert.ok(ko && ko.fundamentals, 'emiten SEC membawa objek fundamentals');
+    assert.strictEqual(typeof ko.fundamentals.available, 'boolean');
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('dividend yield dihitung dari dividen per saham, bukan ditebak', () => {
+  assert.strictEqual(dividendYieldPct(1.84, 92), 2);
+  assert.strictEqual(dividendYieldPct(0, 92), null);
+  assert.strictEqual(dividendYieldPct(1.84, 0), null);
+  assert.strictEqual(dividendYieldPct(null, 92), null);
+  assert.strictEqual(dividendYieldPct('abc', 92), null);
+});
+
+test('valuasi hanya dihitung untuk emiten pelapor SEC', () => {
+  const withFund = INVESTOR_UNIVERSE.filter((i) => i.fundamental === 'US').map((i) => i.symbol).sort();
+  assert.deepStrictEqual(withFund, ['JNJ', 'KO', 'PG']);
+  INVESTOR_UNIVERSE.forEach((i) => {
+    if (i.fundamental) assert.ok(i.yahoo, 'emiten SEC tetap butuh simbol Yahoo untuk harga');
+  });
 });
 
 test('halaman investor memakai satu endpoint dan tidak memanggil data per instrumen', () => {

@@ -15,7 +15,10 @@ const CONCEPTS = {
   equity: ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
   assets: ['Assets'],
   liabilities: ['Liabilities'],
-  shares: ['EntityCommonStockSharesOutstanding']
+  shares: ['EntityCommonStockSharesOutstanding'],
+  /* Dividen per saham (USD/shares) — dipakai menghitung dividend yield, bukan
+     ditebak dari harga. Beberapa emiten memakai tag "CashPaid". */
+  dividends: ['CommonStockDividendsPerShareDeclared', 'CommonStockDividendsPerShareCashPaid']
 };
 
 async function getJson(url, headers = {}) {
@@ -129,6 +132,14 @@ async function chartPrice(symbol) {
   }
 }
 
+/* Dividend yield = dividen per saham TTM / harga terakhir. Dipisah sebagai
+   fungsi murni agar bisa diuji tanpa jaringan. */
+export function dividendYieldPct(divPerShare, price) {
+  var d = Number(divPerShare), p = Number(price);
+  if (!Number.isFinite(d) || !Number.isFinite(p) || d <= 0 || p <= 0) return null;
+  return Number(((d / p) * 100).toFixed(2));
+}
+
 function ratio(numerator, denominator) {
   if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator === 0) return null;
   return Number((numerator / denominator).toFixed(4));
@@ -167,14 +178,15 @@ export async function fetchFundamentals(symbolInput) {
     return { ...base, available: false, reason: 'Ticker tidak ditemukan di indeks SEC (mungkin perusahaan asing / bukan pelapor 10-K).', metrics: null };
   }
 
-  const [epsTag, revTag, niTag, eqTag, assetTag, liabTag, sharesTag] = await Promise.all([
+  const [epsTag, revTag, niTag, eqTag, assetTag, liabTag, sharesTag, divTag] = await Promise.all([
     bestConcept(cik, CONCEPTS.eps),
     bestConcept(cik, CONCEPTS.revenue),
     bestConcept(cik, CONCEPTS.netIncome),
     bestConcept(cik, CONCEPTS.equity),
     bestConcept(cik, CONCEPTS.assets),
     bestConcept(cik, CONCEPTS.liabilities),
-    bestConcept(cik, CONCEPTS.shares, 'dei')
+    bestConcept(cik, CONCEPTS.shares, 'dei'),
+    bestConcept(cik, CONCEPTS.dividends)
   ]);
 
   const eps = epsTag ? trailingTwelveMonths(epsTag.rows) : null;
@@ -183,6 +195,7 @@ export async function fetchFundamentals(symbolInput) {
   const equity = eqTag ? latestPoint(eqTag.rows) : null;
   const assets = assetTag ? latestPoint(assetTag.rows) : null;
   const liabilities = liabTag ? latestPoint(liabTag.rows) : null;
+  const dividends = divTag ? trailingTwelveMonths(divTag.rows) : null;
 
   const priceVal = price && price.price;
   const shares = sharesTag ? latestPoint(sharesTag.rows) : null;
@@ -206,6 +219,8 @@ export async function fetchFundamentals(symbolInput) {
     priceToBook: pb !== null ? Number(pb.toFixed(2)) : null,
     netMarginPct: (netIncome && revenue && revenue.value) ? Number(((netIncome.value / revenue.value) * 100).toFixed(2)) : null,
     roePct: (netIncome && equity && equity.value) ? Number(((netIncome.value / equity.value) * 100).toFixed(2)) : null,
+    dividendsPerShareTtm: dividends ? { value: dividends.value, basis: dividends.basis, periodEnd: dividends.periodEnd } : null,
+    dividendYieldPct: dividends ? dividendYieldPct(dividends.value, priceVal) : null,
     debtToEquity: (liabilities && equity && equity.value) ? Number((liabilities.value / equity.value).toFixed(2)) : null,
     marketCap: marketCap !== null ? Math.round(marketCap) : null,
     sharesOutstanding: shares ? shares.value : null,
