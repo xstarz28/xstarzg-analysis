@@ -102,12 +102,13 @@ test('sumber kalender tidak lagi membuang event tanpa prakiraan', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'functions/api/news/calendar.js'), 'utf8');
   assert.ok(!src.includes('if (dir === 0) continue;'));
   assert.ok(src.includes('const measurable = dir !== 0;'));
-  assert.ok(src.includes('seenEvent'));
+  assert.ok(src.includes('function mergeEvents('));
+  assert.ok(src.includes('tradingview'));
 });
 
 test('panel agenda menampilkan lebih dari 14 kartu dan punya label agenda tanpa bias', () => {
   const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
-  assert.ok(app.includes('evs = evs.slice(0, 30);'));
+  assert.ok(app.includes('evs = evs.slice(0, 60);'));
   assert.ok(app.includes("T('ui.newsNoBias'"));
   assert.ok(app.includes('function newsCcyClass('));
   const en = fs.readFileSync(path.join(process.cwd(), 'public/i18n/locales/en.js'), 'utf8');
@@ -117,4 +118,51 @@ test('panel agenda menampilkan lebih dari 14 kartu dan punya label agenda tanpa 
 });
 
 console.log(`\nCALENDAR SUITE: ${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);
+
+/* --- Sumber kedua (TradingView) + perbaikan zona waktu feed FF --- */
+{
+  const { parseTv, mergeEvents, ffTimeToUtc, tvUrl } = __testHooks;
+  const tvJson = JSON.stringify({ result: [
+    { id: '1', title: 'Nonfarm Payrolls', country: 'US', importance: 1, date: '2026-12-04T13:30:00.000Z', forecast: '92', previous: '165', actual: '' },
+    { id: '2', title: 'Unemployment Rate', country: 'US', importance: 1, date: '2026-12-04T13:30:00.000Z', forecast: '4.1', previous: '4.1', actual: '' },
+    { id: '3', title: 'ECB President Lagarde Speaks', country: 'EU', importance: 0, date: '2026-12-04T15:00:00.000Z', forecast: '', previous: '' }
+  ] });
+  const tv = parseTv(tvJson);
+
+  test('zona waktu feed FF adalah UTC, bukan ET (NFP "1:30pm" = 13:30 UTC)', () => {
+    assert.strictEqual(ffTimeToUtc('12-04-2026', '1:30pm'), Date.UTC(2026, 11, 4, 13, 30));
+    assert.strictEqual(ffTimeToUtc('12-04-2026', '8:30am'), Date.UTC(2026, 11, 4, 8, 30));
+  });
+
+  test('TradingView diparse: kode negara jadi mata uang, importance jadi impact', () => {
+    assert.strictEqual(tv.length, 3);
+    const nfp = tv.find((e) => e.title === 'Nonfarm Payrolls');
+    assert.strictEqual(nfp.ccy, 'USD');
+    assert.strictEqual(nfp.impact, 'HIGH');
+    assert.strictEqual(nfp.measurable, true);
+    assert.strictEqual(nfp.src, 'TRADINGVIEW');
+    assert.ok(nfp.id.startsWith('TV_'));
+    const speech = tv.find((e) => /Lagarde/.test(e.title));
+    assert.strictEqual(speech.measurable, false, 'tanpa angka -> agenda tanpa arah');
+    assert.deepStrictEqual(speech.impacts, []);
+  });
+
+  test('dua sumber digabung tanpa menduplikasi rilis yang sama', () => {
+    const ffNfp = { id: 'FF_1', title: 'Non-Farm Employment Change', ccy: 'USD', impact: 'HIGH', ts: Date.UTC(2026, 11, 4, 13, 30), forecast: '92K', previous: '165K', actual: '', dirCcy: -1, predDir: -1, measurable: true, impacts: [], src: 'FOREXFACTORY' };
+    const merged = mergeEvents([ffNfp, ...tv]);
+    const sameTimeUsd = merged.filter((e) => e.ccy === 'USD' && e.ts === Date.UTC(2026, 11, 4, 13, 30));
+    assert.strictEqual(sameTimeUsd.length, 2, 'NFP dan Unemployment tetap dua rilis');
+    const nfp = sameTimeUsd.find((e) => /payroll|employment/i.test(e.title));
+    assert.deepStrictEqual(nfp.sources.sort(), ['FOREXFACTORY', 'TRADINGVIEW']);
+  });
+
+  test('URL TradingView memakai rentang hari dan tanpa API key', () => {
+    const u = tvUrl(Date.UTC(2026, 11, 4, 12, 0));
+    assert.ok(u.startsWith('https://economic-calendar.tradingview.com/events?from=2026-12-03'));
+    assert.ok(!/apikey|token/i.test(u));
+  });
+}
+
+console.log(`\nCALENDAR SUITE (lanjutan): ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

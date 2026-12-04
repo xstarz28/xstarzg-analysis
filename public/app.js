@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.66';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.67';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.66';
+      s.src = '/js/engine-boot.js?v=2027.67';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.66';
+    bootScript.src = '/js/engine-boot.js?v=2027.67';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -4629,7 +4629,7 @@ function renderNewsPanel() {
   /* Dulu dipotong 14 kartu sehingga agenda siang/malam bisa terlihat "tidak ada"
      padahal ada di feed. Sekarang 30 kartu (semua agenda hari ini + besok ikut
      tampil), tetap diurutkan menurut waktu. */
-  evs = evs.slice(0, 30);
+  evs = evs.slice(0, 60);
   if (!evs.length) {
     grid.innerHTML = '<div class="radar-card" style="cursor:default;grid-column:1/-1;"><span class="r-name">' + T('ui.eNewsEmpty', 'Tidak ada agenda berdampak dalam 7 hari ke depan yang terpetakan ke instrumen katalog.') + '</span></div>';
     return;
@@ -7009,8 +7009,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.66',
-        badge: '/assets/favicon.svg?v=2027.66',
+        icon: '/assets/favicon.svg?v=2027.67',
+        badge: '/assets/favicon.svg?v=2027.67',
         requireInteraction: true
       });
       n.onclick = function () {

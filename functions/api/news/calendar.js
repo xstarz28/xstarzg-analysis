@@ -18,10 +18,10 @@ const CRYPTO_RSS_URLS = [
   'https://cointelegraph.com/rss'
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-function fetchTextTimeout(url, ms) {
+function fetchTextTimeout(url, ms, extraHeaders) {
   const ctrl = new AbortController();
   const t = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms || 8000);
-  return fetch(url, { headers: { 'User-Agent': UA }, signal: ctrl.signal })
+  return fetch(url, { headers: { 'User-Agent': UA, ...(extraHeaders || {}) }, signal: ctrl.signal })
     .then(r => { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
 }
 async function fetchFirstOk(urls, parser) {
@@ -135,6 +135,23 @@ function etToUtc(dateStr, timeStr) {
   } catch (e) { return null; }
 }
 
+/* Feed faireconomy (ff_calendar_thisweek.xml) mencantumkan jam dalam UTC,
+   bukan waktu ET. Contoh nyata: NFP 4 Des 2026 tertulis "1:30pm" dan memang
+   rilis 13:30 UTC (8:30 ET) — kalau diperlakukan sebagai ET, semua event
+   tampil 5 jam terlambat dan tidak sejajar dengan sumber lain. */
+function ffTimeToUtc(dateStr, timeStr) {
+  try {
+    const [mm, dd, yy] = String(dateStr).trim().split('-').map(Number);
+    if (!mm || !dd || !yy) return null;
+    const t = String(timeStr || '').toLowerCase();
+    if (/all ?day|tentative/.test(t)) return Date.UTC(yy, mm - 1, dd, 12, 0, 0);
+    const m = t.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/);
+    if (!m) return Date.UTC(yy, mm - 1, dd, 12, 0, 0);
+    let h = Number(m[1]) % 12; if (m[3] === 'pm') h += 12;
+    return Date.UTC(yy, mm - 1, dd, h, Number(m[2] || 0));
+  } catch (e) { return null; }
+}
+
 function parseFx(text) {
   const evs = [];
   const items = text.match(/<event>([\s\S]*?)<\/event>/g) || [];
@@ -142,7 +159,7 @@ function parseFx(text) {
     const get = (tag) => { const m = raw.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>')); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim() : ''; };
     const title = get('title'), ccy = get('country'), impact = (get('impact') || '').toUpperCase();
     const forecast = get('forecast'), previous = get('previous'), actual = get('actual');
-    const ts = etToUtc(get('date'), get('time'));
+    const ts = ffTimeToUtc(get('date'), get('time'));
     if (!title || !ccy || !ts) continue;
     const kind = classify(title);
     const f = numOf(forecast), pv = numOf(previous), act = numOf(actual);
@@ -192,6 +209,136 @@ function parseFx(text) {
   return evs;
 }
 
+/* Sumber kedua: kalender ekonomi TradingView (JSON publik, tanpa API key).
+   Feed Forex Factory mingguan hanya memuat sebagian agenda (dan hanya seminggu),
+   sehingga hari yang ramai rilis negara lain tampak kosong. TradingView memuat
+   ratusan event lintas negara per minggu; keduanya digabung lalu didedupe. */
+const TV_URL_BASE = 'https://economic-calendar.tradingview.com/events';
+/* TV memakai kode negara; engine kita memakai kode mata uang. */
+const TV_CCY = {
+  US: 'USD', EU: 'EUR', GB: 'GBP', JP: 'JPY', CA: 'CAD', AU: 'AUD', NZ: 'NZD', CH: 'CHF', CN: 'CNY',
+  DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', BE: 'EUR', AT: 'EUR', IE: 'EUR', PT: 'EUR',
+  GR: 'EUR', FI: 'EUR', SK: 'EUR', SI: 'EUR', LT: 'EUR', LV: 'EUR', EE: 'EUR', LU: 'EUR', MT: 'EUR', CY: 'EUR'
+};
+function tvUrl(now) {
+  const from = new Date(now - 86400e3).toISOString().slice(0, 10) + 'T00:00:00.000Z';
+  const to = new Date(now + 5 * 86400e3).toISOString().slice(0, 10) + 'T23:59:59.000Z';
+  return TV_URL_BASE + '?from=' + from + '&to=' + to;
+}
+
+function parseTv(payload) {
+  let doc = payload;
+  if (typeof doc === 'string') { try { doc = JSON.parse(doc); } catch (e) { doc = null; } }
+  const rows = (doc && Array.isArray(doc.result)) ? doc.result : [];
+  const evs = [];
+  for (const row of rows) {
+    const ts = Date.parse(row.date);
+    const title = String(row.title || row.indicator || '').trim();
+    if (!title || !isFinite(ts)) continue;
+    const ccy = String(row.country || '').toUpperCase();
+    const currency = TV_CCY[ccy] || ccy;
+    const imp = Number(row.importance);
+    const impact = imp >= 1 ? 'HIGH' : imp === 0 ? 'MEDIUM' : 'LOW';
+    const forecast = row.forecast == null ? '' : String(row.forecast);
+    const previous = row.previous == null ? '' : String(row.previous);
+    const actual = row.actual == null ? '' : String(row.actual);
+    const kind = classify(title);
+    const f = numOf(forecast), pv = numOf(previous), act = numOf(actual);
+    let dir = 0, predDir = 0, spread = 0, outcomeStatus = 'PENDING';
+    if (f != null && pv != null) {
+      predDir = f > pv ? 1 : f < pv ? -1 : 0;
+      if (kind === 'unemp') predDir = -predDir;
+    }
+    if (act != null && f != null) {
+      dir = act > f ? 1 : act < f ? -1 : 0;
+      spread = f !== 0 ? Math.abs((act - f) / f) * 100 : 0;
+      if (kind === 'unemp') dir = -dir;
+      if (dir === predDir && predDir !== 0) outcomeStatus = 'ACCURATE';
+      else if (dir !== 0 && predDir !== 0 && dir !== predDir) outcomeStatus = 'SURPRISE';
+      else outcomeStatus = 'IN_LINE';
+    } else if (f != null && pv != null) {
+      dir = predDir;
+      spread = pv !== 0 ? Math.abs((f - pv) / pv) * 100 : 0;
+    }
+    const measurable = dir !== 0;
+    const pct = measurable
+      ? Math.round(Math.min(78, 56 + Math.min(16, spread * 0.6) + (impact === 'HIGH' ? 6 : impact === 'MEDIUM' ? 2 : 0)))
+      : null;
+    evs.push({
+      id: 'TV_' + (row.id || (ts + '_' + ccy + '_' + title.slice(0, 12))),
+      title, ccy: currency, impact, ts,
+      date: new Date(ts).toISOString(), forecast, previous, actual,
+      period: row.period || '',
+      kind, dirCcy: dir, predDir: predDir || dir,
+      outcomeStatus: measurable ? outcomeStatus : 'NO_FORECAST',
+      measurable,
+      impacts: measurable ? buildImpacts(currency, { dir: dir === 1 ? 1 : -1, pct }) : [],
+      src: 'TRADINGVIEW'
+    });
+  }
+  return evs;
+}
+
+/* Gabungkan sumber. Kunci = mata uang + waktu dibulatkan 5 menit, supaya rilis
+   yang sama dari dua sumber (mis. NFP 13:30 UTC) tidak tampil dua kali. Kalau
+   bentrok, yang informasinya lebih lengkap dipakai; sumber dicatat di `sources`. */
+const MERGE_STOP = new Set([
+  'the', 'and', 'for', 'with', 'from', 'index', 'rate', 'change', 'number', 'value', 'data', 'report',
+  'mom', 'yoy', 'prelim', 'prel', 'final', 'revised', 'seasonally', 'adjusted', 'unadjusted'
+]);
+const MERGE_SYNONYM = {
+  nonfarm: ['farm'], payrolls: ['payroll'], unemployment: ['unemploy'],
+  jobless: ['claim'], claims: ['claim'], earnings: ['earning'], retail: ['retail'],
+  manufacturing: ['manufactur'], industrial: ['industri'], sentiment: ['sentiment']
+};
+function titleTokens(title) {
+  const out = new Set();
+  for (let w of String(title || '').toLowerCase().split(/[^a-z0-9]+/)) {
+    if (w.length < 4 || MERGE_STOP.has(w)) continue;
+    if (MERGE_SYNONYM[w]) { MERGE_SYNONYM[w].forEach((x) => out.add(x)); continue; }
+    if (w.endsWith('s') && w.length > 4) w = w.slice(0, -1);
+    out.add(w);
+  }
+  return out;
+}
+function tokenOverlap(a, b) {
+  for (const t of a) if (b.has(t)) return true;
+  return false;
+}
+/* Gabungkan sumber. Satu bucket = mata uang + waktu ±5 menit. Di dalam bucket,
+   dua entri dianggap rilis yang sama hanya jika judulnya berbagi kata kunci
+   (mis. "Non Farm Payrolls" vs "Non-Farm Employment Change" -> 'farm').
+   Rilis berbeda pada menit yang sama (NFP, Unemployment, AHE) tetap terpisah. */
+function mergeEvents(list) {
+  const infoScore = (e) => (e.actual ? 4 : 0) + (e.forecast ? 2 : 0) + (e.previous ? 1 : 0);
+  const buckets = new Map();
+  for (const e of list) {
+    const key = String(e.ccy) + '|' + Math.round(e.ts / (5 * 60e3));
+    const arr = buckets.get(key) || [];
+    const tok = titleTokens(e.title);
+    const idx = arr.findIndex((x) => tokenOverlap(tok, x.__tok));
+    if (idx < 0) {
+      arr.push({ ...e, sources: [e.src], __tok: tok });
+    } else {
+      const prev = arr[idx];
+      const keep = infoScore(e) > infoScore(prev) ? e : prev;
+      const other = keep === e ? prev : e;
+      arr[idx] = {
+        ...keep,
+        sources: Array.from(new Set([...(prev.sources || [prev.src]), e.src])),
+        altTitle: other.title,
+        __tok: prev.__tok
+      };
+    }
+    buckets.set(key, arr);
+  }
+  const out = [];
+  for (const arr of buckets.values()) {
+    for (const v of arr) { const { __tok, ...rest } = v; out.push(rest); }
+  }
+  return out.sort((a, b) => a.ts - b.ts);
+}
+
 const CRYPTO_POS = ['etf', 'approv', 'rally', 'surge', 'record', 'adoption', 'bull', 'inflow', 'partnership', 'legal win'];
 const CRYPTO_NEG = ['hack', 'exploit', 'lawsuit', 'crash', 'ban ', 'banning', 'fear', 'selloff', 'sell-off', 'dump', 'outflow', 'fraud'];
 function parseCryptoRss(text) {
@@ -219,7 +366,7 @@ function parseCryptoRss(text) {
   return out;
 }
 
-export const __testHooks = { parseFx, parseCryptoRss, etToUtc, buildImpacts, classify };
+export const __testHooks = { parseFx, parseTv, parseCryptoRss, mergeEvents, etToUtc, ffTimeToUtc, buildImpacts, classify, tvUrl };
 
 export function generateInstitutionalEvents(now) {
   const ref = typeof now === 'number' && isFinite(now) ? now : Date.now();
@@ -270,20 +417,17 @@ export async function onRequestGet(context) {
   if (context.request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const now = Date.now();
   if (cache.data && now - cache.ts < TTL) return new Response(JSON.stringify(cache.data), { status: 200, headers: CORS });
-  const [ff, cd] = await Promise.all([fetchFirstOk(FF_URLS, parseFx), fetchFirstOk(CRYPTO_RSS_URLS, parseCryptoRss)]);
-  /* Buang duplikat (judul + waktu sama) supaya agenda tidak tampil dua kali
-     ketika feed memuat entri berulang antar-mirror. */
-  const seenEvent = new Set();
-  const events = [...ff, ...cd]
-    .filter((e) => {
-      const key = String(e.title) + '|' + e.ts;
-      if (seenEvent.has(key)) return false;
-      seenEvent.add(key);
-      return true;
-    })
-    .sort((a, b) => a.ts - b.ts);
+  const [ff, cd, tv] = await Promise.all([
+    fetchFirstOk(FF_URLS, parseFx),
+    fetchFirstOk(CRYPTO_RSS_URLS, parseCryptoRss),
+    fetchFirstOk([tvUrl(now)], parseTv)
+  ]);
+  /* Gabung dua sumber kalender lalu dedupe (mata uang + waktu ±5 menit) supaya
+     rilis yang sama tidak tampil dua kali, sementara agenda yang hanya dimiliki
+     salah satu sumber tetap masuk. */
+  const events = mergeEvents([...ff, ...tv, ...cd]);
   if (events.length) {
-    const payload = { ok: true, count: events.length, now, events };
+    const payload = { ok: true, count: events.length, now, events, sources: { forexfactory: ff.length, tradingview: tv.length, crypto: cd.length } };
     cache = { ts: now, data: payload };
     return new Response(JSON.stringify(payload), { status: 200, headers: CORS });
   }
