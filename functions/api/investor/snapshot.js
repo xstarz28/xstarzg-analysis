@@ -31,19 +31,18 @@ const CONCURRENCY = 5;
 let memory = { at: 0, data: null };
 
 async function loadCandles(entry) {
+  /* Kripto: histori Yahoo (BTC-USD, ETH-USD, ...) dicoba lebih dulu karena edge
+     Cloudflare sering diblokir bursa (HTTP 451) sehingga candle bursa menjadi
+     sintetis. Bila Yahoo tidak tersedia, bursa tetap dicoba sebagai cadangan. */
   if (entry.crypto) {
-    const res = await fetchMarketCandles(entry.crypto, 'D1', BARS);
-    const candles = (res && res.candles) || [];
-    // syntheticBars > 0 = candle tambalan; untuk investor itu tidak layak dihitung.
-    const synthetic = Number(res && res.syntheticBars) > 0;
-    if (!synthetic && candles.length >= 60) return { candles, reason: null };
-    // Bursa tidak terjangkau dari edge (mis. Binance 451): pakai histori Yahoo
-    // pair yang sama, bukan candle sintetis.
     if (entry.yahoo) {
       const yCandles = await fetchYahooCandles(entry.yahoo, 'D1', BARS);
       if (yCandles && yCandles.length >= 60) return { candles: yCandles, reason: null };
     }
-    return { candles: [], reason: synthetic ? 'histori bursa tidak tersedia (candle sintetis)' : 'tidak ada candle' };
+    const res = await fetchMarketCandles(entry.crypto, 'D1', BARS);
+    const candles = (res && res.candles) || [];
+    if (Number(res && res.syntheticBars) === 0 && candles.length >= 60) return { candles, reason: null };
+    return { candles: [], reason: 'histori bursa & Yahoo tidak tersedia untuk pair ini' };
   }
   if (entry.yahoo) {
     const candles = await fetchYahooCandles(entry.yahoo, 'D1', BARS);
