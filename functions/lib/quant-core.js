@@ -134,7 +134,7 @@ async function getLiveGoldSpotUsd() {
   } catch {}
   return null;
 }
-async function fetchYahooCandles(yahooSymbol, timeframe, limit = 260) {
+export async function fetchYahooCandles(yahooSymbol, timeframe, limit = 260) {
   /* Rentang diperlebar ke batas maksimum Yahoo per interval supaya histori
      nyata cukup untuk EMA200/ATR tanpa ditambal candle sintetis. Sebelumnya H1
      hanya 1 bulan (~500 bar) dan D1 hanya 1 tahun, sehingga sebagian metrik

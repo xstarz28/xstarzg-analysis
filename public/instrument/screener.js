@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.78';
+const ENGINE_VERSION = '2027.79';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN

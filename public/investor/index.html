@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Investor Workspace — XStarZG</title>
+<meta name="description" content="Workspace investor XStarZG: alokasi aset, indeks inti, sektor, obligasi, aset riil, dan kripto mayor dengan metrik tren jangka panjang, volatilitas, drawdown, dan skor rotasi. Dihitung dari candle harian nyata." />
+<meta name="robots" content="noindex,nofollow" />
+<link rel="canonical" href="https://xstarzganalysis.pages.dev/investor/" />
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<style>
+  :root {
+    --bg:#020617; --panel:#0b1220; --panel-2:#111c31; --line:#1e2b45;
+    --text:#e2e8f0; --muted:#93a3bd; --up:#22c55e; --down:#f43f5e; --accent:#38bdf8; --gold:#fbbf24;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #0f2137 0%, var(--bg) 60%);
+    color:var(--text); font:15px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    padding:20px 14px 60px; }
+  a { color:var(--accent); }
+  .wrap { max-width:1240px; margin:0 auto; }
+  header.top { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .brand { display:flex; align-items:center; gap:11px; }
+  .brand img { width:34px; height:34px; }
+  .brand h1 { font-size:19px; margin:0; letter-spacing:.3px; }
+  .brand p { margin:2px 0 0; font-size:12.5px; color:var(--muted); }
+  .cta { display:inline-flex; align-items:center; gap:8px; padding:9px 15px; border-radius:10px;
+    background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; text-decoration:none; font-weight:700; font-size:13px; }
+  .statusbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; font-size:12px; padding:5px 11px;
+    border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--muted); }
+  .pill b { color:var(--text); }
+  .tabs { display:flex; gap:6px; margin:0 0 14px; flex-wrap:wrap; }
+  .tab { border:1px solid var(--line); background:var(--panel); color:var(--muted); border-radius:9px;
+    padding:8px 14px; font-size:13px; cursor:pointer; }
+  .tab.active { color:#fff; border-color:#0ea5e9; background:linear-gradient(135deg,rgba(14,165,233,.35),rgba(99,102,241,.35)); }
+  section.card { background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+    border-radius:14px; overflow:hidden; margin-bottom:16px; }
+  .card-head { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:baseline; justify-content:space-between;
+    padding:12px 14px 10px; border-bottom:1px solid var(--line); }
+  .card-head h2 { margin:0; font-size:14.5px; }
+  .card-head .meta { font-size:11.5px; color:var(--muted); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .chip { font-size:11.5px; padding:4px 10px; border-radius:999px; border:1px solid var(--line);
+    background:#0a1526; color:var(--muted); cursor:pointer; }
+  .chip.active { color:#fff; border-color:#0ea5e9; background:#0b2a44; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:9px 10px; text-align:right; border-bottom:1px solid rgba(30,43,69,.6); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  thead th { font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; }
+  tbody tr:hover { background:rgba(56,189,248,.06); }
+  .sym { font-weight:700; }
+  .sub { display:block; font-size:10.5px; color:var(--muted); font-weight:400; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .score { display:inline-block; min-width:34px; padding:2px 7px; border-radius:6px; font-weight:700;
+    background:rgba(148,163,184,.12); }
+  .score.s-high { background:rgba(34,197,94,.16); color:#6ee7b7; }
+  .score.s-mid { background:rgba(251,191,36,.14); color:#fcd34d; }
+  .score.s-low { background:rgba(244,63,94,.14); color:#fda4af; }
+  .empty { padding:26px 16px; text-align:center; color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; padding:14px; }
+  .gcard { border:1px solid var(--line); border-radius:11px; padding:12px; background:#0a1526; }
+  .gcard h3 { margin:0 0 8px; font-size:13px; }
+  .gcard .bar { height:7px; border-radius:99px; background:#132239; overflow:hidden; margin:6px 0 8px; }
+  .gcard .bar span { display:block; height:100%; background:linear-gradient(90deg,#0ea5e9,#22c55e); }
+  .gcard small { color:var(--muted); font-size:11px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; padding:14px; border-bottom:1px solid var(--line); }
+  .field { display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--muted); }
+  .field input, .field select { background:#0a1526; color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:8px 10px; font-size:13px; min-width:150px; }
+  .note { padding:12px 14px; font-size:11.5px; color:var(--muted); line-height:1.6; border-top:1px solid var(--line); }
+  .warn { color:#fcd34d; }
+  @media (max-width:720px) {
+    th:nth-child(4), td:nth-child(4), th:nth-child(6), td:nth-child(6) { display:none; }
+    body { font-size:14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="/assets/favicon.svg" alt="XStarZG" />
+      <div>
+        <h1>Investor Workspace</h1>
+        <p id="subtitle">Alokasi &amp; rotasi aset jangka panjang — bukan sinyal intraday.</p>
+      </div>
+    </div>
+    <a class="cta" href="/">Buka terminal trader ↗</a>
+  </header>
+
+  <div class="statusbar">
+    <span class="pill" id="pillCoverage">Cakupan: <b>—</b></span>
+    <span class="pill" id="pillUpdated">Snapshot: <b>—</b></span>
+    <span class="pill" id="pillSource">Sumber: candle harian (bursa &amp; Yahoo)</span>
+    <span class="pill"><a href="/instrument/">Screener trader</a></span>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-view="catalog" role="tab">Katalog</button>
+    <button class="tab" data-view="rotation" role="tab">Rotasi</button>
+    <button class="tab" data-view="allocation" role="tab">Alokasi</button>
+  </div>
+
+  <section class="card" id="viewCatalog">
+    <div class="card-head">
+      <h2>Katalog Investor <small id="catalogCount" style="font-weight:400;color:var(--muted);font-size:11.5px;"></small></h2>
+      <span class="meta" id="catalogMeta">Metrik: tren SMA50/200, momentum 12-1, volatilitas, drawdown, RSI</span>
+    </div>
+    <div class="chips" id="groupChips"></div>
+    <div style="overflow-x:auto;">
+      <table id="catalogTable">
+        <thead>
+          <tr>
+            <th data-sort="symbol">Instrumen</th>
+            <th data-sort="price">Harga</th>
+            <th data-sort="chg1m">1 Bln</th>
+            <th data-sort="chg1y">1 Thn</th>
+            <th data-sort="trend">Tren</th>
+            <th data-sort="vol">Vol (20d)</th>
+            <th data-sort="maxDD">Max DD</th>
+            <th data-sort="score">Skor</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="note" id="catalogNote"></div>
+  </section>
+
+  <section class="card" id="viewRotation" hidden>
+    <div class="card-head">
+      <h2>Rotasi Sektor &amp; Kelas Aset</h2>
+      <span class="meta">Rata-rata skor per kelompok; hanya kelompok dengan data nyata</span>
+    </div>
+    <div class="grid" id="rotationGrid"></div>
+    <div class="note">Skor kelompok = rata-rata skor instrumen yang datanya tersedia. Ini alat bantu rotasi jangka menengah, bukan rekomendasi beli.</div>
+  </section>
+
+  <section class="card" id="viewAllocation" hidden>
+    <div class="card-head">
+      <h2>Perencana Alokasi</h2>
+      <span class="meta">Bobot kelompok menurut profil risiko, dipilih dari skor tertinggi tiap kelompok</span>
+    </div>
+    <div class="controls">
+      <label class="field">Modal (USD)
+        <input id="capital" type="number" min="0" step="100" value="10000" />
+      </label>
+      <label class="field">Profil risiko
+        <select id="profile">
+          <option value="conservative">Konservatif</option>
+          <option value="balanced" selected>Seimbang</option>
+          <option value="aggressive">Agresif</option>
+        </select>
+      </label>
+      <button class="tab" id="recalc" type="button" style="padding:9px 16px;">Hitung alokasi</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table id="allocTable">
+        <thead>
+          <tr><th>Instrumen</th><th>Kelompok</th><th>Bobot</th><th>Nilai (USD)</th><th>Harga</th><th>Skor</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="note">Bobot dihitung dari keranjang tetap per profil, lalu dipecah ke instrumen dengan skor tertinggi di kelompok itu. Ini bukan nasihat investasi; verifikasi sendiri sebelum bertransaksi.</div>
+  </section>
+
+  <section class="card" id="viewMissing" hidden>
+    <div class="card-head"><h2>Data tidak tersedia</h2></div>
+    <div class="note" id="missingBody"></div>
+  </section>
+</div>
+<script src="/investor/investor.js?v=2027.79"></script>
+</body>
+</html>

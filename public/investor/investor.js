@@ -1,0 +1,267 @@
+/* Workspace investor: satu panggilan snapshot, render katalog/rotasi/alokasi. */
+(function () {
+  'use strict';
+
+  var CACHE_KEY = 'xstarzg_investor_snapshot_v1';
+  var CACHE_TTL = 30 * 60 * 1000;
+
+  function lang() {
+    try {
+      var v = localStorage.getItem('xstarzg_lang');
+      if (v === 'id' || v === 'en') return v;
+    } catch (e) {}
+    var nav = (navigator.language || 'en').toLowerCase();
+    return nav.indexOf('id') === 0 ? 'id' : 'en';
+  }
+  var L = lang();
+  function tx(id, en) { return L === 'id' ? id : en; }
+
+  var GROUP_LABEL = {
+    CORE: tx('Inti Pasar', 'Core Market'),
+    SECTOR: tx('Sektor', 'Sectors'),
+    DIVIDEND: tx('Dividen & Defensif', 'Dividend & Defensive'),
+    BONDS: tx('Obligasi & Suku Bunga', 'Bonds & Rates'),
+    REAL: tx('Aset Riil', 'Real Assets'),
+    REITS: tx('Properti (REIT)', 'Real Estate (REIT)'),
+    CRYPTO: tx('Kripto Mayor', 'Crypto Majors'),
+    MACRO: tx('Dolar & Volatilitas', 'Dollar & Volatility')
+  };
+  var PROFILE = {
+    conservative: { CORE: 30, BONDS: 40, DIVIDEND: 15, REAL: 10, REITS: 5, CRYPTO: 0, SECTOR: 0, MACRO: 0 },
+    balanced: { CORE: 35, BONDS: 20, DIVIDEND: 10, REAL: 10, REITS: 5, CRYPTO: 10, SECTOR: 5, MACRO: 5 },
+    aggressive: { CORE: 40, SECTOR: 15, CRYPTO: 25, REAL: 10, DIVIDEND: 5, BONDS: 0, REITS: 0, MACRO: 5 }
+  };
+
+  var state = { data: null, group: 'ALL', sort: 'score', dir: -1 };
+
+  function el(id) { return document.getElementById(id); }
+  function pct(v, digits) {
+    if (v == null || !isFinite(v)) return '—';
+    return (v >= 0 ? '+' : '') + (v * 100).toFixed(digits == null ? 1 : digits) + '%';
+  }
+  function plainPct(v) {
+    if (v == null || !isFinite(v)) return '—';
+    return (v * 100).toFixed(1) + '%';
+  }
+  function clsPct(v) { return v == null ? '' : (v >= 0 ? 'up' : 'down'); }
+  function price(v) {
+    if (v == null || !isFinite(v)) return '—';
+    var d = v >= 1000 ? 0 : v >= 10 ? 2 : v >= 1 ? 3 : 5;
+    return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function scoreCls(s) { return s >= 65 ? 's-high' : s >= 45 ? 's-mid' : 's-low'; }
+  function trendLabel(t) {
+    if (!t) return '—';
+    return t === 'UP' ? tx('Naik', 'Up') : t === 'DOWN' ? tx('Turun', 'Down') : t === 'RECOVERING' ? tx('Pulih', 'Recovering') : tx('Melemah', 'Weakening');
+  }
+
+  function readCache() {
+    try {
+      var raw = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+      if (raw && raw.data && Date.now() - raw.at < CACHE_TTL) return raw.data;
+    } catch (e) {}
+    return null;
+  }
+  function writeCache(data) {
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: data })); } catch (e) {}
+  }
+
+  function renderStatus() {
+    var d = state.data;
+    var cov = d.coverage || { ok: 0, total: 0 };
+    el('pillCoverage').innerHTML = tx('Cakupan', 'Coverage') + ': <b>' + cov.ok + '/' + cov.total + '</b>';
+    var at = d.updatedAt ? new Date(d.updatedAt) : null;
+    el('pillUpdated').innerHTML = tx('Snapshot', 'Snapshot') + ': <b>' + (at ? at.toLocaleString(L === 'id' ? 'id-ID' : 'en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—') + '</b>';
+    el('missingBody').innerHTML = (d.failed && d.failed.length)
+      ? d.failed.map(function (f) { return '<div><b>' + f.symbol + '</b> — ' + f.reason + '</div>'; }).join('')
+      : tx('Semua instrumen berhasil dihitung.', 'All instruments were computed.');
+    el('viewMissing').hidden = !(d.failed && d.failed.length);
+    el('subtitle').textContent = tx('Alokasi & rotasi aset jangka panjang — bukan sinyal intraday.',
+      'Long-horizon allocation & rotation — not intraday signals.');
+  }
+
+  function renderChips() {
+    var box = el('groupChips');
+    var groups = (state.data.groups || []).filter(function (g) {
+      return state.data.rows.some(function (r) { return r.group === g.id; });
+    });
+    var html = '<button class="chip' + (state.group === 'ALL' ? ' active' : '') + '" data-group="ALL">' + tx('Semua', 'All') + '</button>';
+    groups.forEach(function (g) {
+      html += '<button class="chip' + (state.group === g.id ? ' active' : '') + '" data-group="' + g.id + '">' + (GROUP_LABEL[g.id] || g.id) + '</button>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('.chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.group = btn.getAttribute('data-group');
+        renderChips();
+        renderCatalog();
+      });
+    });
+  }
+
+  function rowsForView() {
+    var rows = state.data.rows.slice();
+    if (state.group !== 'ALL') rows = rows.filter(function (r) { return r.group === state.group; });
+    var key = state.sort;
+    rows.sort(function (a, b) {
+      var av = a[key], bv = b[key];
+      if (key === 'symbol' || key === 'trend') {
+        av = String(av || ''); bv = String(bv || '');
+        return av.localeCompare(bv) * state.dir;
+      }
+      av = (av == null || !isFinite(av)) ? -Infinity : av;
+      bv = (bv == null || !isFinite(bv)) ? -Infinity : bv;
+      return (av - bv) * state.dir;
+    });
+    return rows;
+  }
+
+  function renderCatalog() {
+    var rows = rowsForView();
+    var tbody = el('catalogTable').querySelector('tbody');
+    el('catalogCount').textContent = '(' + rows.length + ' ' + tx('instrumen', 'instruments') + ')';
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty">' + tx('Tidak ada data untuk filter ini.', 'No data for this filter.') + '</div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(function (r) {
+      var href = r.symbol.indexOf('/') > -1 ? '/?symbol=' + encodeURIComponent(r.symbol) : '/?symbol=' + encodeURIComponent(r.symbol);
+      return '<tr>' +
+        '<td><a class="sym" href="' + href + '">' + r.symbol + '</a><span class="sub">' + r.name + '</span></td>' +
+        '<td>' + price(r.price) + '</td>' +
+        '<td class="' + clsPct(r.chg1m) + '">' + pct(r.chg1m) + '</td>' +
+        '<td class="' + clsPct(r.chg1y) + '">' + (r.chg1y == null ? '—' : pct(r.chg1y, 0)) + '</td>' +
+        '<td>' + trendLabel(r.trend) + '</td>' +
+        '<td>' + plainPct(r.vol) + '</td>' +
+        '<td class="down">' + (r.maxDD == null ? '—' : (r.maxDD * 100).toFixed(1) + '%') + '</td>' +
+        '<td><span class="score ' + scoreCls(r.score) + '">' + r.score + '</span></td>' +
+        '</tr>';
+    }).join('');
+    el('catalogNote').innerHTML = tx(
+      'Skor 0–100 menggabungkan tren harga terhadap SMA50/200, momentum 12-1, volatilitas 20 hari, drawdown 1 tahun, dan RSI. Volatilitas &amp; drawdown dihitung dari candle harian nyata. Kripto memakai candle Binance; ETF/saham/indeks memakai Yahoo Finance.',
+      'The 0–100 score blends price trend vs SMA50/200, 12-1 momentum, 20-day volatility, 1-year drawdown and RSI. Volatility &amp; drawdown come from real daily candles. Crypto uses Binance candles; ETFs/stocks/indices use Yahoo Finance.');
+  }
+
+  function renderRotation() {
+    var groups = (state.data.groups || []).filter(function (g) {
+      return state.data.rows.some(function (r) { return r.group === g.id; });
+    });
+    var stats = groups.map(function (g) {
+      var rows = state.data.rows.filter(function (r) { return r.group === g.id; });
+      var avg = rows.reduce(function (s, r) { return s + r.score; }, 0) / rows.length;
+      var best = rows.slice().sort(function (a, b) { return b.score - a.score; })[0];
+      return { id: g.id, avg: avg, count: rows.length, best: best };
+    }).sort(function (a, b) { return b.avg - a.avg; });
+
+    el('rotationGrid').innerHTML = stats.map(function (s) {
+      return '<div class="gcard">' +
+        '<h3>' + (GROUP_LABEL[s.id] || s.id) + '</h3>' +
+        '<div class="bar"><span style="width:' + Math.round(s.avg) + '%"></span></div>' +
+        '<small>' + tx('Rata-rata skor', 'Average score') + ': <b>' + s.avg.toFixed(0) + '</b> · ' + s.count + ' ' + tx('instrumen', 'instruments') + '</small>' +
+        '<div style="margin-top:6px;font-size:12px;">' + tx('Teratas', 'Top') + ': <b>' + s.best.symbol + '</b> (' + s.best.score + ')</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function allocationRows(profileId, capital) {
+    var weights = PROFILE[profileId] || PROFILE.balanced;
+    var byGroup = {};
+    state.data.rows.forEach(function (r) { (byGroup[r.group] = byGroup[r.group] || []).push(r); });
+
+    var activeGroups = Object.keys(weights).filter(function (g) { return weights[g] > 0 && byGroup[g] && byGroup[g].length; });
+    var totalWeight = activeGroups.reduce(function (s, g) { return s + weights[g]; }, 0) || 1;
+
+    var picks = [];
+    activeGroups.forEach(function (g) {
+      var groupWeight = weights[g] / totalWeight;
+      var rows = byGroup[g].slice().sort(function (a, b) { return b.score - a.score; });
+      var take = g === 'CRYPTO' ? Math.min(2, rows.length) : Math.min(3, rows.length);
+      var each = groupWeight / take;
+      rows.slice(0, take).forEach(function (r) {
+        picks.push({ row: r, weight: each, usd: each * capital });
+      });
+    });
+    return picks.sort(function (a, b) { return b.weight - a.weight; });
+  }
+
+  function renderAllocation() {
+    var capital = Number(el('capital').value) || 0;
+    var profile = el('profile').value;
+    var picks = allocationRows(profile, capital);
+    var tbody = el('allocTable').querySelector('tbody');
+    if (!picks.length) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty">' + tx('Belum ada data untuk dialokasikan.', 'No data to allocate yet.') + '</div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = picks.map(function (p) {
+      return '<tr>' +
+        '<td><b>' + p.row.symbol + '</b><span class="sub">' + p.row.name + '</span></td>' +
+        '<td>' + (GROUP_LABEL[p.row.group] || p.row.group) + '</td>' +
+        '<td>' + (p.weight * 100).toFixed(1) + '%</td>' +
+        '<td>' + Math.round(p.usd).toLocaleString('en-US') + '</td>' +
+        '<td>' + price(p.row.price) + '</td>' +
+        '<td><span class="score ' + scoreCls(p.row.score) + '">' + p.row.score + '</span></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function switchView(name) {
+    ['catalog', 'rotation', 'allocation'].forEach(function (v) {
+      var panel = el('view' + v.charAt(0).toUpperCase() + v.slice(1));
+      if (panel) panel.hidden = v !== name;
+    });
+    document.querySelectorAll('.tab[data-view]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-view') === name);
+    });
+  }
+
+  function bind() {
+    document.querySelectorAll('.tab[data-view]').forEach(function (b) {
+      b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
+    });
+    document.querySelectorAll('#catalogTable th[data-sort]').forEach(function (th) {
+      th.addEventListener('click', function () {
+        var key = th.getAttribute('data-sort');
+        if (state.sort === key) state.dir *= -1; else { state.sort = key; state.dir = key === 'symbol' || key === 'trend' ? 1 : -1; }
+        renderCatalog();
+      });
+    });
+    el('recalc').addEventListener('click', renderAllocation);
+    el('capital').addEventListener('change', renderAllocation);
+    el('profile').addEventListener('change', renderAllocation);
+  }
+
+  function show(data) {
+    state.data = data;
+    renderStatus();
+    renderChips();
+    renderCatalog();
+    renderRotation();
+    renderAllocation();
+  }
+
+  function fail(message) {
+    el('catalogTable').querySelector('tbody').innerHTML =
+      '<tr><td colspan="8"><div class="empty">' + tx('Data investor belum bisa dimuat: ', 'Investor data could not be loaded: ') + message + '</div></td></tr>';
+    el('pillCoverage').innerHTML = tx('Cakupan', 'Coverage') + ': <b>0</b>';
+  }
+
+  var cached = readCache();
+  if (cached) { show(cached); }
+  else {
+    el('catalogTable').querySelector('tbody').innerHTML =
+      '<tr><td colspan="8"><div class="empty">' + tx('Menghitung metrik dari candle harian…', 'Computing metrics from daily candles…') + '</div></td></tr>';
+  }
+  bind();
+
+  fetch('/api/investor/snapshot', { cache: 'default' })
+    .then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { throw new Error(j && j.error ? j.error : ('HTTP ' + r.status)); }); })
+    .then(function (data) {
+      if (!data || !data.ok) throw new Error((data && data.error) || 'empty snapshot');
+      writeCache(data);
+      show(data);
+    })
+    .catch(function (err) {
+      if (!cached) fail(err.message || String(err));
+    });
+})();
