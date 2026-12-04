@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var CACHE_KEY = 'xstarzg_investor_snapshot_v1';
+  var CACHE_KEY = 'xstarzg_investor_snapshot_v2';
   var CACHE_TTL = 30 * 60 * 1000;
 
   function lang() {
@@ -117,7 +117,10 @@
   function readCache() {
     try {
       var raw = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-      if (raw && raw.data && Date.now() - raw.at < CACHE_TTL) return raw.data;
+      /* Snapshot lama tanpa grafik/valuasi (skema v1) tidak boleh dipakai: akan
+         menampilkan sel kosong padahal data baru sudah tersedia. */
+      var rows = raw && raw.data && Array.isArray(raw.data.rows) ? raw.data.rows : null;
+      if (raw && raw.at && Date.now() - raw.at < CACHE_TTL && rows && rows.length && Array.isArray(rows[0].spark)) return raw.data;
     } catch (e) {}
     return null;
   }
