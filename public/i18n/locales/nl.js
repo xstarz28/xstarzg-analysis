@@ -863,6 +863,7 @@ export default {
     "verdictWait": "🚫 NO ORDER YET — the engine rejects an entry on this timeframe: {why}. Do not place a market or limit order now. Wait for the M5 trigger to line up with the bias; the Entry/SL/TP below are reference only, not an order.",
     "verdictLocked": "⏳ LOCKED SETUP STILL MONITORED — this {tf} {dir} setup was locked earlier (score {score}, winrate {wr}%); current confluence is {now}. This is NOT a new entry: the active candle no longer passes the gate, so do not add a position. The original Entry/SL/TP stay valid until TP/SL is hit.",
     "verdictDone": "✅ SETUP COMPLETE — TP has been reached. There is no new order from this setup.",
+    "verdictReleased": "⛔ SETUP {status} — the {tf} {dir} setup (entry {entry} · SL {sl} · TP1 {tp1}) is no longer active. If you already placed a pending limit order, cancel or re-check it manually: the engine no longer maintains these levels.",
     "verdictNoFeed": "○ FEED IS STILL AN ESTIMATE — no order may be placed until real broker candles arrive.",
     "lblEntryOrder": "🎯 ENTRY POINT — PLACE A LIMIT ORDER (NOT MARKET)",
     "lblEntryRef": "🎯 REFERENCE ZONE — NOT AN ORDER",

@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.75';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.76';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.75';
+      s.src = '/js/engine-boot.js?v=2027.76';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.75';
+    bootScript.src = '/js/engine-boot.js?v=2027.76';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1199,38 +1199,10 @@ function loadMultiExchangePairs() {
 function lazyLoadCryptoPairs() {
   if (cryptoPairsLoaded) return;
   cryptoPairsLoaded = true;
+  /* SATU sumber daftar pair: /api/market/symbols (sudah memuat Binance, BingX
+     spot+perp, MEXC, OKX). Dulu klien menambahkan ticker Binance sendiri sehingga
+     total katalog di terminal dan screener bisa berbeda. */
   loadMultiExchangePairs();
-  try {
-    var ctrl = new AbortController();
-    var t = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 5000);
-    fetch('https://data-api.binance.vision/api/v3/ticker/price', { signal: ctrl.signal })
-      .then(function (r) { clearTimeout(t); return r.ok ? r.json() : null; })
-      .then(function (list) {
-        if (!Array.isArray(list) || !QC || !QC.registerDynamicInstrument) return;
-        var added = 0;
-        for (var i = 0; i < list.length; i++) {
-          var it = list[i];
-          if (!it.symbol || it.symbol.slice(-4) !== 'USDT') continue;
-          if (it.symbol.indexOf('UPUSDT') > -1 || it.symbol.indexOf('DOWNUSDT') > -1 || it.symbol.indexOf('BEAR') > -1 || it.symbol.indexOf('BULL') > -1) continue;
-          var base = it.symbol.slice(0, -4);
-          var price = Number(it.price) || 1;
-          if (base.length >= 2 && price > 0) {
-            QC.registerDynamicInstrument({
-              symbol: base + '/USDT', name: base + ' Crypto Spot (Binance Real-Time)',
-              assetClass: 'crypto', provider: 'binance', providerSymbol: it.symbol,
-              isRealtime: true, delayMinutes: 0, basePrice: price, cotCategory: 'CME_CRYPTO',
-              isDynamic: true
-            });
-            added++;
-          }
-        }
-        if (added > 0) {
-          renderInstrumentCatalog();
-          try { updateLandingCounts(); } catch (e) {}
-        }
-      })
-      .catch(function () {});
-  } catch (e) {}
 }
 
 /* ==================== 1.9 PERSISTENT SIGNAL LOCK STORAGE ====================
@@ -3135,7 +3107,12 @@ function effectiveLevels(a) {
   // agar panel teks (Keterangan Sinyal) dan chart garis 100% SINKRON dengan target transaksi tersebut!
   if (!a.lockedSignal) {
     var oc = (typeof latestSignalOutcome === 'function') ? latestSignalOutcome(a.symbol, a.timeframe || state.tf) : null;
-    if (oc && oc.lock && (oc.status === 'TP_HIT' || oc.status === 'SL_HIT' || oc.status === 'BE_SAVED')) {
+    /* Level setup yang sudah DITUTUP tetap ditampilkan (bukan hilang) selama masih
+       dalam jendela outcome: TP/SL/BE selesai, atau setup dibatalkan/dilewat.
+       Dulu level langsung lenyap sehingga pengguna yang sudah memasang limit order
+       kehilangan acuan Entry/SL/TP dan mengira sinyalnya palsu. */
+    var RELEASED_STATUS = { TP_HIT: 1, SL_HIT: 1, BE_SAVED: 1, MISSED: 1, CANCELLED: 1, EXPIRED: 1, STRUCTURE_INVALID: 1 };
+    if (oc && oc.lock && RELEASED_STATUS[oc.status]) {
       if (isPriceCompatibleWithSymbol(oc.lock.entry, a.symbol)) {
         return {
           entry: oc.lock.entry,
@@ -3184,6 +3161,27 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
   } else if (oc && oc.status === 'TP_HIT') {
     html = T('ui.verdictDone', '✅ SETUP COMPLETE — TP has been reached. There is no new order from this setup.');
     bg = 'rgba(16,185,129,0.12)'; border = 'rgba(16,185,129,0.40)'; color = '#6ee7b7';
+  } else if (oc && (oc.status === 'MISSED' || oc.status === 'CANCELLED' || oc.status === 'EXPIRED' || oc.status === 'STRUCTURE_INVALID')) {
+    /* Setup yang sudah dilepas engine: tetap tampilkan level aslinya + alasan,
+       dan ingatkan bahwa limit order yang sudah terpasang harus ditinjau sendiri. */
+    var relLock = oc.lock || {};
+    var relWord = oc.status === 'MISSED' ? 'TERLEWAT (harga lari sebelum limit terjemput)'
+      : oc.status === 'CANCELLED' ? 'DIBATALKAN (SL kena sebelum limit terjemput)'
+      : oc.status === 'EXPIRED' ? 'KEDALUWARSA (tidak terjemput dalam batas waktu)'
+      : 'DIBATALKAN (struktur/level tidak lagi valid)';
+    html = fillTpl(T('ui.verdictReleased', '⛔ SETUP {status} — the {tf} {dir} setup (entry {entry} · SL {sl} · TP1 {tp1}) is no longer active. If you already placed a pending limit order, cancel or re-check it manually: the engine no longer maintains these levels.'), {
+      status: relWord,
+      tf: (oc.lock && oc.lock.tf) || a.timeframe || state.tf,
+      dir: (oc.dir === 'LONG' ? 'BUY' : 'SELL'),
+      entry: formatPrice(num(relLock.entry), a.symbol),
+      sl: formatPrice(num(relLock.sl), a.symbol),
+      tp1: formatPrice(num(relLock.tp1), a.symbol)
+    });
+    if (oc.reason) html += ' · ' + oc.reason;
+    if (oc.at) {
+      try { html += ' · ' + new Date(oc.at).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+    }
+    bg = 'rgba(244,63,94,0.10)'; border = 'rgba(244,63,94,0.45)'; color = '#fda4af';
   } else if (a.lockedSignal && a.signalEligibleLive !== true) {
     /* Lock tetap dipantau, tetapi candle SEKARANG tidak lagi lolos gerbang: ini
        bukan perintah entry baru. signalEligibleLive hanya true bila engine saat ini
@@ -7056,8 +7054,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.75',
-        badge: '/assets/favicon.svg?v=2027.75',
+        icon: '/assets/favicon.svg?v=2027.76',
+        badge: '/assets/favicon.svg?v=2027.76',
         requireInteraction: true
       });
       n.onclick = function () {

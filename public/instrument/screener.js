@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.75';
+const ENGINE_VERSION = '2027.76';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -208,23 +208,8 @@ function loadCatalogExtra() {
       syncCatalogExtra();
     })
     .catch(() => {});
-  fetch('https://data-api.binance.vision/api/v3/ticker/price', { cache: 'no-store' })
-    .then(r => (r.ok ? r.json() : null))
-    .then(list => {
-      if (!Array.isArray(list)) return;
-      list.forEach(it => {
-        if (!it || !it.symbol || it.symbol.slice(-4) !== 'USDT') return;
-        const bs = String(it.symbol);
-        if (/UPUSDT$|DOWNUSDT$|BEAR|BULL/.test(bs)) return;
-        const base = bs.slice(0, -4);
-        // Filter yang sama dengan terminal (quant-core): base minimal 2 huruf dan
-        // harga ticker harus > 0, supaya jumlahnya identik dengan badge terminal.
-        if (base.length < 2 || !(Number(it.price) > 0)) return;
-        EXTRA_SYMBOLS.add(base + '/USDT');
-      });
-      syncCatalogExtra();
-    })
-    .catch(() => {});
+  /* Binance tidak diambil terpisah lagi: /api/market/symbols sudah memuatnya,
+     jadi terminal dan halaman ini menghitung daftar yang sama persis. */
 }
 renderCatalogTotal();
 import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {

@@ -25,7 +25,11 @@ const SOURCES = {
   BINGX_SPOT: 'https://open-api.bingx.com/openApi/spot/v1/common/symbols',
   BINGX_PERP: 'https://open-api.bingx.com/openApi/swap/v2/quote/contracts',
   MEXC: 'https://api.mexc.com/api/v3/ticker/price',
-  OKX: 'https://www.okx.com/api/v5/public/instruments?instType=SPOT'
+  OKX: 'https://www.okx.com/api/v5/public/instruments?instType=SPOT',
+  /* Binance ikut di sini supaya terminal dan screener membaca SATU daftar yang
+     sama. Dulu klien menambahkan ticker Binance sendiri, sehingga angka di dua
+     halaman bisa berbeda beberapa pair. */
+  BINANCE: 'https://data-api.binance.vision/api/v3/ticker/price'
 };
 
 const LEVERAGED = /(3L|3S|5L|5S|UP|DOWN|BULL|BEAR)$/i;
@@ -90,7 +94,23 @@ function parseOkx(payload) {
   return out;
 }
 
+/* Binance ticker price: [{ symbol: 'NAORISUSDT', price: '0.0306' }] */
+function parseBinance(payload) {
+  const rows = Array.isArray(payload) ? payload : [];
+  const out = [];
+  for (const r of rows) {
+    const sym = String((r && r.symbol) || '').toUpperCase();
+    if (!sym.endsWith('USDT')) continue;
+    // Ticker harga 0 = pair mati/delisted; jangan masuk katalog.
+    if (!(Number(r.price) > 0)) continue;
+    const base = cleanBase(sym.slice(0, -4));
+    if (base) out.push(base);
+  }
+  return out;
+}
+
 const PARSERS = {
+  BINANCE: parseBinance,
   BINGX_SPOT: parseBingxSpot,
   BINGX_PERP: parseBingxPerp,
   MEXC: parseMexc,
@@ -156,4 +176,4 @@ export async function onRequestGet(context) {
   return new Response(JSON.stringify(data), { status: 200, headers: { ...CORS, 'Cache-Control': 'public, max-age=300' } });
 }
 
-export const __testHooks = { parseBingxSpot, parseBingxPerp, parseMexc, parseOkx, buildUniverse, cleanBase };
+export const __testHooks = { parseBinance, parseBingxSpot, parseBingxPerp, parseMexc, parseOkx, buildUniverse, cleanBase };

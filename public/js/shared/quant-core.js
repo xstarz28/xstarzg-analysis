@@ -218,26 +218,54 @@ export const DEFAULT_INSTRUMENTS = [
   mkStock('SE', 'Sea Limited / Shopee (Asia)', 126.4, 'SG'),
   mkStock('2222.SR', 'Saudi Aramco (Arab Saudi SAR)', 27.85, 'SA')
 ];
+/* Indeks simbol untuk pencarian O(1).
+   Sebelumnya registerDynamicInstrument memakai Array.find() sehingga mendaftarkan
+   ~4.000 pair berarti ~8 juta perbandingan + toUpperCase() dua kali per langkah.
+   Di HP/laptop lambat itu berubah menjadi halaman hang (layar hitam) ketika
+   pengguna berpindah dari screener ke terminal. Indeks ini membuatnya linear. */
+const SYMBOL_INDEX = new Map();
+let SYMBOL_INDEX_LEN = -1;
+function symbolIndex() {
+  if (SYMBOL_INDEX_LEN === DEFAULT_INSTRUMENTS.length) return SYMBOL_INDEX;
+  SYMBOL_INDEX.clear();
+  for (const inst of DEFAULT_INSTRUMENTS) {
+    if (!inst || !inst.symbol) continue;
+    const key = String(inst.symbol).toUpperCase();
+    if (!SYMBOL_INDEX.has(key)) SYMBOL_INDEX.set(key, inst);
+    const prov = inst.providerSymbol ? String(inst.providerSymbol).toUpperCase() : '';
+    if (prov && !SYMBOL_INDEX.has(prov)) SYMBOL_INDEX.set(prov, inst);
+  }
+  SYMBOL_INDEX_LEN = DEFAULT_INSTRUMENTS.length;
+  return SYMBOL_INDEX;
+}
 export function registerDynamicInstrument(inst) {
   if (!inst || !inst.symbol) return;
-  const exists = DEFAULT_INSTRUMENTS.find(i => i.symbol.toUpperCase() === inst.symbol.toUpperCase());
-  if (!exists) DEFAULT_INSTRUMENTS.push(inst);
+  const key = String(inst.symbol).toUpperCase();
+  const idx = symbolIndex();
+  if (idx.has(key)) return;
+  DEFAULT_INSTRUMENTS.push(inst);
+  idx.set(key, inst);
+  if (inst.providerSymbol) {
+    const prov = String(inst.providerSymbol).toUpperCase();
+    if (!idx.has(prov)) idx.set(prov, inst);
+  }
+  SYMBOL_INDEX_LEN = DEFAULT_INSTRUMENTS.length;
 }
 export function getInstrumentMeta(symbol) {
   const clean = String(symbol || 'BTC/USDT').trim().toUpperCase();
-  const found = DEFAULT_INSTRUMENTS.find(i =>
-    i.symbol.toUpperCase() === clean ||
-    i.providerSymbol.toUpperCase() === clean ||
-    i.symbol.toUpperCase() === clean + '/USDT' ||
-    i.providerSymbol.toUpperCase() === clean + 'USDT' ||
-    (clean.endsWith('/USDT') && i.symbol.toUpperCase() === clean.replace('/USDT', '')) ||
-    (clean.endsWith('/USDT') && i.providerSymbol.toUpperCase() === clean.replace('/USDT', 'USDT'))
-  );
+  const idx = symbolIndex();
+  const found = idx.get(clean) ||
+    idx.get(clean + '/USDT') ||
+    idx.get(clean + 'USDT') ||
+    (clean.endsWith('/USDT') ? (idx.get(clean.replace('/USDT', '')) || idx.get(clean.replace('/USDT', 'USDT'))) : null);
   if (found) return found;
   if (clean.endsWith('/USDT') || clean.endsWith('USDT')) {
     const base = clean.replace('/USDT', '').replace('USDT', '');
     const dyn = mkCrypto(base, `${base} Crypto Asset`, 1.0);
     DEFAULT_INSTRUMENTS.push(dyn);
+    SYMBOL_INDEX.set(String(dyn.symbol).toUpperCase(), dyn);
+    if (dyn.providerSymbol) SYMBOL_INDEX.set(String(dyn.providerSymbol).toUpperCase(), dyn);
+    SYMBOL_INDEX_LEN = DEFAULT_INSTRUMENTS.length;
     return dyn;
   }
   return DEFAULT_INSTRUMENTS[0];

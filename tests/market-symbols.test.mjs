@@ -7,6 +7,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { __testHooks } from '../functions/api/market/symbols.js';
+import * as QC_MOD from '../public/js/shared/quant-core.js';
 
 let passed = 0;
 let failed = 0;
@@ -88,6 +89,41 @@ test('scan crypto memakai cache candle D1 dan paralelisme lebih tinggi', () => {
   assert.ok(/cexConcurrency: 8/.test(scr));
   assert.ok(/dailyCacheMs: 900000/.test(scr));
   assert.ok(/cexDailyCache/.test(scr));
+});
+
+test('Binance ikut di endpoint server agar terminal & screener memakai satu daftar', () => {
+  const rows = __testHooks.parseBinance([
+    { symbol: 'NAORISUSDT', price: '0.03' },
+    { symbol: 'BTCUSDT', price: '90000' },
+    { symbol: 'DEADUSDT', price: '0' },
+    { symbol: 'BRETT3LUSDT', price: '1' },
+    { symbol: 'ETHBTC', price: '0.05' }
+  ]);
+  assert.deepStrictEqual(rows, ['NAORIS', 'BTC']);
+  const src = fs.readFileSync(path.join(process.cwd(), 'functions/api/market/symbols.js'), 'utf8');
+  assert.ok(/BINANCE: 'https:\/\//.test(src));
+  const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function lazyLoadCryptoPairs()'), app.indexOf('function lazyLoadCryptoPairs()') + 600);
+  assert.ok(/loadMultiExchangePairs\(\);/.test(fn));
+  assert.ok(!/ticker\/price/.test(fn), 'klien tidak boleh menambah daftar Binance sendiri lagi');
+  const scr = fs.readFileSync(path.join(process.cwd(), 'public/instrument/screener.js'), 'utf8');
+  assert.ok(!/data-api\.binance\.vision\/api\/v3\/ticker\/price/.test(scr), 'screener memakai endpoint yang sama');
+});
+
+test('pendaftaran 3.000+ instrumen dinamis memakai indeks (tidak freeze)', () => {
+  const QC = QC_MOD;
+  const before = QC.DEFAULT_INSTRUMENTS.length;
+  const t0 = Date.now();
+  for (let i = 0; i < 3000; i++) {
+    QC.registerDynamicInstrument({ symbol: 'T' + i + '/USDT', name: 'T' + i, assetClass: 'crypto', provider: 'multi', providerSymbol: 'T' + i + 'USDT' });
+  }
+  const ms = Date.now() - t0;
+  assert.strictEqual(QC.DEFAULT_INSTRUMENTS.length, before + 3000);
+  assert.ok(ms < 1500, 'pendaftaran 3.000 pair terlalu lambat: ' + ms + 'ms');
+  assert.strictEqual(QC.getInstrumentMeta('T2999/USDT').symbol, 'T2999/USDT');
+  // dedupe tetap bekerja
+  QC.registerDynamicInstrument({ symbol: 'T0/USDT', name: 'dup', assetClass: 'crypto', provider: 'multi' });
+  assert.strictEqual(QC.DEFAULT_INSTRUMENTS.length, before + 3000);
 });
 
 console.log(`\nMARKET SYMBOLS SUITE: ${passed} passed, ${failed} failed`);

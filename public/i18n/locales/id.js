@@ -863,6 +863,7 @@ export default {
     "verdictWait": "🚫 BELUM ADA ORDER — engine menolak entry di TF ini: {why}. Jangan pasang order market maupun limit sekarang. Tunggu trigger M5 searah bias; Entry/SL/TP di bawah hanya acuan, bukan order.",
     "verdictLocked": "⏳ SETUP TERKUNCI MASIH DIPANTAU — setup {tf} {dir} ini dikunci lebih dulu (skor {score}, winrate {wr}%); konfluensi sekarang {now}. Ini BUKAN entry baru: candle aktif tidak lagi lolos gerbang, jadi jangan menambah posisi. Entry/SL/TP lama tetap berlaku sampai TP/SL tersentuh.",
     "verdictDone": "✅ SETUP SELESAI — TP sudah tercapai. Tidak ada order baru dari setup ini.",
+    "verdictReleased": "⛔ SETUP {status} — the {tf} {dir} setup (entry {entry} · SL {sl} · TP1 {tp1}) is no longer active. If you already placed a pending limit order, cancel or re-check it manually: the engine no longer maintains these levels.",
     "verdictNoFeed": "○ FEED MASIH ESTIMASI — tidak ada order yang boleh dipasang sampai candle broker asli masuk.",
     "lblEntryOrder": "🎯 TITIK ENTRY — PASANG ORDER LIMIT (BUKAN MARKET)",
     "lblEntryRef": "🎯 ZONA ACUAN — BUKAN ORDER",
