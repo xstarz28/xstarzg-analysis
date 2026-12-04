@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Public Journal — XStarZG</title>
+<meta name="description" content="Closed-trade record of every official XStarZG cloud signal: entry, stop loss, TP1, open and close time, and status. Expired or cancelled levels are listed but never counted as wins or losses." />
+<link rel="canonical" href="https://xstarzganalysis.pages.dev/journal/" />
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<style>
+  :root {
+    --bg: #020617; --panel: #0b1220; --panel-2: #111c31; --line: #1e2b45;
+    --text: #e2e8f0; --muted: #93a3bd; --long: #22c55e; --short: #f43f5e;
+    --accent: #38bdf8; --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #0f2137 0%, var(--bg) 60%);
+    color: var(--text); font: 15px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    padding: 20px 14px 60px;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  header.top { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand img { width: 34px; height: 34px; }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: .3px; }
+  .brand p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); max-width: 620px; }
+  .cta { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 10px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; text-decoration: none; font-weight: 700; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; }
+  .stat b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
+  .stat small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+  section.card { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between;
+    padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  .card-head h2 { margin: 0; font-size: 14.5px; }
+  .card-head .meta { font-size: 11.5px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--muted);
+    padding: 9px 12px; background: #0a1422; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid #131f34; vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sub { display: block; font-size: 10.5px; color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; }
+  .b-tp { background: rgba(34,197,94,.16); color: #34d399; border: 1px solid rgba(34,197,94,.45); }
+  .b-sl { background: rgba(244,63,94,.16); color: #fb7185; border: 1px solid rgba(244,63,94,.45); }
+  .b-neutral { background: rgba(148,163,184,.12); color: #94a3b8; border: 1px solid rgba(148,163,184,.3); }
+  .dir-long { color: var(--long); font-weight: 700; }
+  .dir-short { color: var(--short); font-weight: 700; }
+  .empty { padding: 18px 14px; color: var(--muted); font-size: 13px; }
+  footer.note { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+  @media (max-width: 760px) {
+    thead { display: none; }
+    tbody tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 2px; }
+    tbody td { border: 0; padding: 3px 12px; display: flex; justify-content: space-between; gap: 12px; }
+    tbody td::before { content: attr(data-l); color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; }
+    td.no-label::before { content: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img src="/assets/logo.svg" alt="XSTARZG" />
+      <div>
+        <h1 id="pgTitle"></h1>
+        <p id="pgSub"></p>
+      </div>
+    </div>
+    <a class="cta" href="/" id="pgCta"></a>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 id="tblTitle"></h2>
+      <div class="meta" id="meta"></div>
+    </div>
+    <table id="tbl" hidden>
+      <thead><tr id="theadRow"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty"></div>
+  </section>
+
+  <footer class="note" id="note"></footer>
+</div>
+<script type="module" src="/journal/journal.js?v=2027.60"></script>
+</body>
+</html>

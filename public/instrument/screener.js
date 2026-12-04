@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.59';
+const ENGINE_VERSION = '2027.60';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -85,7 +85,8 @@ const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to ente
   + ' Crypto rows are H1 bias computed live in your browser; stock/forex/metal/commodity rows are an H4 snapshot rebuilt every 15 minutes.'
   + ' A direction here is bias (the higher timeframe lean), not a signal: the terminal can still show NETRAL on the same score, and timeframes only line up when the M5 structure confirms — price does not have to reach a target first.'
   + ' Meme coins come from DEX only (not CEX) and must pass the liquidity/pool-age gate. Every scan runs in your browser'
-  + ' straight against public sources — no <code>/api/*</code>, so zero Functions quota. Not financial advice.';
+  + ' straight against public sources — no <code>/api/*</code>, so zero Functions quota.'
+  + ' The closed-trade record is public: see the <a href="/journal/">public journal</a>. Not financial advice.';
 
 /* Terjemahkan teks statis di DOM sekali saat boot. */
 function translateDom() {

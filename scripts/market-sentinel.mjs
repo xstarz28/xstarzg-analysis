@@ -633,6 +633,36 @@ export function inferInstrument(symbol, tf = 'H1') {
 }
 
 // Pesan "peluang skor besar" untuk entri jurnal manual yang sedang di-entry.
+/* ==================== PENUTUP SIKLUS HIDUP ====================
+   Dulu lock yang kedaluwarsa ditutup senyap di jurnal: pengguna melihat sinyal,
+   lalu tidak pernah tahu nasibnya dan menyimpulkan bot mati. Setiap level yang
+   berakhir tanpa TP/SL sekarang mengirim satu pesan penutup yang menyebut level,
+   alasannya, dan menegaskan tidak ada order menggantung yang perlu dibatalkan. */
+export async function announceLevelClosed({ symbol, tf, direction, entry, filled, reasonId, reasonEn, sendFn = sendTelegramMessage }) {
+  const dir = String(direction || '').toUpperCase() === 'SHORT' ? 'SELL' : 'BUY';
+  const lvl = formatP(entry, symbol);
+  const closeId = filled
+    ? 'Tidak ada TP1/SL yang tersentuh dalam jendela pantau. Posisi dianggap selesai dan dicatat di jurnal sebagai penutupan — bukan kerugian, bukan kemenangan.'
+    : 'Tidak ada posisi terbuka dan tidak ada order menggantung — tidak ada yang perlu dibatalkan.';
+  const closeEn = filled
+    ? 'Neither TP1 nor SL was touched inside the monitoring window. The position is treated as finished and recorded in the journal as a closure — neither a loss nor a win.'
+    : 'No open position and no resting order — nothing to cancel.';
+  const msgId = `🔚 <b>[XSTARZG 24/7 CLOUD — LEVEL DITUTUP]</b>\n\n` +
+    `Aset: <b>${symbol}</b> (${tf})\n` +
+    `Setup: <b>${dir} LIMIT @ ${lvl}</b>\n` +
+    `Alasan: ${reasonId}\n\n${closeId}`;
+  const msgEn = `🔚 <b>[XSTARZG 24/7 CLOUD — LEVEL CLOSED]</b>\n\n` +
+    `Asset: <b>${symbol}</b> (${tf})\n` +
+    `Setup: <b>${dir} LIMIT @ ${lvl}</b>\n` +
+    `Reason: ${reasonEn}\n\n${closeEn}`;
+  try {
+    await sendFn(msgId, { id: msgId, en: msgEn });
+  } catch (e) {
+    console.error(`  ⚠️ [${symbol} ${tf}] Gagal mengirim pesan penutup:`, e && e.message);
+  }
+  return true;
+}
+
 // Dikirim sekali per entri oleh bot GitHub (bukan menunggu dashboard dibuka).
 export async function announceJournalEntry(lock, sendFn = sendTelegramMessage) {
   if (!lock || !lock.symbol || !lock.tf) return false;
@@ -1071,7 +1101,17 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
   // sudah kedaluwarsa di jurnal DILARANG masih memicu alert SL+/TP/SL.
   const lockIssuedAt = Number(activeLock.issuedAt || activeLock.created || 0);
   if (lockIssuedAt > 0 && (Date.now() - lockIssuedAt) > 24 * 3600 * 1000) {
-    console.log(`  [${sym} ${tf}] ⏳ Lock melewati masa hidup 24 jam — ditutup senyap di jurnal.`);
+    console.log(`  [${sym} ${tf}] ⏳ Lock melewati masa hidup 24 jam — ditutup dan dikabarkan ke penerima.`);
+    await announceLevelClosed({
+      symbol: sym,
+      tf: activeLock.tf,
+      direction: activeLock.direction,
+      entry: activeLock.entry,
+      filled: !!activeLock.filled,
+      reasonId: 'Masa pantau 24 jam berakhir tanpa TP1/SL',
+      reasonEn: '24-hour monitoring window ended without TP1/SL',
+      sendFn
+    });
     await syncJournalToCloud({
       action: 'record_outcome',
       outcome: {
@@ -1097,10 +1137,19 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
 
     // 1. Batalkan order jika kedaluwarsa (24 jam belum terjemput)
     if (ageMs > maxPendingMs) {
-      console.log(`  [${sym} ${tf}] ⏳ Setup kedaluwarsa (24 jam belum terjemput) — ditutup senyap di jurnal.`);
-      /* Sniper: setup yang tidak terjemput TIDAK memicu pesan "cancel limit order".
-         Tidak ada order menggantung yang perlu dibatalkan, jadi ping seperti itu
-         hanya noise yang membingungkan (user menerima alert expired tanpa konteks). */
+      console.log(`  [${sym} ${tf}] ⏳ Setup kedaluwarsa (24 jam belum terjemput) — ditutup dan dikabarkan ke penerima.`);
+      /* Bukan perintah "cancel limit order" (tidak ada order menggantung), tetapi
+         tetap satu pesan penutup: tanpa pesan ini sinyal terasa hilang tanpa kabar. */
+      await announceLevelClosed({
+        symbol: sym,
+        tf: activeLock.tf,
+        direction: activeLock.direction,
+        entry: activeLock.entry,
+        filled: false,
+        reasonId: 'Limit tidak terjemput dalam 24 jam',
+        reasonEn: 'Limit was not filled within 24 hours',
+        sendFn
+      });
       await syncJournalToCloud({
         action: 'record_outcome',
         outcome: {
