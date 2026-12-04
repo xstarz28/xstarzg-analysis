@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.71';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.72';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.71';
+      s.src = '/js/engine-boot.js?v=2027.72';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.71';
+    bootScript.src = '/js/engine-boot.js?v=2027.72';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1000,6 +1000,11 @@ function matchesCategory(inst, cat) {
 function renderInstrumentCatalog(query) {
   var sel = $id('selInstrument');
   if (!sel) return;
+  /* Pemuatan daftar pair lengkap (Binance, BingX, MEXC, OKX) diikat ke render
+     pertama katalog: tanpa ini pengguna hanya melihat 225 instrumen kurasi
+     sampai dia mengetik atau mengganti filter kategori. Fungsi pemuat menjaga
+     flag `cryptoPairsLoaded`, jadi panggilan berulang tidak menembak API lagi. */
+  if (QC && QC.registerDynamicInstrument) lazyLoadCryptoPairs();
   var cat = ($id('selCategory') || {}).value || 'ALL';
   var q = (query !== undefined ? query : (($id('inpSearchAsset') || {}).value || '')).trim().toUpperCase();
   syncInvestorCatalogFilters();
@@ -7039,8 +7044,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.71',
-        badge: '/assets/favicon.svg?v=2027.71',
+        icon: '/assets/favicon.svg?v=2027.72',
+        badge: '/assets/favicon.svg?v=2027.72',
         requireInteraction: true
       });
       n.onclick = function () {

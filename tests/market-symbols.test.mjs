@@ -78,5 +78,10 @@ test('daftar lengkap dimuat saat halaman siap dan saat pengguna mengetik', () =>
   assert.ok(/xs-engine-booted[\s\S]{0,200}?lazyLoadCryptoPairs\(\);/.test(app), 'boot engine memicu pemuatan');
 });
 
+test('render katalog pertama memicu pemuatan daftar lengkap', () => {
+  const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.ok(/function renderInstrumentCatalog\(query\) \{[\s\S]{0,700}?lazyLoadCryptoPairs\(\);/.test(app));
+});
+
 console.log(`\nMARKET SYMBOLS SUITE: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
