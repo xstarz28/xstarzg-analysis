@@ -65,16 +65,18 @@ function pctChange(closes, barsBack) {
 /* Skor 0-100 khusus investor: tren jangka panjang, momentum 12-1, dan risiko.
    Tidak memakai sinyal intraday — horizonnya mingguan/bulanan. */
 export function investorScore(m) {
+  /* Rentang maksimum 94 dan minimum 6 supaya tidak semua aset defensif menumpuk
+     di 100; momentum tetap menjadi pembeda utama antar instrumen. */
   let score = 50;
-  if (m.price != null && m.sma200 != null) score += m.price > m.sma200 ? 14 : -14;
-  if (m.sma50 != null && m.sma200 != null) score += m.sma50 > m.sma200 ? 10 : -10;
-  if (m.price != null && m.sma50 != null) score += m.price > m.sma50 ? 6 : -6;
-  if (m.mom12_1 != null) score += Math.max(-12, Math.min(12, m.mom12_1 * 40));
-  if (m.vol != null) score += m.vol <= 0.18 ? 8 : m.vol <= 0.28 ? 4 : m.vol >= 0.55 ? -8 : 0;
-  if (m.maxDD != null) score += m.maxDD >= -0.20 ? 8 : m.maxDD >= -0.35 ? 3 : m.maxDD <= -0.55 ? -8 : 0;
+  if (m.price != null && m.sma200 != null) score += m.price > m.sma200 ? 10 : -10;
+  if (m.sma50 != null && m.sma200 != null) score += m.sma50 > m.sma200 ? 8 : -8;
+  if (m.price != null && m.sma50 != null) score += m.price > m.sma50 ? 4 : -4;
+  if (m.mom12_1 != null) score += Math.max(-10, Math.min(10, m.mom12_1 * 25));
+  if (m.vol != null) score += m.vol <= 0.18 ? 5 : m.vol <= 0.28 ? 2 : m.vol >= 0.55 ? -6 : 0;
+  if (m.maxDD != null) score += m.maxDD >= -0.20 ? 5 : m.maxDD >= -0.35 ? 2 : m.maxDD <= -0.55 ? -6 : 0;
   if (m.rsi != null) {
     if (m.rsi >= 75) score -= 5;         // terlalu panas untuk masuk sekarang
-    else if (m.rsi <= 30) score += 3;    // murah secara teknikal
+    else if (m.rsi <= 30) score += 2;    // murah secara teknikal
   }
   return Math.max(0, Math.min(100, Math.round(score)));
 }

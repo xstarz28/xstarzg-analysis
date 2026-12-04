@@ -63,10 +63,10 @@ export const INVESTOR_UNIVERSE = [
   { symbol: 'SCHH', name: 'Schwab US REIT (SCHH)', group: 'REITS', yahoo: 'SCHH', note: 'REIT Amerika, biaya rendah' },
 
   /* Kripto mayor saja */
-  { symbol: 'BTC/USDT', name: 'Bitcoin (BTC)', group: 'CRYPTO', crypto: 'BTC/USDT', note: 'Aset kripto utama' },
-  { symbol: 'ETH/USDT', name: 'Ethereum (ETH)', group: 'CRYPTO', crypto: 'ETH/USDT', note: 'Platform smart contract terbesar' },
-  { symbol: 'SOL/USDT', name: 'Solana (SOL)', group: 'CRYPTO', crypto: 'SOL/USDT', note: 'Kripto mayor berkapitalisasi besar' },
-  { symbol: 'BNB/USDT', name: 'BNB (BNB)', group: 'CRYPTO', crypto: 'BNB/USDT', note: 'Kripto mayor bursa' },
+  { symbol: 'BTC/USDT', name: 'Bitcoin (BTC)', group: 'CRYPTO', crypto: 'BTC/USDT', yahoo: 'BTC-USD', note: 'Aset kripto utama' },
+  { symbol: 'ETH/USDT', name: 'Ethereum (ETH)', group: 'CRYPTO', crypto: 'ETH/USDT', yahoo: 'ETH-USD', note: 'Platform smart contract terbesar' },
+  { symbol: 'SOL/USDT', name: 'Solana (SOL)', group: 'CRYPTO', crypto: 'SOL/USDT', yahoo: 'SOL-USD', note: 'Kripto mayor berkapitalisasi besar' },
+  { symbol: 'BNB/USDT', name: 'BNB (BNB)', group: 'CRYPTO', crypto: 'BNB/USDT', yahoo: 'BNB-USD', note: 'Kripto mayor bursa' },
 
   /* Dolar & volatilitas */
   { symbol: 'DXY', name: 'US Dollar Index (DXY)', group: 'MACRO', yahoo: 'DX-Y.NYB', note: 'Kekuatan dolar AS' },

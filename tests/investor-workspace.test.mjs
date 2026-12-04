@@ -61,7 +61,8 @@ test('katalog investor hanya aset investasi dan setiap entri punya sumber data',
     assert.ok(i.symbol && i.name && i.group, 'entri wajib punya symbol/name/group');
     assert.ok(!symbols.has(i.symbol), 'simbol duplikat: ' + i.symbol);
     symbols.add(i.symbol);
-    assert.ok(!!i.yahoo !== !!i.crypto, 'harus tepat satu sumber data: ' + i.symbol);
+    assert.ok(!!i.yahoo || !!i.crypto, 'entri wajib punya sumber data: ' + i.symbol);
+    if (!i.crypto) assert.ok(!!i.yahoo, 'entri non-kripto wajib punya simbol Yahoo: ' + i.symbol);
     assert.ok(INVESTOR_GROUPS.some((g) => g.id === i.group), 'kelompok tidak dikenal: ' + i.group);
     assert.ok(!/DOGE|SHIB|PEPE|MEME|WIF|BONK/i.test(i.symbol), 'meme coin tidak boleh masuk katalog investor');
   });
