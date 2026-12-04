@@ -298,24 +298,25 @@ const MERGE_STOP = new Set([
   'the', 'and', 'for', 'with', 'from', 'index', 'rate', 'change', 'number', 'value', 'data', 'report',
   'mom', 'yoy', 'prelim', 'prel', 'final', 'revised', 'seasonally', 'adjusted', 'unadjusted'
 ]);
-const MERGE_SYNONYM = {
-  nonfarm: ['farm'], payrolls: ['payroll'], unemployment: ['unemploy'],
-  jobless: ['claim'], claims: ['claim'], earnings: ['earning'], retail: ['retail'],
-  manufacturing: ['manufactur'], industrial: ['industri'], sentiment: ['sentiment']
-};
-function titleTokens(title) {
-  const out = new Set();
-  for (let w of String(title || '').toLowerCase().split(/[^a-z0-9]+/)) {
-    if (w.length < 4 || MERGE_STOP.has(w)) continue;
-    if (MERGE_SYNONYM[w]) { MERGE_SYNONYM[w].forEach((x) => out.add(x)); continue; }
-    if (w.endsWith('s') && w.length > 4) w = w.slice(0, -1);
-    out.add(w);
-  }
-  return out;
-}
-function tokenOverlap(a, b) {
-  for (const t of a) if (b.has(t)) return true;
-  return false;
+/* Nama rilis berbeda antar sumber untuk hal yang sama ("Non-Farm Employment
+   Change" vs "Nonfarm Payrolls"). Samakan hanya padanan yang memang dikenal,
+   supaya rilis berbeda pada menit yang sama (NFP vs Manufacturing Payrolls vs
+   Unemployment) tidak ikut tergabung. */
+const CANON_ALIASES = [
+  [/non[\s-]?farm payrolls?|non[\s-]?farm employment change/, 'nfp'],
+  [/manufacturing payrolls?/, 'manufacturing payroll'],
+  [/average hourly earnings (?:m\/m|mom)/, 'ahe mom'],
+  [/average hourly earnings (?:y\/y|yoy)/, 'ahe yoy'],
+  [/u6 unemployment rate/, 'u6 unemployment rate']
+];
+function canonicalTitle(title) {
+  const s = String(title || '').toLowerCase().replace(/[^a-z0-9/]+/g, ' ').trim();
+  for (const pair of CANON_ALIASES) if (pair[0].test(s)) return pair[1];
+  return s.split(' ')
+    .filter((w) => w && !MERGE_STOP.has(w) && w !== 'm/m' && w !== 'y/y')
+    .map((w) => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w))
+    .sort()
+    .join(' ');
 }
 /* Gabungkan sumber. Satu bucket = mata uang + waktu ±5 menit. Di dalam bucket,
    dua entri dianggap rilis yang sama hanya jika judulnya berbagi kata kunci
@@ -327,10 +328,10 @@ function mergeEvents(list) {
   for (const e of list) {
     const key = String(e.ccy) + '|' + Math.round(e.ts / (5 * 60e3));
     const arr = buckets.get(key) || [];
-    const tok = titleTokens(e.title);
-    const idx = arr.findIndex((x) => tokenOverlap(tok, x.__tok));
+    const canon = canonicalTitle(e.title);
+    const idx = arr.findIndex((x) => x.__canon === canon);
     if (idx < 0) {
-      arr.push({ ...e, sources: [e.src], __tok: tok });
+      arr.push({ ...e, sources: [e.src], __canon: canon });
     } else {
       const prev = arr[idx];
       const keep = infoScore(e) > infoScore(prev) ? e : prev;
@@ -339,14 +340,14 @@ function mergeEvents(list) {
         ...keep,
         sources: Array.from(new Set([...(prev.sources || [prev.src]), e.src])),
         altTitle: other.title,
-        __tok: prev.__tok
+        __canon: prev.__canon
       };
     }
     buckets.set(key, arr);
   }
   const out = [];
   for (const arr of buckets.values()) {
-    for (const v of arr) { const { __tok, ...rest } = v; out.push(rest); }
+    for (const v of arr) { const { __canon, ...rest } = v; out.push(rest); }
   }
   return out.sort((a, b) => a.ts - b.ts);
 }
