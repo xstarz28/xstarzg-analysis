@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.73';
+const ENGINE_VERSION = '2027.74';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -183,6 +183,8 @@ const el = id => document.getElementById(id);
    terminal ikut naik; di sini yang ditampilkan adalah ukuran katalog inti. */
 let CATALOG_TOTAL = 0;      // instrumen kurasi (yang benar-benar dipindai di sini)
 let CATALOG_EXTRA = 0;      // pair bursa tambahan (Binance, BingX, MEXC, OKX)
+/* Satu set untuk SEMUA simbol (kurasi + pair bursa) supaya BTC/USDT yang ada di
+   dua sumber tidak dihitung dua kali — angka di sini harus sama dengan terminal. */
 const EXTRA_SYMBOLS = new Set();
 function renderCatalogTotal() {
   const node = el('pillUniverse');
@@ -195,7 +197,7 @@ function renderCatalogTotal() {
 /* Pair bursa tambahan: dihitung dari sumber yang sama dengan terminal supaya
    angka di beranda, bar instrumen, dan halaman ini tidak saling bertentangan. */
 function syncCatalogExtra() {
-  CATALOG_EXTRA = EXTRA_SYMBOLS.size;
+  CATALOG_EXTRA = Math.max(0, EXTRA_SYMBOLS.size - (CATALOG_TOTAL || 0));
   renderCatalogTotal();
 }
 function loadCatalogExtra() {
@@ -223,6 +225,9 @@ function loadCatalogExtra() {
 renderCatalogTotal();
 import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
   CATALOG_TOTAL = Array.isArray(m.DEFAULT_INSTRUMENTS) ? m.DEFAULT_INSTRUMENTS.length : 0;
+  if (Array.isArray(m.DEFAULT_INSTRUMENTS)) {
+    m.DEFAULT_INSTRUMENTS.forEach(i => { if (i && i.symbol) EXTRA_SYMBOLS.add(i.symbol); });
+  }
   renderCatalogTotal();
   loadCatalogExtra();
 }).catch(() => {});
