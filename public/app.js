@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.72';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.73';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.72';
+      s.src = '/js/engine-boot.js?v=2027.73';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.72';
+    bootScript.src = '/js/engine-boot.js?v=2027.73';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -349,7 +349,10 @@ function T(key, fallback) {
   try {
     if (window.XSI18N && typeof window.XSI18N.t === 'function') {
       var v = window.XSI18N.t(key, '');
-      if (v && v !== key) return v;
+      /* Token {total}: jumlah instrumen nyata (kurasi + pair bursa). Salinan
+         pemasaran dulu menulis angka mati 225 sehingga basi setelah katalog
+         multi-bursa aktif. */
+      if (v && v !== key) return String(v).replace(/\{total\}/g, String(window.__xsInstrumentTotal || 225));
     }
   } catch (e) {}
   return fallback;
@@ -1143,6 +1146,15 @@ function updateLandingCounts() {
     if (!realCatalog) return;
     var c = catalogTotals(realCatalog);
     if (!c.total) return;
+    window.__xsInstrumentTotal = c.total;
+    /* Opsi "Semua Kategori" dulu menulis "(225 Aset Aktif)" dari HTML/locale.
+       Kini angkanya mengikuti katalog nyata yang sedang dimuat. */
+    try {
+      var catAllSel = $id('selCategory');
+      if (catAllSel && catAllSel.options && catAllSel.options.length) {
+        catAllSel.options[0].textContent = fillTpl(T('ui.catAll', '🌐 Semua Kategori ({total} Aset Aktif)'), { total: c.total });
+      }
+    } catch (eCat) {}
     if (elTotal) elTotal.textContent = String(c.total);
     if (elCrypto) elCrypto.textContent = String(c.crypto);
     var elNote = $id('heroUniverseNote');
@@ -7044,8 +7056,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.72',
-        badge: '/assets/favicon.svg?v=2027.72',
+        icon: '/assets/favicon.svg?v=2027.73',
+        badge: '/assets/favicon.svg?v=2027.73',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -11002,6 +11014,9 @@ if (document.readyState === 'loading') {
       var deferredPwaPrompt = null;
       var btnNavInstall = $id('btnNavInstallPwa');
       var btnInstallPwa = $id('btnInstallPwa');
+      /* Topbar workspace (yang tampil di HP) dulu tidak punya tombol pasang app,
+         jadi fitur instal "hilang" di ponsel meski ada di beranda. */
+      var btnTopInstall = $id('btnTopInstallPwa');
       var isStandalone = false;
       try {
         isStandalone = (typeof window !== 'undefined' && window.matchMedia && typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)') && window.matchMedia('(display-mode: standalone)').matches) || (typeof window !== 'undefined' && window.navigator && window.navigator.standalone === true);
@@ -11013,10 +11028,12 @@ if (document.readyState === 'loading') {
         if (isStandalone) {
           if (btnNavInstall) btnNavInstall.classList.add('hidden');
           if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
+          if (btnTopInstall) btnTopInstall.classList.add('hidden');
           return;
         }
         if (btnNavInstall) btnNavInstall.classList.toggle('hidden', !show);
         if (btnInstallPwa) btnInstallPwa.classList.toggle('hidden', !show);
+        if (btnTopInstall) btnTopInstall.classList.toggle('hidden', !show);
       }
 
       if (!isStandalone) {
@@ -11039,15 +11056,23 @@ if (document.readyState === 'loading') {
             deferredPwaPrompt = null;
           });
         } else {
-          alert(T('ui.pwaInstallGuide', 'Instalasi Aplikasi XStarZG (Mode APK / PWA):\n\n' +
-            '• Android Chrome: Ketuk menu titik tiga (⋮) di kanan atas browser, lalu pilih "Tambahkan ke Layar Utama" / "Instal Aplikasi".\n' +
-            '• iPhone / iPad (Safari): Ketuk tombol Share (ikon kotak berpanah ke atas), lalu pilih "Tambahkan ke Layar Utama" (Add to Home Screen).\n\n' +
-            'Aplikasi terinstal langsung seperti APK tanpa biaya dan dapat dibuka offline!'));
+          var isTouchPhone = false;
+          try { isTouchPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); } catch (ePhone) {}
+          var guide = T('ui.pwaInstallGuide', 'Instalasi Aplikasi XStarZG (APK / PWA):\n\n' +
+            '• Desktop Chrome/Edge: klik ikon instal di bilah alamat, atau buka menu ⋮ lalu pilih "Instal aplikasi".\n' +
+            '• Android Chrome: ketuk menu titik tiga (⋮) lalu pilih "Tambahkan ke Layar Utama" / "Instal aplikasi".\n' +
+            '• iPhone / iPad (Safari): ketuk tombol Share, lalu pilih "Tambahkan ke Layar Utama".\n\n' +
+            'Aplikasi terinstal seperti APK tanpa biaya dan bisa dibuka offline.');
+          if (!isTouchPhone && /^• Desktop/.test(guide) === false) {
+            guide = 'Instalasi di komputer ini (Chrome/Edge): klik ikon instal di bilah alamat atau menu ⋮ → "Instal aplikasi".\n\n' + guide;
+          }
+          alert(guide);
         }
       }
 
       if (btnNavInstall) btnNavInstall.addEventListener('click', handlePwaInstallAction);
       if (btnInstallPwa) btnInstallPwa.addEventListener('click', handlePwaInstallAction);
+      if (btnTopInstall) btnTopInstall.addEventListener('click', handlePwaInstallAction);
 
       window.addEventListener('appinstalled', function () {
         deferredPwaPrompt = null;

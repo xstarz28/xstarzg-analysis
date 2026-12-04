@@ -83,5 +83,12 @@ test('render katalog pertama memicu pemuatan daftar lengkap', () => {
   assert.ok(/function renderInstrumentCatalog\(query\) \{[\s\S]{0,700}?lazyLoadCryptoPairs\(\);/.test(app));
 });
 
+test('scan crypto memakai cache candle D1 dan paralelisme lebih tinggi', () => {
+  const scr = fs.readFileSync(path.join(process.cwd(), 'public/instrument/screener.js'), 'utf8');
+  assert.ok(/cexConcurrency: 8/.test(scr));
+  assert.ok(/dailyCacheMs: 900000/.test(scr));
+  assert.ok(/cexDailyCache/.test(scr));
+});
+
 console.log(`\nMARKET SYMBOLS SUITE: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

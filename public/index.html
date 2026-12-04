@@ -8,16 +8,16 @@
     html, body { background-color: #020617; color: #f8fafc; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     .hidden { display: none !important; }
   </style>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2027.72" />
-  <link rel="apple-touch-icon" href="/assets/favicon.svg?v=2027.72" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=2027.73" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png?v=2027.73" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="asset-version" content="b93ee255e7" />
-  <script src="/js/version-guard.js?v=2027.72"></script>
-  <link rel="stylesheet" href="/styles.css?v=b93ee255e7" />
+  <meta name="asset-version" content="b7800effe0" />
+  <script src="/js/version-guard.js?v=2027.73"></script>
+  <link rel="stylesheet" href="/styles.css?v=b7800effe0" />
   <!-- SEO & Search Engine Discovery -->
   <meta name="description" content="XStarZG Analysis — Terminal Analisis Kuantitatif, Smart Money Concepts (SMC) & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Komoditas & Saham IDX). Presisi institusional dengan manajemen risiko otomatis." />
   <meta name="keywords" content="XStarZG, XStarZG Analysis, Trading Terminal, Quantitative Analysis, Smart Money Concepts, SMC, ICT Order Block, Fair Value Gap, FVG, Crypto Screener, Forex Signals, XAUUSD, Emas IDR, Saham IDX, Risk Management, Trading Decision Support" />
@@ -70,7 +70,7 @@
         "operatingSystem": "All (Web Browser, Windows, macOS, Linux, Android, iOS)",
         "inLanguage": ["id", "en"],
         "browserRequirements": "Requires JavaScript. Requires HTML5.",
-        "softwareVersion": "2027.72",
+        "softwareVersion": "2027.73",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -133,7 +133,7 @@
           <span>🛡️</span> <span data-i18n="page.riskBookNav">Portfolio Risk</span>
         </a>
         <button type="button" id="btnNavInstallPwa" class="btn-secondary-outline hidden" style="padding:8px 14px;font-size:12.5px;border-color:rgba(56,189,248,0.5);color:#38bdf8;">
-          <span data-i18n="ui.installNav">📲 Pasang App di HP</span>
+          <span data-i18n="ui.installNav">📲 Instal Aplikasi</span>
         </button>
         <a href="https://www.instagram.com/xstarzganalysis?avpt=ZWF1dThxYzQwNmNj" target="_blank" rel="noopener noreferrer" class="btn-instagram-social" style="padding:8px 13px;font-size:12.5px;" title="Kunjungi &amp; Follow Instagram @xstarzganalysis — Terbuka untuk DM, Masukan &amp; Kritik" data-i18n-title="ui.igBtnTitle">
           <span>📸</span> <span>Instagram: <strong>@xstarzganalysis</strong></span>
@@ -151,7 +151,7 @@
       <div class="hero-pill" data-i18n="ui.heroPill">⚡ REAL-TIME MULTI-ASSET QUANTITATIVE & SMART MONEY ENGINE</div>
       <h1 data-i18n="ui.heroTitle">Presisi Analisis Kuantitatif Trader, Valuasi Investor &amp; Inspeksi Manual DEX</h1>
       <p>
-        <span data-i18n="ui.heroP1">Pantau </span><span id="heroTotalInstruments">225</span><span data-i18n="ui.heroP2"> instrumen global (Emas Spot XAU/USD, Emas Fisik IDR, 28 Pair Forex, 30 Saham IDX Indonesia,
+        <span data-i18n="ui.heroP1">Pantau </span><span id="heroTotalInstruments">—</span><span data-i18n="ui.heroP2"> instrumen global (Emas Spot XAU/USD, Emas Fisik IDR, 28 Pair Forex, 30 Saham IDX Indonesia,
         65+ Saham AS &amp; Global, 16 Komoditas Dunia, dan </span><span id="heroCryptoCount">75</span><span data-i18n="ui.heroP3"> Crypto Spot &amp; Perp USDT) serta Workspace Inspeksi Manual Koin DEX (Solana, Base, BSC),
         28 Pilar Konfluensi, serta proteksi Stop Loss struktural anti-Stop Hunt.</span>
       </p>
@@ -271,7 +271,7 @@
       <div class="login-tier-notes">
         <div style="margin-bottom:4px;" data-i18n="ui.noteGuest"><strong style="color:#f8fafc;">• Mode Tamu:</strong> Hanya melihat pratinjau awal (klik instrumen lain memerlukan Login).</div>
         <div style="margin-bottom:4px;" data-i18n="ui.noteFree"><strong style="color:#38bdf8;">• Akun Google Gratis:</strong> Bebas menganalisis hingga <strong>2 instrumen</strong> pilihan penuh.</div>
-        <div data-i18n="ui.noteVip"><strong style="color:#10b981;">• Member VIP ($29 USDT / 30 Hari):</strong> Akses tanpa batas ke seluruh 225 instrumen & 10 timeframe.</div>
+        <div data-i18n="ui.noteVip"><strong style="color:#10b981;">• Member VIP ($29 USDT / 30 Hari):</strong> Akses tanpa batas ke seluruh instrumen & 10 timeframe.</div>
       </div>
       <div style="margin-bottom:12px;padding:10px 12px;background:rgba(15,23,42,0.6);border:1px solid rgba(225,48,108,0.3);border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;">
         <div id="lblGateIgText" style="color:#94a3b8;line-height:1.4;">
@@ -318,6 +318,9 @@
         <button type="button" id="btnOpenVipModal" class="btn-primary-glow" style="padding:7px 13px;font-size:12px;" data-i18n="ui.btnUpgradeVip">
           💎 Upgrade VIP
         </button>
+        <button type="button" id="btnTopInstallPwa" class="hidden" style="padding:6px 11px;font-size:12px;border-radius:8px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.12);color:#38bdf8;font-weight:700;white-space:nowrap;cursor:pointer;" title="Instal XStarZG sebagai aplikasi di perangkat ini (APK/PWA)" data-i18n-title="ui.installNav">
+          <span data-i18n="ui.installNav">📲 Instal App</span>
+        </button>
         <button type="button" id="btnUserSession" class="btn-user-session">
           <span>👤</span>
           <span id="lblUserName">Tamu</span>
@@ -342,7 +345,7 @@
               <span>📸</span> <span data-i18n="ui.igSidebar">Instagram: @xstarzganalysis (DM &amp; Feedback)</span>
             </button>
             <button type="button" id="btnInstallPwa" class="btn-secondary-outline hidden" style="width:100%;padding:8px;font-size:12px;border-color:rgba(56,189,248,0.5);color:#38bdf8;">
-              <span data-i18n="ui.installSidebar">📲 Pasang Aplikasi di HP</span>
+              <span data-i18n="ui.installSidebar">📲 Instal Aplikasi</span>
             </button>
             <button type="button" id="btnOpenOwnerSubscribers" class="btn-secondary-outline hidden" style="width:100%;padding:8px;font-size:12px;border-color:rgba(245,158,11,0.5);color:#fbbf24;">
               <span data-i18n="ui.openOwnerSubs">👑 VIP Subscribers (Owner)</span>
@@ -390,7 +393,7 @@
       </div>
       <div class="control-group">
         <select id="selCategory" class="ctrl-select" title="Filter Asset Category" data-i18n-title="ui.filterCatTitle">
-          <option value="ALL" data-i18n="ui.catAll">🌐 Semua Kategori (225 Aset Aktif)</option>
+          <option value="ALL" data-i18n="ui.catAll">🌐 Semua Kategori (Aset Aktif)</option>
           <option value="METALS" data-i18n="ui.catMetals">🥇 Logam Mulia (10: Gold / Silver / IDR / LME)</option>
           <option value="FOREX" data-i18n="ui.catForex">💱 Forex Mayor & Cross (28 Pair)</option>
           <option value="IDX" data-i18n="ui.catIdx">🇮🇩 Saham Indonesia IDX (30 Emiten)</option>
@@ -419,7 +422,7 @@
         <!-- Jumlah instrumen NYATA di katalog (angka lama dilebih-lebihkan): diisi ulang dari
              currentCatalog() setiap katalog dirender, jadi angkanya tidak mungkin
              menyimpang dari daftar yang benar-benar bisa dianalisis. -->
-        <span id="catalogTotalBadge" title="Jumlah instrumen aktif di katalog XStarZG" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.10);color:#7dd3fc;font-size:11.5px;font-weight:700;white-space:nowrap;">225 instrumen</span>
+        <span id="catalogTotalBadge" title="Jumlah instrumen aktif di katalog XStarZG" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid rgba(56,189,248,0.35);background:rgba(56,189,248,0.10);color:#7dd3fc;font-size:11.5px;font-weight:700;white-space:nowrap;">— instrumen</span>
       </div>
       <div class="tf-bar" id="timeframeBar">
         <button type="button" class="tf-btn" data-tf="M1">M1</button>
@@ -1030,7 +1033,7 @@
         <button type="button" id="btnCloseVipModal" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;">&times;</button>
       </div>
       <p id="vipModalReasonText" style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1;" data-i18n="ui.payReasonDefault">
-        Tingkatkan akun ke VIP Pro untuk membuka akses tanpa batas ke seluruh 225 instrumen dan 10 timeframe.
+        Tingkatkan akun ke VIP Pro untuk membuka akses tanpa batas ke seluruh instrumen dan 10 timeframe.
       </p>
       <div style="background:rgba(2,6,23,0.8);border:1px solid var(--border-subtle);border-radius:12px;padding:12px;margin-bottom:14px;font-size:12px;">
         <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
@@ -1111,7 +1114,7 @@
           </p>
           <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:10px;font-size:11.5px;color:#fde68a;margin-bottom:14px;text-align:left;" data-i18n="ui.tgVipLockNotice">
             💡 <strong>Status Akun Anda:</strong> FREE / Belum Berlangganan VIP.<br/>
-            Tingkatkan akun ke VIP Pro ($29 USDT / 30 Hari) untuk membuka seluruh 225 instrumen dan otomatis mengaktifkan bot notifikasi Telegram 24/7 di HP Anda.
+            Tingkatkan akun ke VIP Pro ($29 USDT / 30 Hari) untuk membuka seluruh instrumen dan otomatis mengaktifkan bot notifikasi Telegram 24/7 di HP Anda.
           </div>
           <button type="button" id="btnUpgradeToVipForTg" class="btn-primary-glow" style="width:100%;padding:11px;font-size:13px;" data-i18n="ui.tgBtnUpgrade">
             💎 Upgrade ke VIP Sekarang ($29 USDT)
@@ -1343,8 +1346,8 @@
 
   <!-- ================= PERINGATAN RISIKO PERMANEN (20 bahasa) ================= -->
   <div class="risk-disclaimer-bar" data-i18n="ui.eDisclaimer">⚠️ Bukan nasihat keuangan. Semua keputusan & hasil investasi/trading sepenuhnya tanggung jawabmu sendiri — jangan lupa money management (atur risiko per posisi & disiplin stop-loss).</div>
-  <script defer src="/app.js?v=b93ee255e7"></script>
-  <script type="module" src="/i18n/boot.js?v=2027.72"></script>
-  <script type="module" src="/js/push-client.js?v=2027.72"></script>
+  <script defer src="/app.js?v=b7800effe0"></script>
+  <script type="module" src="/i18n/boot.js?v=2027.73"></script>
+  <script type="module" src="/js/push-client.js?v=2027.73"></script>
 </body>
 </html>

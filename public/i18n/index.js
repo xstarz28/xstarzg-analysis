@@ -86,7 +86,7 @@ export async function setLanguage(langCode) {
     return activeDictionary;
   }
   try {
-    const mod = await import(`./locales/${currentLang}.js?v=2027.72`);
+    const mod = await import(`./locales/${currentLang}.js?v=2027.73`);
     activeDictionary = mod.default || {};
     dictionaryCache.set(currentLang, activeDictionary);
   } catch (_) {
@@ -119,10 +119,18 @@ export function t(keyPath, fallback = '') {
   }
   return fallback || keyPath;
 }
+/* Token {total} = jumlah instrumen nyata (kurasi + pair bursa) yang diisi
+   app.js. Tanpa substitusi ini, salinan pemasaran akan menampilkan "{total}"
+   apa adanya pada bahasa apa pun. */
+function expandTotal(str) {
+  if (typeof str !== 'string' || str.indexOf('{total}') === -1) return str;
+  const total = Number(window.__xsInstrumentTotal) || 225;
+  return str.replace(/\{total\}/g, String(total));
+}
 export function applyTranslationsToDOM() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
-    const val = t(key, '');
+    const val = expandTotal(t(key, ''));
     if (val && val !== key) {
       if (el.tagName === 'TITLE') {
         document.title = val;
@@ -133,11 +141,11 @@ export function applyTranslationsToDOM() {
   });
   // Round 6: dukungan placeholder & tooltip title (input search, email, kode owner dst.)
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
-    const val = t(el.getAttribute('data-i18n-ph'), '');
+    const val = expandTotal(t(el.getAttribute('data-i18n-ph'), ''));
     if (val) el.setAttribute('placeholder', val);
   });
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
-    const val = t(el.getAttribute('data-i18n-title'), '');
+    const val = expandTotal(t(el.getAttribute('data-i18n-title'), ''));
     if (val) el.setAttribute('title', val);
   });
 }

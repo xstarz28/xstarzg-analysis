@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.72';
+const ENGINE_VERSION = '2027.73';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -126,9 +126,14 @@ function saveHist(h) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); 
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
-  cexConcurrency: 4,
+  /* 8 permintaan paralel (dulu 4): beban weight Binance Vision per siklus tidak
+     berubah, hanya antreannya yang lebih pendek. */
+  cexConcurrency: 8,
   candleLimit: 300,
   dailyLimit: 160,
+  /* Candle D1 hanya berubah sekali sehari; disimpan 15 menit agar tidak diambil
+     ulang tiap siklus 15 detik (dulu D1 = separuh dari seluruh request scan). */
+  dailyCacheMs: 900000,
   dexCandleTtlMs: 300000,   // candle pool dipakai ulang 5 menit
   minScore: 62,             // PRO_MIN_SCORE engine
   minAgreement: 50,         // konsensus tangga TF minimal 50%
@@ -143,6 +148,7 @@ const state = {
   core: null,
   catalog: [],
   cexRows: new Map(),     // symbol -> row
+  cexDailyCache: new Map(),   // binanceSymbol -> { at, data } (candle D1)
   dexRows: new Map(),     // pool address -> row
   tradfi: null,
   seenEligible: new Set(),
@@ -175,18 +181,50 @@ const el = id => document.getElementById(id);
    katalog bawaan hanya 225 instrumen (75 crypto + 28 forex + 10 logam +
    16 komoditas + 96 saham). Bila daftar pair Binance tambahan termuat, angka di
    terminal ikut naik; di sini yang ditampilkan adalah ukuran katalog inti. */
-let CATALOG_TOTAL = 0;
+let CATALOG_TOTAL = 0;      // instrumen kurasi (yang benar-benar dipindai di sini)
+let CATALOG_EXTRA = 0;      // pair bursa tambahan (Binance, BingX, MEXC, OKX)
+const EXTRA_SYMBOLS = new Set();
 function renderCatalogTotal() {
   const node = el('pillUniverse');
   if (!node) return;
-  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (CATALOG_TOTAL || '—') + '</b> ' + tx('instrumen kurasi', 'curated instruments');
-  node.title = tx('Katalog inti screener (kurasi). Pair spot Binance dipindai langsung di tabel crypto, dan pair lain bisa dianalisis di terminal dengan mengetik simbolnya.',
-    'The screener core catalog (curated). Binance spot pairs are scanned directly in the crypto table, and any other pair can be analysed in the terminal by typing its symbol.');
+  const total = (CATALOG_TOTAL || 0) + (CATALOG_EXTRA || 0);
+  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (total || '—') + '</b> ' + tx('instrumen', 'instruments');
+  node.title = tx('Katalog lengkap: ' + (CATALOG_TOTAL || 0) + ' instrumen kurasi dipindai di tabel ini, plus ' + (CATALOG_EXTRA || 0) + ' pair bursa (Binance, BingX, MEXC, OKX) yang bisa dianalisis di terminal dengan mengetik simbolnya.',
+    'Full catalog: ' + (CATALOG_TOTAL || 0) + ' curated instruments scanned on this page, plus ' + (CATALOG_EXTRA || 0) + ' exchange pairs (Binance, BingX, MEXC, OKX) available in the terminal by typing the symbol.');
+}
+/* Pair bursa tambahan: dihitung dari sumber yang sama dengan terminal supaya
+   angka di beranda, bar instrumen, dan halaman ini tidak saling bertentangan. */
+function syncCatalogExtra() {
+  CATALOG_EXTRA = EXTRA_SYMBOLS.size;
+  renderCatalogTotal();
+}
+function loadCatalogExtra() {
+  fetch('/api/market/symbols', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => {
+      if (j && Array.isArray(j.symbols)) j.symbols.forEach(x => { if (x && x.s) EXTRA_SYMBOLS.add(x.s); });
+      syncCatalogExtra();
+    })
+    .catch(() => {});
+  fetch('https://data-api.binance.vision/api/v3/ticker/price', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(list => {
+      if (!Array.isArray(list)) return;
+      list.forEach(it => {
+        if (!it || !it.symbol || it.symbol.slice(-4) !== 'USDT') return;
+        const bs = String(it.symbol);
+        if (/UPUSDT$|DOWNUSDT$|BEAR|BULL/.test(bs)) return;
+        EXTRA_SYMBOLS.add(bs.slice(0, -4) + '/USDT');
+      });
+      syncCatalogExtra();
+    })
+    .catch(() => {});
 }
 renderCatalogTotal();
 import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
   CATALOG_TOTAL = Array.isArray(m.DEFAULT_INSTRUMENTS) ? m.DEFAULT_INSTRUMENTS.length : 0;
   renderCatalogTotal();
+  loadCatalogExtra();
 }).catch(() => {});
 
 /* Mode longgar (opsional): tampilkan kandidat yang skornya mendekati ambang
@@ -356,12 +394,21 @@ function scanCryptoOnce() {
   setLive('Crypto CEX: memindai…', 'busy');
 
   const crypto = state.catalog.filter(i => i.assetClass === 'CRYPTO' && i.binanceSymbol);
-  return mapLimit(crypto, CFG.cexConcurrency, inst => Promise.all([
-    binanceKlines(inst.binanceSymbol, '1h', CFG.candleLimit),
-    // D1 native supaya tier makro (1D-4H) benar-benar terbaca, bukan hasil resample
-    // dari H1 yang hanya menyisakan ~12 bar.
-    binanceKlines(inst.binanceSymbol, '1d', CFG.dailyLimit).catch(() => null)
-  ]).then(([candles, daily]) => {
+  const scanAt = Date.now();
+  return mapLimit(crypto, CFG.cexConcurrency, inst => {
+    // D1 native supaya tier makro (1D-4H) benar-benar terbaca, bukan hasil
+    // resample dari H1 yang hanya menyisakan ~12 bar. Diambil sekali lalu
+    // dipakai ulang (lihat CFG.dailyCacheMs).
+    const cachedDaily = state.cexDailyCache.get(inst.binanceSymbol);
+    const dailyPromise = (cachedDaily && (scanAt - cachedDaily.at) < CFG.dailyCacheMs)
+      ? Promise.resolve(cachedDaily.data)
+      : binanceKlines(inst.binanceSymbol, '1d', CFG.dailyLimit)
+        .then(d => { state.cexDailyCache.set(inst.binanceSymbol, { at: Date.now(), data: d }); return d; })
+        .catch(() => null);
+    return Promise.all([
+      binanceKlines(inst.binanceSymbol, '1h', CFG.candleLimit),
+      dailyPromise
+    ]).then(([candles, daily]) => {
     const parsed = analyze(inst.symbol, 'H1', candles, daily && daily.length >= 40 ? { D1: daily } : null);
     if (!parsed) throw new Error('engine tanpa skor');
     const a = parsed.analysis;
@@ -392,9 +439,10 @@ function scanCryptoOnce() {
       source: 'Binance Vision H1',
       at: Date.now()
     };
-    row.pass = cexEligible(row);
-    return row;
-  })).then(results => {
+      row.pass = cexEligible(row);
+      return row;
+    });
+  }).then(results => {
     const rows = new Map();
     let failed = 0;
     results.forEach(r => {
@@ -423,7 +471,7 @@ function scanCryptoOnce() {
 /* Cek trigger M5 untuk baris yang lolos gate H1 (maks 12 teratas, 3 paralel). */
 function enrichTriggers(rows) {
   const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
-  return mapLimit(candidates, 3, row => {
+  return mapLimit(candidates, 4, row => {
     const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
     return binanceKlines(bs, '5m', 300).then(candles => {
       const stack = (row.h1Candles && row.h1Candles.length >= 40)
