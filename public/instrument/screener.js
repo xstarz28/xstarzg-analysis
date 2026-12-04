@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.58';
+const ENGINE_VERSION = '2027.59';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -944,22 +944,31 @@ function renderCex() {
     : tx('menunggu scan pertama…', 'waiting for the first scan…');
   el('pillCex').innerHTML = `Crypto CEX: <b>${passRows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
 
-  if (!rows.length && !gone.length) {
+  if (!rows.length) {
+    /* Tabel live kosong: sembunyikan tabelnya. Riwayat 24 jam punya bagiannya
+       sendiri di bawah, jadi halaman tetap pendek dan kosongnya tidak
+       menyembunyikan level lama yang masih dilacak. */
     el('tableCex').hidden = true;
     el('stateCex').hidden = false;
     el('stateCex').className = 'empty';
     el('stateCex').textContent = all.length
       ? tx(`Belum ada crypto yang lolos gate: skor ≥ ${CFG.minScore}, tanpa veto, konsensus TF ≥ ${CFG.minAgreement}%.`,
         `No crypto passes the gate yet: score ≥ ${CFG.minScore}, no veto, TF consensus ≥ ${CFG.minAgreement}%.`)
+        + (gone.length ? tx(` ${gone.length} level lama ada di riwayat 24 jam di bawah.`, ` ${gone.length} older levels are in the 24-hour history below.`) : '')
       : (state.catalogError
         ? tx('Katalog instrumen tidak bisa dimuat (sesi/izin ditolak atau koneksi gagal), jadi daftar crypto belum bisa dipindai. Muat ulang halaman setelah masuk ulang.',
           'The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.')
         : tx('Menunggu scan crypto…', 'Waiting for the crypto scan…'));
+  } else {
+    el('stateCex').hidden = true;
+    el('tableCex').hidden = false;
+  }
+  if (!rows.length && !gone.length) {
+    el('cexHist').hidden = true;
+    el('rowsCexHist').textContent = '';
     state.lastSig.cex = 'empty';
     return;
   }
-  el('stateCex').hidden = true;
-  el('tableCex').hidden = false;
 
   /* Kunci anti-jitter: kalau isi tabel sama dengan yang sudah tergambar, DOM
      tidak disentuh sama sekali. Sebelumnya tiap siklus memanggil
@@ -974,6 +983,17 @@ function renderCex() {
   state.lastSig.cex = sig;
   const scrollY = window.scrollY;
   body.textContent = '';
+  /* Baris yang keluar daftar pindah ke bagian lipat sendiri di bawah tabel:
+     level yang sudah berlalu tidak boleh memperpanjang daftar live. */
+  const histBody = el('rowsCexHist');
+  const histBox = el('cexHist');
+  histBody.textContent = '';
+  histBox.hidden = !gone.length;
+  if (!gone.length) histBox.open = false;
+  el('cexHistSum').textContent = gone.length
+    ? tx(`Riwayat 24 jam — ${gone.length} level keluar daftar (klik untuk buka)`,
+      `24-hour history — ${gone.length} levels left the list (click to open)`)
+    : '';
 
   rows.forEach((row, i) => {
     const tr = document.createElement('tr');
@@ -1032,6 +1052,9 @@ function renderCex() {
 
     tr.appendChild(dirCell({ direction: h.dir || 'NEUTRAL' }));
     tr.appendChild(scoreCell({ score: h.score, tier: h.tier, assetClass: 'CRYPTO', timeframe: h.timeframe || 'H1' }));
+    /* Pengisi kolom Tangga TF: baris riwayat tidak punya tangga TF lagi, tetapi
+       tanpa sel ini kolom rencana bergeser satu kolom ke kiri. */
+    tr.appendChild(cell('—', 'num', colLabel('Tangga TF + trigger M5', 'TF ladder + M5 trigger')));
     tr.appendChild(cell('—', 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell('—', 'num', 'Δ'));
 
@@ -1055,7 +1078,7 @@ function renderCex() {
         : '');
     td.appendChild(detailLink(h.symbol));
     tr.appendChild(td);
-    body.appendChild(tr);
+    histBody.appendChild(tr);
   });
   if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
 }

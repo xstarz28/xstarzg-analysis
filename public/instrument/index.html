@@ -52,6 +52,14 @@
   .card-head h2 { margin: 0; font-size: 14.5px; letter-spacing: .2px; }
   .card-head h2 small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
   .card-head .meta { font-size: 11.5px; color: var(--muted); }
+  /* Riwayat 24 jam: lipat sendiri supaya tabel live tetap pendek. */
+  .hist { border-top: 1px solid var(--line); }
+  .hist[hidden] { display: none; }
+  .hist summary { cursor: pointer; padding: 11px 14px; font-size: 12px; color: var(--muted); list-style: none; }
+  .hist summary::-webkit-details-marker { display: none; }
+  .hist summary::before { content: "▸ "; }
+  .hist[open] summary::before { content: "▾ "; }
+  .hist table { font-size: 12.5px; }
   .dex h2 { color: #c4b5fd; }
   .tradfi h2 { color: #cbd5e1; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -149,7 +157,7 @@
 
   <section class="card vip-only">
     <div class="card-head">
-      <h2>Crypto CEX — live <small data-en="Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints SET AN ALARM AT the entry level when the trigger is ready — that is radar, not an order; its link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. A level that was shown and then left the list stays visible for 24 hours as CANCELLED with its reason, its levels, and whether that level was never reached, was reached, hit SL, or hit TP1. Place the order only when the terminal shows M5 ready.">Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG ALARM DI level entry saat trigger siap — itu radar, bukan order; tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Level yang sudah tayang lalu keluar daftar tetap tampil 24 jam sebagai DIBATALKAN beserta alasannya, levelnya, dan apakah level itu belum tersentuh, sudah tersentuh, kena SL, atau kena TP1. Order hanya dipasang bila terminal menunjukkan M5 siap.</small></h2>
+      <h2>Crypto CEX — live <small data-en="Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints SET AN ALARM AT the entry level when the trigger is ready — that is radar, not an order; its link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. A level that was shown and then left the list moves to the 24-hour history section below the table as CANCELLED with its reason, its levels, and whether that level was never reached, was reached, hit SL, or hit TP1 — so the live table stays short. Place the order only when the terminal shows M5 ready.">Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG ALARM DI level entry saat trigger siap — itu radar, bukan order; tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Level yang sudah tayang lalu keluar daftar pindah ke bagian Riwayat 24 jam di bawah tabel sebagai DIBATALKAN beserta alasannya, levelnya, dan apakah level itu belum tersentuh, sudah tersentuh, kena SL, atau kena TP1 — supaya tabel live tetap pendek. Order hanya dipasang bila terminal menunjukkan M5 siap.</small></h2>
       <div class="meta" id="cexMeta">menunggu scan pertama…</div>
       <label id="cexLooseWrap" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#94a3b8;cursor:pointer;margin-top:6px;">
         <input type="checkbox" id="chkCexLoose" style="accent-color:#fbbf24;">
@@ -165,6 +173,18 @@
       </thead>
       <tbody id="rowsCex"></tbody>
     </table>
+    <details class="hist" id="cexHist" hidden>
+      <summary id="cexHistSum">Riwayat 24 jam — level yang keluar daftar</summary>
+      <table id="tableCexHist">
+        <thead>
+          <tr>
+            <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th><th>Tangga TF + trigger M5</th>
+            <th class="num">Harga</th><th class="num">Δ</th><th>Aksi order &amp; level</th>
+          </tr>
+        </thead>
+        <tbody id="rowsCexHist"></tbody>
+      </table>
+    </details>
     <div class="empty" id="stateCex">Menunggu scan crypto…</div>
   </section>
 
@@ -213,6 +233,6 @@
     langsung ke sumber publik — tidak ada <code>/api/*</code>, jadi 0 kuota Functions. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=c171f196ac"></script>
+<script type="module" src="/instrument/screener.js?v=4e5aca1d83"></script>
 </body>
 </html>
