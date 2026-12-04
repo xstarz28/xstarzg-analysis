@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.63';
+const ENGINE_VERSION = '2027.64';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -31,6 +31,9 @@ const XS_LANG = (() => {
   return String(nav).toLowerCase().startsWith('id') ? 'id' : 'en';
 })();
 const IS_ID = XS_LANG === 'id';
+/* Atribut lang di <html> ikut bahasa yang benar-benar dipakai halaman; dulu tetap
+   "id" walau isinya Inggris (salah untuk pembaca layar dan penerjemah otomatis). */
+try { document.documentElement.setAttribute('lang', XS_LANG); } catch (e) {}
 function tx(id, en) { return IS_ID ? id : en; }
 /* Angka & label kolom juga ikut bahasa halaman: dulu format id-ID dan label
    "Skor/Likuiditas/Umur" tetap tampil di browser berbahasa Inggris. */
