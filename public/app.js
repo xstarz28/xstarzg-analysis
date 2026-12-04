@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.64';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.65';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.64';
+      s.src = '/js/engine-boot.js?v=2027.65';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.64';
+    bootScript.src = '/js/engine-boot.js?v=2027.65';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3125,6 +3125,16 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       wr: num(lk.winRate || (a.backtest && a.backtest.winRate), 0).toFixed(1),
       now: num(a.confluenceScore, 0).toFixed(0)
     });
+    /* Waktu terbit ditulis tanpa kata tambahan supaya tidak perlu diterjemahkan
+       ke 20 bahasa, tetapi tetap menjawab "88 itu dari kapan". */
+    var lockAtMs = Number(lk.issuedAt || lk.created || 0);
+    if (lockAtMs > 0) {
+      try {
+        html += ' · ' + new Date(lockAtMs).toLocaleString(undefined, {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+      } catch (e) {}
+    }
     bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.40)'; color = '#fde68a';
   } else if (a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels && !(isSpot && a.direction !== 'LONG')) {
     isOrder = true;
@@ -6950,8 +6960,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.64',
-        badge: '/assets/favicon.svg?v=2027.64',
+        icon: '/assets/favicon.svg?v=2027.65',
+        badge: '/assets/favicon.svg?v=2027.65',
         requireInteraction: true
       });
       n.onclick = function () {

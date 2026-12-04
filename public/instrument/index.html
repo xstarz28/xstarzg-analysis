@@ -190,7 +190,7 @@
 
   <section class="card dex vip-only">
     <div class="card-head">
-      <h2>Meme coin DEX — live <small data-en="GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score. The token name links to the pool on GeckoTerminal; the Why it passed column prints the measured gate values, and a <b>LIQ</b> score is pool health (liquidity/volume/buy pressure) — not an entry level.">GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine. Nama token menaut ke pool aslinya di GeckoTerminal; kolom Kenapa lolos menulis nilai gate yang benar-benar diukur, dan skor <b>LIQ</b> adalah skor kesehatan pool (likuiditas/volume/tekanan beli) — bukan level entry.</small></h2>
+      <h2>Meme coin DEX — live <small data-en="GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score. The token name links to the pool on GeckoTerminal; the Why it passed column prints the measured gate values, and a <b>LIQ</b> score is pool health (liquidity/volume/buy pressure) — not an entry level.">GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine. Nama token menaut ke pool aslinya di GeckoTerminal; kolom Kenapa lolos menulis nilai gate yang benar-benar diukur, dan skor <b>LIQ</b> adalah skor kesehatan pool (liquidity/volume/buy pressure) — bukan level entry.</small></h2>
       <div class="meta" id="dexMeta">menunggu scan pertama…</div>
     </div>
     <table id="tableDex" hidden>
@@ -219,6 +219,18 @@
       </thead>
       <tbody id="rowsTradfi"></tbody>
     </table>
+    <details class="hist" id="tradfiHist" hidden>
+      <summary id="tradfiHistSum">Riwayat 24 jam — instrumen yang keluar daftar</summary>
+      <table id="tableTradfiHist">
+        <thead>
+          <tr>
+            <th>#</th><th>Instrumen</th><th>Arah</th><th>Skor</th>
+            <th class="num">Harga</th><th class="num">Δ</th><th>Aksi order &amp; level</th>
+          </tr>
+        </thead>
+        <tbody id="rowsTradfiHist"></tbody>
+      </table>
+    </details>
     <div class="empty" id="stateTradfi">Memuat snapshot TradFi…</div>
   </section>
 
@@ -234,6 +246,6 @@
     Rekam jejak level yang sudah ditutup bisa diperiksa di <a href="/journal/">jurnal publik</a>. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=eb3947f147"></script>
+<script type="module" src="/instrument/screener.js?v=408bce9f69"></script>
 </body>
 </html>

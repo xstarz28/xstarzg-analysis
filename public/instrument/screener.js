@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.64';
+const ENGINE_VERSION = '2027.65';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -1263,6 +1263,24 @@ function renderTradFi() {
     + (gone.length ? tx(` • ${gone.length} keluar daftar (riwayat 24 jam)`, ` • ${gone.length} left the list (24-hour history)`) : '');
   el('pillTradfi').innerHTML = `TradFi: <b>${snap.passed}</b> ${tx('lolos', 'passed')}`;
 
+  /* Tabel live hanya berisi instrumen yang LOLOS snapshot SEKARANG. Baris yang
+     sudah keluar daftar tidak lagi memperpanjang tabel ini — semuanya pindah ke
+     bagian riwayat 24 jam di bawah (sama seperti CEX), supaya daftar live bersih
+     untuk crypto, forex, saham, dan komoditas. */
+  const histBodyT = el('rowsTradfiHist');
+  const histBoxT = el('tradfiHist');
+  if (histBodyT) histBodyT.textContent = '';
+  if (histBoxT) {
+    histBoxT.hidden = !gone.length;
+    if (!gone.length) histBoxT.open = false;
+  }
+  if (el('tradfiHistSum')) {
+    el('tradfiHistSum').textContent = gone.length
+      ? tx(`Riwayat 24 jam — ${gone.length} instrumen keluar daftar (klik untuk buka)`,
+        `24-hour history — ${gone.length} instruments left the list (click to open)`)
+      : '';
+  }
+
   if (!rows.length && !gone.length) {
     el('tableTradfi').hidden = true;
     el('stateTradfi').hidden = false;
@@ -1270,8 +1288,16 @@ function renderTradFi() {
       `No TradFi instrument passed a score ≥ ${snap.thresholds.applied} in the last snapshot.`);
     return;
   }
-  el('stateTradfi').hidden = true;
-  el('tableTradfi').hidden = false;
+  if (rows.length) {
+    el('stateTradfi').hidden = true;
+    el('tableTradfi').hidden = false;
+  } else {
+    el('tableTradfi').hidden = true;
+    el('stateTradfi').hidden = false;
+    el('stateTradfi').textContent = tx(`Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`,
+      `No TradFi instrument passed a score ≥ ${snap.thresholds.applied} in the last snapshot.`)
+      + tx(` ${gone.length} instrumen lama ada di riwayat 24 jam di bawah.`, ` ${gone.length} older instruments are in the 24-hour history below.`);
+  }
 
   rows.forEach((row, i) => {
     const tr = document.createElement('tr');
@@ -1337,7 +1363,7 @@ function renderTradFi() {
       '<span class="sub">' + tx('riwayat 24 jam — tidak lagi memenuhi gate snapshot', '24-hour history — no longer meets the snapshot gate') + '</span>';
     td.appendChild(detailLink(h.symbol));
     tr.appendChild(td);
-    body.appendChild(tr);
+    if (histBodyT) histBodyT.appendChild(tr);
   });
 }
 
