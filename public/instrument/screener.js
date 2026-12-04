@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.76';
+const ENGINE_VERSION = '2027.77';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -201,15 +201,17 @@ function syncCatalogExtra() {
   renderCatalogTotal();
 }
 function loadCatalogExtra() {
-  fetch('/api/market/symbols', { cache: 'no-store' })
-    .then(r => (r.ok ? r.json() : null))
-    .then(j => {
-      if (j && Array.isArray(j.symbols)) j.symbols.forEach(x => { if (x && x.s) EXTRA_SYMBOLS.add(x.s); });
+  /* Modul yang sama dengan terminal: kurasi + /api/market/symbols + ticker
+     Binance, digabung tanpa duplikasi. Angka katalog di dua halaman jadi sama. */
+  const curated = Array.from(EXTRA_SYMBOLS);
+  import('/js/shared/symbol-universe.js?v=' + ENGINE_VERSION)
+    .then(mod => mod.loadSymbolUniverse(curated))
+    .then(universe => {
+      EXTRA_SYMBOLS.clear();
+      universe.forEach(item => EXTRA_SYMBOLS.add(item.symbol));
       syncCatalogExtra();
     })
     .catch(() => {});
-  /* Binance tidak diambil terpisah lagi: /api/market/symbols sudah memuatnya,
-     jadi terminal dan halaman ini menghitung daftar yang sama persis. */
 }
 renderCatalogTotal();
 import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {

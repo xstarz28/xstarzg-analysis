@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.76';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.77';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.76';
+      s.src = '/js/engine-boot.js?v=2027.77';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.76';
+    bootScript.src = '/js/engine-boot.js?v=2027.77';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1171,29 +1171,47 @@ function updateLandingCounts() {
    membuat pair yang tidak listed di Binance — mis. NAORIS/USDT di BingX — tidak
    pernah muncul di pencarian, padahal mesin analisis sudah mengambil candle dari
    bursa tersebut. Didaftarkan sebagai instrumen dinamis, sama seperti Binance. */
+function assetVersionParam() {
+  try {
+    var tag = document.querySelector('script[src*="/app.js?v="]');
+    var m = tag && String(tag.getAttribute('src')).match(/[?&]v=([^&]+)/);
+    return m ? '?v=' + m[1] : '';
+  } catch (e) { return ''; }
+}
+/* Daftar simbol dari SATU modul bersama (js/shared/symbol-universe.js).
+   Modul itu dipakai juga oleh halaman screener, jadi jumlah katalog di kedua
+   halaman dihitung dengan rumus yang sama — dulu keduanya punya logika sendiri
+   sehingga 3976 vs 3955. */
 function loadMultiExchangePairs() {
   try {
-    fetch('/api/market/symbols').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !Array.isArray(j.symbols) || !QC || !QC.registerDynamicInstrument) return;
-      var added = 0;
-      for (var i = 0; i < j.symbols.length; i++) {
-        var it = j.symbols[i];
-        if (!it || !it.s) continue;
-        var base = String(it.s).split('/')[0];
-        var venues = String(it.ex || '').replace(/,/g, ' · ');
-        QC.registerDynamicInstrument({
-          symbol: it.s, name: base + (venues ? ' — ' + venues : ' Crypto'),
-          assetClass: 'crypto', provider: 'multi', providerSymbol: String(it.s).replace('/', ''),
-          isRealtime: true, delayMinutes: 0, basePrice: 1, cotCategory: 'CME_CRYPTO',
-          isDynamic: true
+    var curated = ((QC && QC.DEFAULT_INSTRUMENTS) || []).map(function (i) { return i && i.symbol; });
+    window.__xsUniversePromise = import('/js/shared/symbol-universe.js' + assetVersionParam())
+      .then(function (mod) {
+        if (!mod || typeof mod.loadSymbolUniverse !== 'function') return 0;
+        return mod.loadSymbolUniverse(curated).then(function (universe) {
+          if (!QC || !QC.registerDynamicInstrument) return 0;
+          var added = 0;
+          universe.forEach(function (item) {
+            var sym = String(item.symbol || '');
+            if (!sym) return;
+            var base = sym.split('/')[0];
+            var venues = (item.venues || []).join(' · ');
+            QC.registerDynamicInstrument({
+              symbol: sym, name: base + (venues ? ' — ' + venues : ' Crypto'),
+              assetClass: 'crypto', provider: 'multi', providerSymbol: sym.replace('/', ''),
+              isRealtime: true, delayMinutes: 0, basePrice: 1, cotCategory: 'CME_CRYPTO',
+              isDynamic: true
+            });
+            added++;
+          });
+          if (added > 0) {
+            renderInstrumentCatalog();
+            try { updateLandingCounts(); } catch (e) {}
+          }
+          return universe.size;
         });
-        added++;
-      }
-      if (added > 0) {
-        renderInstrumentCatalog();
-        try { updateLandingCounts(); } catch (e) {}
-      }
-    }).catch(function () {});
+      })
+      .catch(function () { return 0; });
   } catch (e) {}
 }
 function lazyLoadCryptoPairs() {
@@ -7054,8 +7072,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.76',
-        badge: '/assets/favicon.svg?v=2027.76',
+        icon: '/assets/favicon.svg?v=2027.77',
+        badge: '/assets/favicon.svg?v=2027.77',
         requireInteraction: true
       });
       n.onclick = function () {

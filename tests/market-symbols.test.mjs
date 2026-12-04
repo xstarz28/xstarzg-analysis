@@ -67,8 +67,13 @@ test('endpoint baru tersedia di jalur Functions', () => {
 
 test('klien memuat daftar multi-bursa saat startup', () => {
   const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
-  assert.ok(app.includes("fetch('/api/market/symbols')"));
+  assert.ok(app.includes('/js/shared/symbol-universe.js'));
+  assert.ok(app.includes('loadSymbolUniverse'));
   assert.ok(app.includes('function loadMultiExchangePairs()'));
+  const uni = fs.readFileSync(path.join(process.cwd(), 'public/js/shared/symbol-universe.js'), 'utf8');
+  assert.ok(/\/api\/market\/symbols/.test(uni) && /ticker\/price/.test(uni));
+  const scr2 = fs.readFileSync(path.join(process.cwd(), 'public/instrument/screener.js'), 'utf8');
+  assert.ok(/symbol-universe\.js/.test(scr2), 'screener memakai modul yang sama');
   assert.ok(/function lazyLoadCryptoPairs\(\) \{[\s\S]*loadMultiExchangePairs\(\);/.test(app), 'dipanggil dari lazyLoadCryptoPairs');
   assert.ok(app.includes('Binance, BingX, MEXC & OKX'));
 });
