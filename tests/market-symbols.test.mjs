@@ -11,10 +11,8 @@ import * as QC_MOD from '../public/js/shared/quant-core.js';
 
 let passed = 0;
 let failed = 0;
-function test(name, fn) {
-  try { fn(); console.log(`  ✅ PASS: ${name}`); passed++; }
-  catch (err) { console.error(`  ❌ FAIL: ${name}\n`, err.message); failed++; }
-}
+const QUEUE = [];
+function test(name, fn) { QUEUE.push({ name, fn }); }
 
 const { parseBingxSpot, parseBingxPerp, parseMexc, parseOkx, buildUniverse, cleanBase } = __testHooks;
 
@@ -130,6 +128,49 @@ test('pendaftaran 3.000+ instrumen dinamis memakai indeks (tidak freeze)', () =>
   QC.registerDynamicInstrument({ symbol: 'T0/USDT', name: 'dup', assetClass: 'crypto', provider: 'multi' });
   assert.strictEqual(QC.DEFAULT_INSTRUMENTS.length, before + 3000);
 });
+
+test('daftar simbol di-cache 30 menit agar tidak boros request Cloudflare', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  let calls = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls++;
+    const body = String(url).includes('/api/market/symbols')
+      ? { ok: true, symbols: [{ s: 'BTC/USDT', ex: 'BINGX_SPOT' }] }
+      : [{ symbol: 'ETHUSDT', price: '3000' }];
+    return { ok: true, json: async () => body };
+  };
+  try {
+    const uni = await import('../public/js/shared/symbol-universe.js');
+    const first = await uni.loadSymbolUniverse(['XAU/USD']);
+    const afterFirst = calls;
+    const second = await uni.loadSymbolUniverse(['XAU/USD']);
+    assert.ok(first.has('ETH/USDT') && first.has('BTC/USDT') && first.has('XAU/USD'));
+    assert.ok(second.has('ETH/USDT'), 'cache harus tetap berisi pair bursa');
+    assert.strictEqual(afterFirst, 2, 'pemuatan pertama memanggil dua sumber');
+    assert.strictEqual(calls, afterFirst, 'pemuatan kedua tidak boleh memanggil jaringan');
+    assert.strictEqual(first.size, second.size);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete globalThis.localStorage;
+  }
+});
+
+test('tautan bot Telegram memakai domain produk yang benar', () => {
+  const src = fs.readFileSync(path.join(process.cwd(), 'functions/api/notify/telegram-webhook.js'), 'utf8');
+  assert.ok(!/xstarzg\.com/.test(src), 'jangan kirim pengguna ke domain yang tidak ada');
+  assert.ok(/xstarzganalysis\.pages\.dev/.test(src));
+});
+
+for (const item of QUEUE) {
+  try { await item.fn(); console.log(`  ✅ PASS: ${item.name}`); passed++; }
+  catch (err) { console.error(`  ❌ FAIL: ${item.name}\n`, err.message); failed++; }
+}
 
 console.log(`\nMARKET SYMBOLS SUITE: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

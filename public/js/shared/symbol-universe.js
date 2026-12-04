@@ -40,9 +40,37 @@ export function filterBinanceTickers(list) {
   return out;
 }
 
+/* Cache 30 menit di localStorage: daftar pair tidak berubah tiap detik, dan
+   setiap halaman yang dibuka ulang tidak perlu memanggil Functions lagi. Selain
+   menghemat kuota Cloudflare, kedua halaman membaca snapshot yang sama sehingga
+   angkanya konsisten. */
+const CACHE_KEY = 'xstarzg_symbol_universe_v1';
+const CACHE_TTL_MS = 30 * 60 * 1000;
+
+function readCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (!raw || !Array.isArray(raw.rows) || !(Date.now() - Number(raw.at || 0) < CACHE_TTL_MS)) return null;
+    const map = new Map();
+    raw.rows.forEach((row) => {
+      if (!row || !row[0]) return;
+      map.set(String(row[0]).toUpperCase(), { symbol: String(row[0]).toUpperCase(), venues: Array.isArray(row[1]) ? row[1] : [] });
+    });
+    return map.size ? map : null;
+  } catch (e) { return null; }
+}
+
+function writeCache(map) {
+  try {
+    const rows = [];
+    map.forEach((v) => rows.push([v.symbol, v.venues]));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows }));
+  } catch (e) {}
+}
+
 /* Gabungkan kurasi + endpoint bursa + Binance menjadi satu Map
    symbol → { symbol, venues } supaya tidak ada pair yang dihitung dua kali. */
-export async function loadSymbolUniverse(curatedSymbols) {
+export async function loadSymbolUniverse(curatedSymbols, options) {
   const map = new Map();
   const add = (symbol, venue) => {
     const sym = String(symbol || '').toUpperCase();
@@ -51,6 +79,14 @@ export async function loadSymbolUniverse(curatedSymbols) {
     if (!cur) map.set(sym, { symbol: sym, venues: venue ? [venue] : [] });
     else if (venue && cur.venues.indexOf(venue) === -1) cur.venues.push(venue);
   };
+
+  const force = !!(options && options.force);
+  const cached = force ? null : readCache();
+  if (cached) {
+    cached.forEach((v, k) => map.set(k, v));
+    (Array.isArray(curatedSymbols) ? curatedSymbols : []).forEach((s) => add(s, null));
+    return map;
+  }
 
   (Array.isArray(curatedSymbols) ? curatedSymbols : []).forEach((s) => add(s, null));
 
@@ -74,5 +110,6 @@ export async function loadSymbolUniverse(curatedSymbols) {
   ];
 
   await Promise.all(requests);
+  if (map.size) writeCache(map);
   return map;
 }

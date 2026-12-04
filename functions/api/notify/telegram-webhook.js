@@ -34,7 +34,7 @@ const BOT_TEXT = {
     notVip: (p) => `⛔ <b>AKSES DITOLAK — KHUSUS MEMBER VIP XSTARZG</b>\n\n` +
       `Email <code>${p.email}</code> belum memiliki paket <b>Member VIP yang sudah berlangganan</b> aktif di sistem XStarZG.\n\n` +
       `👉 <b>Langkah untuk Mengaktifkan:</b>\n` +
-      `1. Buka website: https://xstarzg.com\n` +
+      `1. Buka website: https://xstarzganalysis.pages.dev\n` +
       `2. Upgrade akun Anda ke <b>VIP Pro ($29 USDT / 30 Hari)</b>\n` +
       `3. Setelah transaksi selesai, bot akan otomatis langsung aktif untuk akun Anda!`,
     active: (p) => `👑 <b>XSTARZG VIP SENTINEL BOT (AKTIF)</b>\n\n` +
@@ -45,7 +45,7 @@ const BOT_TEXT = {
       `💡 <b>Sudah Berlangganan VIP di Website?</b>\n` +
       `Cukup <b>balas dan ketikkan alamat email akun XStarZG Anda</b> ke bot ini (contoh: <code>nama@gmail.com</code>). Bot akan langsung memverifikasi status Anda dalam 1 detik!\n\n` +
       `👉 <b>Belum Berlangganan?</b>\n` +
-      `Buka https://xstarzg.com dan upgrade ke VIP Pro ($29 USDT) untuk membuka bot ini.`
+      `Buka https://xstarzganalysis.pages.dev dan upgrade ke VIP Pro ($29 USDT) untuk membuka bot ini.`
   },
   en: {
     verified: (p) => `👑 <b>SUCCESS! YOUR TELEGRAM ACCOUNT IS VERIFIED</b>\n\n` +
@@ -62,7 +62,7 @@ const BOT_TEXT = {
     notVip: (p) => `⛔ <b>ACCESS DENIED — XSTARZG VIP MEMBERS ONLY</b>\n\n` +
       `Email <code>${p.email}</code> has no <b>active paid VIP membership</b> in the XStarZG system.\n\n` +
       `👉 <b>How to activate:</b>\n` +
-      `1. Open the website: https://xstarzg.com\n` +
+      `1. Open the website: https://xstarzganalysis.pages.dev\n` +
       `2. Upgrade your account to <b>VIP Pro ($29 USDT / 30 days)</b>\n` +
       `3. Once the payment settles, the bot activates for your account automatically!`,
     active: (p) => `👑 <b>XSTARZG VIP SENTINEL BOT (ACTIVE)</b>\n\n` +
@@ -73,7 +73,7 @@ const BOT_TEXT = {
       `💡 <b>Already a VIP on the website?</b>\n` +
       `Just <b>reply with the email address of your XStarZG account</b> (example: <code>name@gmail.com</code>). The bot verifies your status in one second!\n\n` +
       `👉 <b>Not subscribed yet?</b>\n` +
-      `Open https://xstarzg.com and upgrade to VIP Pro ($29 USDT) to unlock this bot.`
+      `Open https://xstarzganalysis.pages.dev and upgrade to VIP Pro ($29 USDT) to unlock this bot.`
   }
 };
 
