@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.70';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.71';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.70';
+      s.src = '/js/engine-boot.js?v=2027.71';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.70';
+    bootScript.src = '/js/engine-boot.js?v=2027.71';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -7039,8 +7039,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.70',
-        badge: '/assets/favicon.svg?v=2027.70',
+        icon: '/assets/favicon.svg?v=2027.71',
+        badge: '/assets/favicon.svg?v=2027.71',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -9212,9 +9212,22 @@ function bindUiEvents() {
       }
     }
   });
+  /* Muat katalog lengkap saat halaman siap, tanpa menunggu dropdown diubah. */
+  try {
+    if (QC && QC.registerDynamicInstrument) lazyLoadCryptoPairs();
+    else window.addEventListener('xs-engine-booted', function () {
+      if (QC && QC.registerDynamicInstrument) lazyLoadCryptoPairs();
+    }, { once: true });
+  } catch (e) {}
   var searchInp = $id('inpSearchAsset');
   if (searchInp) {
-    searchInp.addEventListener('input', function () { renderInstrumentCatalog(searchInp.value); });
+    searchInp.addEventListener('input', function () {
+      /* Dulu daftar pair dinamis hanya dimuat saat dropdown kategori diubah ke
+         CRYPTO. Akibatnya mengetik "NAORIS/USDT" pada katalog 225 tidak
+         menemukan apa pun. Muat daftar lengkap begitu pengguna mulai mencari. */
+      if (QC && QC.registerDynamicInstrument) lazyLoadCryptoPairs();
+      renderInstrumentCatalog(searchInp.value);
+    });
     searchInp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         var first = ($id('selInstrument') || {}).querySelector ? $id('selInstrument').querySelector('option') : null;

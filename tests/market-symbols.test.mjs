@@ -72,5 +72,11 @@ test('klien memuat daftar multi-bursa saat startup', () => {
   assert.ok(app.includes('Binance, BingX, MEXC & OKX'));
 });
 
+test('daftar lengkap dimuat saat halaman siap dan saat pengguna mengetik', () => {
+  const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.ok(/searchInp\.addEventListener\('input', function \(\) \{[\s\S]{0,400}?lazyLoadCryptoPairs\(\);/.test(app), 'input pencarian memicu pemuatan');
+  assert.ok(/xs-engine-booted[\s\S]{0,200}?lazyLoadCryptoPairs\(\);/.test(app), 'boot engine memicu pemuatan');
+});
+
 console.log(`\nMARKET SYMBOLS SUITE: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
