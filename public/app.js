@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.69';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.70';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.69';
+      s.src = '/js/engine-boot.js?v=2027.70';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.69';
+    bootScript.src = '/js/engine-boot.js?v=2027.70';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -1121,8 +1121,8 @@ function universeNoteText(c) {
     : c.total + ' curated instruments (' + c.crypto + ' crypto) — any other pair can be searched by symbol, e.g. WIF/USDT or HYPE/USDT.';
   if (dyn > 0) {
     txt += isId
-      ? ' ' + dyn + ' pair spot Binance sudah terdaftar dari pencarian live.'
-      : ' ' + dyn + ' Binance spot pairs are already registered from live search.';
+      ? ' ' + dyn + ' pair dari Binance, BingX, MEXC & OKX sudah terdaftar lewat pencarian live.'
+      : ' ' + dyn + ' pairs from Binance, BingX, MEXC & OKX are already registered from live search.';
   }
   return txt;
 }
@@ -1150,9 +1150,39 @@ function updateLandingCounts() {
     }
   } catch (e) {}
 }
+/* Daftar simbol multi-bursa (BingX spot+perp, MEXC, OKX). Ticker Binance saja
+   membuat pair yang tidak listed di Binance — mis. NAORIS/USDT di BingX — tidak
+   pernah muncul di pencarian, padahal mesin analisis sudah mengambil candle dari
+   bursa tersebut. Didaftarkan sebagai instrumen dinamis, sama seperti Binance. */
+function loadMultiExchangePairs() {
+  try {
+    fetch('/api/market/symbols').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.symbols) || !QC || !QC.registerDynamicInstrument) return;
+      var added = 0;
+      for (var i = 0; i < j.symbols.length; i++) {
+        var it = j.symbols[i];
+        if (!it || !it.s) continue;
+        var base = String(it.s).split('/')[0];
+        var venues = String(it.ex || '').replace(/,/g, ' · ');
+        QC.registerDynamicInstrument({
+          symbol: it.s, name: base + (venues ? ' — ' + venues : ' Crypto'),
+          assetClass: 'crypto', provider: 'multi', providerSymbol: String(it.s).replace('/', ''),
+          isRealtime: true, delayMinutes: 0, basePrice: 1, cotCategory: 'CME_CRYPTO',
+          isDynamic: true
+        });
+        added++;
+      }
+      if (added > 0) {
+        renderInstrumentCatalog();
+        try { updateLandingCounts(); } catch (e) {}
+      }
+    }).catch(function () {});
+  } catch (e) {}
+}
 function lazyLoadCryptoPairs() {
   if (cryptoPairsLoaded) return;
   cryptoPairsLoaded = true;
+  loadMultiExchangePairs();
   try {
     var ctrl = new AbortController();
     var t = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 5000);
@@ -7009,8 +7039,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.69',
-        badge: '/assets/favicon.svg?v=2027.69',
+        icon: '/assets/favicon.svg?v=2027.70',
+        badge: '/assets/favicon.svg?v=2027.70',
         requireInteraction: true
       });
       n.onclick = function () {
