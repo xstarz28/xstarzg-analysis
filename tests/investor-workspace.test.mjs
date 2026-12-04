@@ -190,7 +190,8 @@ test('halaman investor memakai satu endpoint dan tidak memanggil data per instru
   assert.ok(html.includes('/investor/investor.js?v='));
   assert.ok(js.includes("fetch('/api/investor/snapshot'"));
   assert.ok(!/api\/market\/ohlcv/.test(js), 'jangan memanggil candle per instrumen dari browser');
-  assert.ok(js.includes('xstarzg_investor_snapshot_v2'), 'snapshot di-cache agar hemat kuota');
+  assert.ok(js.includes('xstarzg_investor_snapshot_v3'), 'snapshot di-cache agar hemat kuota');
+  assert.ok(js.includes("/api/investor/snapshot?schema=3"), 'URL snapshot membawa versi skema agar cache HTTP lama tidak dipakai');
   assert.ok(js.includes('Array.isArray(rows[0].spark)'), 'cache lama tanpa grafik tidak boleh dipakai');
   assert.ok(js.includes('/api/investor/fundamentals?symbol='), 'valuasi diambil dari endpoint terpisah (hemat subrequest)');
   assert.ok(js.includes('sparkSvg'), 'grafik mini dirender dari snapshot, bukan request baru');

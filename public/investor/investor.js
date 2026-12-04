@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var CACHE_KEY = 'xstarzg_investor_snapshot_v2';
+  var CACHE_KEY = 'xstarzg_investor_snapshot_v3';
   var CACHE_TTL = 30 * 60 * 1000;
 
   function lang() {
@@ -322,7 +322,9 @@
   }
   bind();
 
-  fetch('/api/investor/snapshot', { cache: 'default' })
+  /* Query skema mencegah respons snapshot lama (Cache-Control 6 jam) dipakai
+     browser dari HTTP cache setelah bentuk data berubah. */
+  fetch('/api/investor/snapshot?schema=3', { cache: 'no-cache' })
     .then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { throw new Error(j && j.error ? j.error : ('HTTP ' + r.status)); }); })
     .then(function (data) {
       if (!data || !data.ok) throw new Error((data && data.error) || 'empty snapshot');
