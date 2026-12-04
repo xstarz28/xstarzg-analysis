@@ -14,7 +14,6 @@
 
 import { fetchMarketCandles, fetchYahooCandles } from '../../lib/quant-core.js';
 import { computeInvestorMetrics } from '../../lib/investor-metrics.js';
-import { fetchFundamentals } from '../../lib/fundamentals.js';
 import { INVESTOR_UNIVERSE, INVESTOR_GROUPS } from '../../lib/investor-universe.js';
 
 const CORS = {
@@ -72,28 +71,12 @@ async function buildSnapshot() {
           name: entry.name,
           group: entry.group,
           note: entry.note || '',
+          // Apakah halaman boleh meminta valuasi SEC untuk emiten ini.
+          hasFundamentals: !!entry.fundamental,
           // 60 candle terakhir untuk grafik mini di tabel (tanpa request tambahan).
           spark: candles.slice(-60).map(function (c) { return Number(Number(c.close).toFixed(6)); }),
           ...m
         };
-        if (entry.fundamental) {
-          /* Valuasi hanya untuk emiten yang benar-benar melaporkan ke SEC.
-             ETF/indeks tidak punya laporan perusahaan, jadi dibiarkan kosong. */
-          try {
-            var f = await fetchFundamentals(entry.symbol);
-            row.fundamentals = (f && f.available) ? {
-              per: f.metrics.per,
-              pb: f.metrics.priceToBook,
-              divYield: f.metrics.dividendYieldPct,
-              roe: f.metrics.roePct,
-              netMargin: f.metrics.netMarginPct,
-              asOf: f.metrics.newestPeriodEnd,
-              source: 'SEC EDGAR'
-            } : { available: false, reason: (f && f.reason) || 'laporan SEC belum tersedia' };
-          } catch (e) {
-            row.fundamentals = { available: false, reason: 'gagal memuat laporan SEC' };
-          }
-        }
         rows.push(row);
       } catch (e) {
         failed.push({ symbol: entry.symbol, reason: String((e && e.message) || e).slice(0, 120) });

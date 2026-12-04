@@ -143,8 +143,10 @@ test('snapshot menghitung semua instrumen dan memakai cache D1/edge', async () =
       assert.ok(r.spark.every((v) => Number.isFinite(v) && v > 0));
     });
     const ko = body1.rows.find((r) => r.symbol === 'KO');
-    assert.ok(ko && ko.fundamentals, 'emiten SEC membawa objek fundamentals');
-    assert.strictEqual(typeof ko.fundamentals.available, 'boolean');
+    assert.strictEqual(ko.hasFundamentals, true, 'emiten SEC ditandai agar halaman meminta valuasi');
+    const spy = body1.rows.find((r) => r.symbol === 'SPY');
+    assert.strictEqual(spy.hasFundamentals, false, 'ETF tidak boleh diminta valuasi SEC');
+    const usedCalls = 0;
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -166,6 +168,21 @@ test('valuasi hanya dihitung untuk emiten pelapor SEC', () => {
   });
 });
 
+test('endpoint valuasi menolak simbol di luar katalog dan tidak mengarang untuk ETF', async () => {
+  const mod = await import('../functions/api/investor/fundamentals.js');
+  const call = (symbol) => mod.onRequestGet({
+    request: new Request('https://xstarzganalysis.pages.dev/api/investor/fundamentals?symbol=' + encodeURIComponent(symbol)),
+    waitUntil: () => {}
+  });
+  const outside = await call('TSLA');
+  assert.strictEqual(outside.status, 404);
+  const etf = await call('SPY');
+  const etfBody = await etf.json();
+  assert.strictEqual(etfBody.available, false);
+  assert.ok(/ETF/i.test(etfBody.reason));
+  assert.strictEqual(etfBody.metrics, null);
+});
+
 test('halaman investor memakai satu endpoint dan tidak memanggil data per instrumen', () => {
   const html = fs.readFileSync(path.join(process.cwd(), 'public/investor/index.html'), 'utf8');
   const js = fs.readFileSync(path.join(process.cwd(), 'public/investor/investor.js'), 'utf8');
@@ -173,6 +190,8 @@ test('halaman investor memakai satu endpoint dan tidak memanggil data per instru
   assert.ok(js.includes("fetch('/api/investor/snapshot'"));
   assert.ok(!/api\/market\/ohlcv/.test(js), 'jangan memanggil candle per instrumen dari browser');
   assert.ok(js.includes('xstarzg_investor_snapshot_v1'), 'snapshot di-cache agar hemat kuota');
+  assert.ok(js.includes('/api/investor/fundamentals?symbol='), 'valuasi diambil dari endpoint terpisah (hemat subrequest)');
+  assert.ok(js.includes('sparkSvg'), 'grafik mini dirender dari snapshot, bukan request baru');
   assert.ok(html.includes('bukan nasihat investasi'));
 });
 

@@ -32,7 +32,9 @@
     aggressive: { CORE: 40, SECTOR: 15, CRYPTO: 25, REAL: 10, DIVIDEND: 5, BONDS: 0, REITS: 0, MACRO: 5 }
   };
 
-  var state = { data: null, group: 'ALL', sort: 'score', dir: -1 };
+  var FUND_KEY = 'xstarzg_investor_fund_v1';
+  var FUND_TTL = 6 * 60 * 60 * 1000;
+  var state = { data: null, group: 'ALL', sort: 'score', dir: -1, fund: {} };
 
   function el(id) { return document.getElementById(id); }
   function pct(v, digits) {
@@ -66,13 +68,46 @@
       tx('grafik 60 hari', '60-day chart') + '"><polyline points="' + pts + '" fill="none" stroke="' + color +
       '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" /></svg>';
   }
-  function fundCell(r, key, suffix) {
+  function fundOf(r) {
+    if (state.fund[r.symbol]) return state.fund[r.symbol];
     var f = r.fundamentals;
+    if (!f) return null;
+    if (f.available === false) return f;
+    return { available: true, per: f.per, pb: f.pb, divYield: f.divYield, reason: null };
+  }
+  function fundCell(r, key, suffix) {
+    var f = fundOf(r);
     if (!f || !f.available || f[key] == null || !isFinite(f[key])) {
-      var why = f && f.reason ? f.reason : tx('tidak ada laporan SEC', 'no SEC filing');
+      var why = f && f.reason ? f.reason : tx('menunggu laporan SEC', 'waiting for SEC filing');
       return '<td title="' + String(why).replace(/"/g, '&quot;') + '">—</td>';
     }
     return '<td>' + Number(f[key]).toFixed(1) + (suffix || '') + '</td>';
+  }
+  function readFundCache() {
+    try {
+      var raw = JSON.parse(sessionStorage.getItem(FUND_KEY) || 'null');
+      if (raw && raw.at && Date.now() - raw.at < FUND_TTL && raw.map) return raw.map;
+    } catch (e) {}
+    return {};
+  }
+  function writeFundCache() {
+    try { sessionStorage.setItem(FUND_KEY, JSON.stringify({ at: Date.now(), map: state.fund })); } catch (e) {}
+  }
+  function loadFundamentals() {
+    var targets = state.data.rows.filter(function (r) { return r.hasFundamentals && !state.fund[r.symbol]; });
+    targets.forEach(function (r) {
+      fetch('/api/investor/fundamentals?symbol=' + encodeURIComponent(r.symbol), { cache: 'default' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (j) {
+          if (!j) return;
+          state.fund[r.symbol] = j.available && j.metrics
+            ? { available: true, per: j.metrics.per, pb: j.metrics.pb, divYield: j.metrics.divYield, reason: null }
+            : { available: false, reason: j.reason || tx('tidak ada laporan SEC', 'no SEC filing') };
+          writeFundCache();
+          renderCatalog();
+        })
+        .catch(function () {});
+    });
   }
   function trendLabel(t) {
     if (!t) return '—';
@@ -261,11 +296,13 @@
 
   function show(data) {
     state.data = data;
+    state.fund = readFundCache();
     renderStatus();
     renderChips();
     renderCatalog();
     renderRotation();
     renderAllocation();
+    loadFundamentals();
   }
 
   function fail(message) {
