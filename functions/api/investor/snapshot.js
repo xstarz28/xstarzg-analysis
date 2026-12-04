@@ -23,7 +23,11 @@ const CORS = {
   'Content-Type': 'application/json; charset=utf-8'
 };
 
-const SNAPSHOT_ID = 'latest';
+/* Skema snapshot dinaikkan setiap bentuk data berubah. Cache edge & baris D1
+   dari skema lama TIDAK boleh dipakai: pernah terjadi halaman menerima snapshot
+   lama tanpa `spark`/`hasFundamentals` dari kolom edge yang berbeda. */
+const SCHEMA = 3;
+const SNAPSHOT_ID = 'latest_v' + SCHEMA;
 const D1_TTL_MS = 12 * 60 * 60 * 1000;
 const BARS = 400;
 const CONCURRENCY = 5;
@@ -87,6 +91,7 @@ async function buildSnapshot() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   rows.sort((a, b) => b.score - a.score);
   return {
+    schema: SCHEMA,
     ok: rows.length > 0,
     updatedAt: Date.now(),
     coverage: { total: INVESTOR_UNIVERSE.length, ok: rows.length, failed: failed.length },
@@ -102,7 +107,9 @@ async function d1Read(env) {
     const row = await env.DB.prepare('SELECT payload, updated_at FROM investor_snapshot WHERE id = ?').bind(SNAPSHOT_ID).first();
     if (!row || !row.payload) return null;
     if (Date.now() - Number(row.updated_at || 0) > D1_TTL_MS) return null;
-    return JSON.parse(row.payload);
+    const parsed = JSON.parse(row.payload);
+    if (!parsed || Number(parsed.schema) !== SCHEMA) return null;
+    return parsed;
   } catch (e) {
     return null;
   }
@@ -129,7 +136,7 @@ export async function onRequestGet(context) {
   const force = url.searchParams.get('refresh') === '1';
   const env = context.env || {};
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const cacheKey = new Request('https://investor.internal/snapshot/v1', { method: 'GET' });
+  const cacheKey = new Request('https://investor.internal/snapshot/v' + SCHEMA, { method: 'GET' });
 
   if (!force) {
     if (memory.data && Date.now() - memory.at < D1_TTL_MS) {

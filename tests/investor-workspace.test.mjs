@@ -131,6 +131,7 @@ test('snapshot menghitung semua instrumen dan memakai cache D1/edge', async () =
     assert.strictEqual(body1.rows.length, INVESTOR_UNIVERSE.length);
     assert.strictEqual(body1.coverage.failed, 0);
     assert.strictEqual(body1.cache, 'fresh');
+    assert.strictEqual(body1.schema, 3, 'snapshot membawa versi skema');
     assert.ok(store.size >= 1, 'snapshot harus disimpan ke D1');
 
     const body2 = await (await call()).json();
