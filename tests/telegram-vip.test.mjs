@@ -97,7 +97,18 @@ class MockD1 {
           const email = boundValues[0];
           return self.tables.vip_entitlements.get(email) || null;
         }
-        if (/SELECT chat_id FROM telegram_subscribers/i.test(query) || /SELECT chat_id, tier, vip_until FROM telegram_subscribers/i.test(query)) {
+        if (/SELECT lang FROM telegram_subscribers WHERE chat_id/i.test(query)) {
+          const sub = self.tables.telegram_subscribers.get(String(boundValues[0]));
+          return sub ? { lang: sub.lang } : null;
+        }
+        if (/SELECT chat_id FROM telegram_subscribers WHERE LOWER\(email\)/i.test(query)) {
+          const email = String(boundValues[0] || '').toLowerCase();
+          for (const sub of self.tables.telegram_subscribers.values()) {
+            if (String(sub.email || '').toLowerCase() === email) return sub;
+          }
+          return null;
+        }
+        if (/SELECT .*FROM telegram_subscribers WHERE email/i.test(query)) {
           const email = boundValues[0];
           for (const sub of self.tables.telegram_subscribers.values()) {
             if (sub.email === email) return sub;
@@ -131,7 +142,7 @@ class MockD1 {
           return { success: true };
         }
         if (/INSERT.*INTO telegram_subscribers/i.test(query)) {
-          const [chat_id, email, tier, vip_until, is_owner, is_affiliate, registered_at] = boundValues;
+          const [chat_id, email, tier, vip_until, is_owner, is_affiliate, registered_at, lang] = boundValues;
           self.tables.telegram_subscribers.set(String(chat_id), {
             chat_id: String(chat_id),
             email,
@@ -139,7 +150,8 @@ class MockD1 {
             vip_until,
             is_owner: is_owner || 0,
             is_affiliate: is_affiliate || 0,
-            registered_at
+            registered_at,
+            lang: lang || null
           });
           return { success: true };
         }
@@ -302,6 +314,94 @@ await asyncTest('manual chat ID link saves subscriber and dispatches confirmatio
     assert.strictEqual(sentMessages.length, 1);
     assert.strictEqual(String(sentMessages[0].chat_id), '1287273759');
     assert.ok(sentMessages[0].text.includes('BERHASIL TERHUBUNG'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await asyncTest('welcome message follows the language requested by the page', async () => {
+  const mockDb = new MockD1();
+  let sentText = '';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('api.telegram.org')) {
+      if (url.includes('/sendMessage')) sentText = JSON.parse(options.body).text;
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }
+    return originalFetch(url, options);
+  };
+
+  try {
+    const env = {
+      DB: mockDb,
+      TELEGRAM_BOT_TOKEN: '12345678:TEST_TOKEN',
+      TELEGRAM_BOT_USERNAME: 'xstarzg_vip_bot',
+      JWT_SECRET: 'test_jwt_secret_123'
+    };
+    const vipToken = await signJwt({
+      email: 'english_vip@pro.com',
+      tier: 'VIP',
+      vipUntil: Date.now() + 86400000 * 30
+    }, env.JWT_SECRET);
+
+    const req = new Request('https://xstarzg.com/api/notify/telegram-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${vipToken}` },
+      body: JSON.stringify({ chatId: '811223344', lang: 'en' })
+    });
+
+    const res = await handleLink({ request: req, env });
+    assert.strictEqual(res.status, 200);
+    assert.ok(sentText.includes('YOUR TELEGRAM ACCOUNT IS CONNECTED'));
+    assert.ok(!sentText.includes('BERHASIL TERHUBUNG'), 'pesan bot tidak boleh Indonesia saat halaman berbahasa Inggris');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await asyncTest('test ping uses the language stored for the subscriber', async () => {
+  const mockDb = new MockD1();
+  mockDb.tables.telegram_subscribers.set('555000111', {
+    chat_id: '555000111',
+    email: 'sevenfoldarmy2822@gmail.com',
+    tier: 'OWNER',
+    vip_until: 9999999999999,
+    is_owner: 1,
+    is_affiliate: 0,
+    registered_at: new Date().toISOString(),
+    lang: 'en'
+  });
+  let sentText = '';
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (url.includes('api.telegram.org')) {
+      if (url.includes('/sendMessage')) sentText = JSON.parse(options.body).text;
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }
+    return originalFetch(url, options);
+  };
+
+  try {
+    const env = {
+      DB: mockDb,
+      TELEGRAM_BOT_TOKEN: '12345678:TEST_TOKEN',
+      JWT_SECRET: 'test_jwt_secret_123'
+    };
+    const vipToken = await signJwt({
+      email: 'sevenfoldarmy2822@gmail.com',
+      tier: 'OWNER_VIP'
+    }, env.JWT_SECRET);
+
+    const req = new Request('https://xstarzg.com/api/notify/telegram-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${vipToken}` },
+      body: JSON.stringify({ action: 'test_ping' })
+    });
+
+    const res = await handleLink({ request: req, env });
+    assert.strictEqual(res.status, 200);
+    assert.ok(sentText.includes('CONNECTION SUCCESSFUL'));
+    assert.ok(!sentText.includes('KONEKSI 100% SUKSES'));
   } finally {
     globalThis.fetch = originalFetch;
   }

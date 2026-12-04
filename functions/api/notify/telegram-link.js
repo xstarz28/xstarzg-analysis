@@ -81,6 +81,44 @@ async function sendTelegramHtml(token, chatId, text) {
   }
 }
 
+/* Bahasa pesan bot mengikuti bahasa yang dipilih pengguna di situs — kolom
+   telegram_subscribers.lang, atau body.lang saat baru menghubungkan. Dulu semua
+   teks bot ditulis Indonesia, jadi pengguna dengan antarmuka Inggris menerima
+   pesan Indonesia (bahasa campur). Bahasa situs selain Indonesia dilayani dalam
+   Inggris, sama seperti halaman lain. */
+function botLang(value) {
+  const v = String(value || '').toLowerCase();
+  if (!v) return 'id'; // belum ada pilihan tersimpan: perilaku lama (Indonesia)
+  return v.startsWith('id') ? 'id' : 'en';
+}
+
+const BOT_TEXT = {
+  id: {
+    welcome: (p) => `👑 <b>SELAMAT! AKUN TELEGRAM ANDA BERHASIL TERHUBUNG</b>\n\n` +
+      `Email: <b>${p.email}</b>\n` +
+      `Hak Akses: <b>${p.tier} MEMBER</b>\n` +
+      `Status: <b>✅ AKTIF 24/7</b>\n\n` +
+      `Notifikasi Sinyal Skor Besar Institusional (≥ 75%) dan Live SL+ 0-Risk Alert akan otomatis berdering di sini tanpa perlu membuka website!`,
+    test: (p) => `🔔 <b>[TES KONEKSI BOT TELEGRAM XSTARZG]</b>\n\n` +
+      `Status: <b>✅ KONEKSI 100% SUKSES</b>\n` +
+      `Chat ID: <b>${p.chatId}</b>\n` +
+      `Akun: <b>${p.email}</b>\n\n` +
+      `HP Anda berhasil terhubung! Begitu robot mendeteksi Sinyal Baru Skor Tinggi (≥ 75%) atau Proteksi SL+ (0-Risk), notifikasi akan otomatis berdering di sini!`
+  },
+  en: {
+    welcome: (p) => `👑 <b>SUCCESS! YOUR TELEGRAM ACCOUNT IS CONNECTED</b>\n\n` +
+      `Email: <b>${p.email}</b>\n` +
+      `Access: <b>${p.tier} MEMBER</b>\n` +
+      `Status: <b>✅ ACTIVE 24/7</b>\n\n` +
+      `Institutional high-score signal alerts (≥ 75%) and Live SL+ 0-Risk alerts will ring here automatically — no need to open the website!`,
+    test: (p) => `🔔 <b>[XSTARZG TELEGRAM BOT CONNECTION TEST]</b>\n\n` +
+      `Status: <b>✅ CONNECTION SUCCESSFUL</b>\n` +
+      `Chat ID: <b>${p.chatId}</b>\n` +
+      `Account: <b>${p.email}</b>\n\n` +
+      `Your phone is connected. As soon as the robot detects a new high-score signal (≥ 75%) or an SL+ (0-risk) protection, the alert will ring here!`
+  }
+};
+
 async function secretFingerprint(secret) {
   const value = String(secret || '');
   if (!value) return 'none';
@@ -245,9 +283,11 @@ export async function onRequest(context) {
           vip_until     INTEGER,
           is_owner      INTEGER DEFAULT 0,
           is_affiliate  INTEGER DEFAULT 0,
-          expires_at    INTEGER NOT NULL
+          expires_at    INTEGER NOT NULL,
+          lang          TEXT DEFAULT 'id'
         )
       `).run();
+      try { await env.DB.prepare("ALTER TABLE telegram_activations ADD COLUMN lang TEXT DEFAULT 'id'").run(); } catch (e) {}
       await env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS system_settings (
           key TEXT PRIMARY KEY,
@@ -284,8 +324,8 @@ export async function onRequest(context) {
     if (env && env.DB) {
       try {
         await env.DB.prepare(`
-          INSERT OR REPLACE INTO telegram_activations (code, email, tier, vip_until, is_owner, is_affiliate, expires_at)
-          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+          INSERT OR REPLACE INTO telegram_activations (code, email, tier, vip_until, is_owner, is_affiliate, expires_at, lang)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
         `).bind(
           activationCode,
           user.email,
@@ -293,7 +333,8 @@ export async function onRequest(context) {
           vipUntil,
           isOwner ? 1 : 0,
           isAffiliate ? 1 : 0,
-          Date.now() + 86400000 // Berlaku 24 jam
+          Date.now() + 86400000, // Berlaku 24 jam
+          botLang(paramLang)
         ).run();
       } catch (e) {}
     }
@@ -392,9 +433,13 @@ export async function onRequest(context) {
 
       if (action === 'test_ping') {
         let targetChatId = body.chatId;
-        if (!targetChatId && env && env.DB) {
-          const row = await env.DB.prepare('SELECT chat_id FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
-          if (row && row.chat_id) targetChatId = row.chat_id;
+        let subLang = body.lang;
+        if (env && env.DB) {
+          const row = await env.DB.prepare('SELECT chat_id, lang FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
+          if (row) {
+            if (!targetChatId && row.chat_id) targetChatId = row.chat_id;
+            if (!subLang) subLang = row.lang;
+          }
         }
         if (!targetChatId) {
           return Response.json({ ok: false, error: 'Belum ada Chat ID Telegram yang terhubung.' }, { status: 400, headers: CORS });
@@ -410,11 +455,7 @@ export async function onRequest(context) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               chat_id: targetChatId,
-              text: `🔔 <b>[TES KONEKSI BOT TELEGRAM XSTARZG]</b>\n\n` +
-                `Status: <b>✅ KONEKSI 100% SUKSES</b>\n` +
-                `Chat ID: <b>${targetChatId}</b>\n` +
-                `Akun: <b>${user.email}</b>\n\n` +
-                `HP Anda berhasil terhubung! Begitu robot mendeteksi Sinyal Baru Skor Tinggi (≥ 75%) atau Proteksi SL+ (0-Risk), notifikasi akan otomatis berdering di sini!`,
+              text: BOT_TEXT[botLang(subLang)].test({ chatId: targetChatId, email: user.email }),
               parse_mode: 'HTML'
             })
           });
@@ -486,11 +527,7 @@ export async function onRequest(context) {
       const cleanToken = activeBotToken ? String(activeBotToken).trim().replace(/^bot/i, '') : '';
       let delivered = false;
       if (cleanToken) {
-        const welcomeText = `👑 <b>SELAMAT! AKUN TELEGRAM ANDA BERHASIL TERHUBUNG</b>\n\n` +
-          `Email: <b>${user.email}</b>\n` +
-          `Hak Akses: <b>${tier} MEMBER</b>\n` +
-          `Status: <b>✅ AKTIF 24/7</b>\n\n` +
-          `Notifikasi Sinyal Skor Besar Institusional (≥ 75%) dan Live SL+ 0-Risk Alert akan otomatis berdering di sini tanpa perlu membuka website!`;
+        const welcomeText = BOT_TEXT[botLang(body.lang)].welcome({ email: user.email, tier });
         const sent = await sendTelegramHtml(cleanToken, chatId, welcomeText);
         if (!sent.ok) {
           const rejected = telegramTargetError(sent.description, botUsername);

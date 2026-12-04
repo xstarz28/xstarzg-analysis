@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.57';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.58';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.57';
+      s.src = '/js/engine-boot.js?v=2027.58';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.57';
+    bootScript.src = '/js/engine-boot.js?v=2027.58';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -6950,8 +6950,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.57',
-        badge: '/assets/favicon.svg?v=2027.57',
+        icon: '/assets/favicon.svg?v=2027.58',
+        badge: '/assets/favicon.svg?v=2027.58',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7836,6 +7836,16 @@ function updateTelegramUi() {
   if (chkScalp) chkScalp.checked = telegramConfig.horizons ? (telegramConfig.horizons.scalping !== false) : true;
   if (chkIntra) chkIntra.checked = telegramConfig.horizons ? (telegramConfig.horizons.intraday !== false) : true;
   if (chkSwing) chkSwing.checked = telegramConfig.horizons ? (telegramConfig.horizons.swing !== false) : true;
+}
+
+/* Bahasa pesan bot yang dikirim server. Situs mendukung 20 bahasa, tetapi bot
+   hanya menyediakan Indonesia dan Inggris: bahasa selain Indonesia dikirim
+   dalam Inggris, sama seperti halaman statis — jangan sampai pengguna memilih
+   antarmuka Inggris lalu menerima pesan bot Indonesia. */
+function telegramLangCode() {
+  var curLang = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function') ? window.XSI18N.getLanguage() : (navigator.language || 'en-US');
+  var raw = String(curLang || '').toLowerCase();
+  return raw.indexOf('id') === 0 ? 'id' : 'en';
 }
 
 function formatTelegramError(rawErr, errorCode) {
@@ -9640,7 +9650,7 @@ function bindUiEvents() {
         return fetch('/api/notify/telegram-link', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ chatId: cid })
+          body: JSON.stringify({ chatId: cid, lang: telegramLangCode() })
         }).then(function (r) {
           return r.json().then(function (d) {
             if (!r.ok || !d.ok) {
@@ -9693,7 +9703,7 @@ function bindUiEvents() {
         return fetch('/api/notify/telegram-link', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ action: 'test_ping', chatId: cid })
+          body: JSON.stringify({ action: 'test_ping', chatId: cid, lang: telegramLangCode() })
         }).then(function (r) {
           return r.json().then(function (d) {
             if (!r.ok || !d.ok) {

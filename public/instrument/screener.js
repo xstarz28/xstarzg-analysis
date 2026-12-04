@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.57';
+const ENGINE_VERSION = '2027.58';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -67,11 +67,10 @@ const EN_PHRASES = {
   'Teaser publik': 'Public teaser',
   'Skor & arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.': 'H1 score & direction only, computed in your browser straight from Binance Vision. The full list (60+ instruments), M5 triggers, entry levels, the journal, and the Telegram bot are for VIP members only.',
   'Crypto CEX — live': 'Crypto CEX — live',
-  'Binance Vision → engine 28 pilar di browser, siklus 15 detik, 0 kuota Functions. Skor H1 = bias (lencana BIAS H1); entry hanya bila kolom Tangga TF menampilkan M5 ✓ READY. Kolom Aksi order menulis PASANG ALARM DI <level> saat trigger siap — itu radar, bukan order; tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Level yang sudah tayang lalu keluar daftar tetap tampil 24 jam sebagai DIBATALKAN beserta alasannya, levelnya, dan apakah level itu belum tersentuh, sudah tersentuh, kena SL, atau kena TP1. Order hanya dipasang bila terminal menunjukkan M5 siap.': 'Binance Vision → 28-pillar engine in the browser, 15-second cycle, zero Functions quota. The H1 score is bias (BIAS H1 badge); an entry only exists when the TF ladder column shows M5 ✓ READY. The Order action column prints SET AN ALARM AT <level> when the trigger is ready — that is radar, not an order; its link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. A level that was shown and then left the list stays visible for 24 hours as CANCELLED with its reason, its levels, and whether that level was never reached, was reached, hit SL, or hit TP1. Place the order only when the terminal shows M5 ready.',
   'Meme coin DEX — live': 'Meme coin DEX — live',
-  'GeckoTerminal: pool Solana / Base / BSC (PancakeSwap, Raydium, Uniswap, Aerodrome). Wajib lolos gate anti-rug: likuiditas ≥ $50K, volume 24j ≥ $100K, umur pool ≥ 24 jam, rasio beli/jual ≥ 0.85 — lalu diurutkan skor engine.': 'GeckoTerminal: Solana / Base / BSC pools (PancakeSwap, Raydium, Uniswap, Aerodrome). Must pass the anti-rug gate: liquidity ≥ $50K, 24h volume ≥ $100K, pool age ≥ 24 hours, buy/sell ratio ≥ 0.85 — then ranked by engine score.',
   'Saham · Forex · Logam · Komoditas': 'Stocks · Forex · Metals · Commodities',
-  'Snapshot H4 (dibangun tiap 15 menit) untuk bias & level acuan; trigger M5 dihitung saat snapshot dibuat. Untuk baris snapshot ini kolom Aksi order menulis PASANG ALARM di level entry saat trigger M5 searah — bukan perintah order, tautannya mengisi kolom alarm harga di terminal — atau BELUM ADA ORDER — TUNGGU saat belum. Order hanya dipasang bila terminal (feed broker) menunjukkan M5 siap.': 'The H4 snapshot (rebuilt every 15 minutes) provides bias and reference levels; the M5 trigger is computed when the snapshot is built. For these snapshot rows the Order action column prints SET AN ALARM at the entry level when the M5 trigger is aligned — not an order instruction; the link prefills the terminal price-alarm field — or NO ORDER YET — WAIT when it is not. Place the order only when the terminal (broker feed) shows M5 ready.',
+  /* Paragraf panjang di kepala setiap kartu TIDAK diterjemahkan dari sini: teks
+     itu dipasang dari atribut data-en di index.html (lihat translateDom). */
   'Buka screener penuh & bot sinyal 24/7': 'Open the full screener & 24/7 signal bot',
   '60+ instrumen lintas kelas aset, trigger M5, level entry/SL/TP, jurnal sinyal, dan alert Telegram.': '60+ instruments across asset classes, M5 triggers, entry/SL/TP levels, a signal journal, and Telegram alerts.',
   'Aktifkan VIP — $29 USDT / 30 hari ↗': 'Activate VIP — $29 USDT / 30 days ↗'
@@ -93,6 +92,15 @@ function translateDom() {
   if (IS_ID) return;
   const foot = document.querySelector('footer.note');
   if (foot) foot.innerHTML = FOOTER_EN;
+  /* Paragraf panjang dipasang dari atribut data-en, bukan dicocokkan per simpul
+     teks. Pencocokan itu gagal begitu teks Indonesia mengandung sesuatu yang
+     dibaca sebagai tag (mis. "<level>" pada deskripsi CEX): simpul teksnya
+     terpecah, paragraf tidak cocok, dan halaman Inggris menampilkan satu
+     paragraf Indonesia — bahasa campur. Atribut tidak bisa terpecah tag. */
+  document.querySelectorAll('[data-en]').forEach(function (el) {
+    const text = el.getAttribute('data-en');
+    if (text) el.textContent = text;
+  });
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
