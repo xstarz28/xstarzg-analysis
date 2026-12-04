@@ -789,6 +789,7 @@ export default {
     "tgOwnerBotPh": "Your bot username (e.g. @my_signal_bot)",
     "tgSave": "💾 Save",
     "tgTestPing": "Send Test Message to My Phone Now",
+    "newsNoBias": "Agenda only — no numeric forecast, so direction is not measured",
     "tgNoteBody": "💡 <strong>Notification Delivery Notes:</strong><br/> The Telegram bot messages you when a <b>New Signal is Published (Score ≥ 75%)</b> or an active <b>SL+ Protection (0-Risk)</b> is triggered, and it always sends one closing message when a level ends without TP/SL (expired or cancelled) so silence never looks like a dead bot. Already-closed trades (TP Hit / SL Hit / Expired) are not re-sent.",
     "tgLinkedId": "✅ Your phone is connected (ID: {id})",
     "tgEnterBotUser": "⚠️ Enter your Telegram bot username above once, then click Save!",

@@ -13,6 +13,24 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 const appJs = fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf8');
 
+/* Sinyal baru wajib lolos DUA siklus berturut-turut (>= 60 detik) sebelum
+   terbit. Helper ini menjalankan siklus pertama (kandidat, belum terbit) lalu
+   siklus kedua 61 detik kemudian (terbit) memakai Date.now yang dikendalikan. */
+async function cycleToLock(rt, candles, symbol, tf, feedSource = 'BINANCE', scope = 'create') {
+  const realNow = Date.now;
+  const base = realNow();
+  let offset = 0;
+  Date.now = () => base + offset;
+  try {
+    const first = rt.computeQuantEngine(candles, symbol, tf, true, scope, feedSource);
+    if (first && first.lockedSignal) return first;
+    offset = 61000;
+    return rt.computeQuantEngine(candles, symbol, tf, true, scope, feedSource);
+  } finally {
+    Date.now = realNow;
+  }
+}
+
 function extractBlock(src, startMarker, endMarker) {
   const s = src.indexOf(startMarker);
   assert.ok(s >= 0, `Marker not found: ${startMarker}`);
@@ -282,7 +300,7 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
       rt.state.manualInstrumentSelection = true;
 
       const candles = makeBullishInstitutionalCandles(180, 300);
-      const analysis = rt.computeQuantEngine(candles, 'SOL/USDT', 'M5', true, 'create', 'BINANCE');
+      const analysis = await cycleToLock(rt, candles, 'SOL/USDT', 'M5', 'BINANCE');
       await rt.flushCloud();
 
       assert.equal(analysis.direction, 'LONG');
@@ -363,7 +381,7 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     // 2c. Trader Futures (2-arah): setup SHORT yang lolos gerbang otomatis membuat lock & tersimpan ke lokal + cloud
     rt.state.mode = 'trader';
     rt.state.subMode = 'futures';
-    const futAnalysis = rt.computeQuantEngine(bearishCandles, 'BNB/USDT', 'M30', true, 'create', 'BINANCE');
+    const futAnalysis = await cycleToLock(rt, bearishCandles, 'BNB/USDT', 'M30', 'BINANCE');
     await rt.flushCloud();
 
     assert.equal(futAnalysis.direction, 'SHORT');
@@ -626,7 +644,7 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     // Setelah feed nyata tiba, lock terbit dan saat candle berikutnya mengisi order + memicu SL+,
     // pembaruan lock tetap lolos validasi lokal & cloud karena lock.analysis ikut dipertahankan.
     rt.state.feedSource = 'BINANCE';
-    rt.computeQuantEngine(candles, 'SOL/USDT', 'M5', true, 'create', 'BINANCE');
+    await cycleToLock(rt, candles, 'SOL/USDT', 'M5', 'BINANCE');
     await rt.flushCloud();
     const createdLock = rt.getSignalLock('SOL/USDT', 'M5');
     assert.ok(createdLock && createdLock.analysis);
@@ -714,4 +732,35 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     });
     assert.equal(resInvLong.status, 200);
   });
+});
+
+test('ATURAN DUA SIKLUS: kandidat sesaat tidak terbit, siklus kedua yang konsisten menerbitkan', async () => {
+  const email = 'two-cycle@example.test';
+  const token = await signJwt({ email, role: 'user', tier: 'VIP' });
+  const rt = createJournalRuntime({ email, token, env: {} });
+  rt.state.symbol = 'SOL/USDT';
+  rt.state.tf = 'M5';
+  rt.state.timeframe = 'M5';
+  rt.state.mode = 'trader';
+  rt.state.subMode = 'futures';
+  rt.state.feedSource = 'BINANCE';
+  rt.state.manualInstrumentSelection = true;
+
+  const candles = makeBullishInstitutionalCandles(180, 300);
+  const realNow = Date.now;
+  const base = realNow();
+  Date.now = () => base;
+  try {
+    const first = rt.computeQuantEngine(candles, 'SOL/USDT', 'M5', true, 'create', 'BINANCE');
+    assert.equal(first.signalEligible, true, 'siklus pertama tetap boleh lolos gerbang');
+    assert.equal(rt.getSignalLock('SOL/USDT', 'M5'), null, 'satu bacaan saja belum boleh menerbitkan lock');
+
+    Date.now = () => base + 61000;
+    const second = rt.computeQuantEngine(candles, 'SOL/USDT', 'M5', true, 'create', 'BINANCE');
+    assert.equal(second.lockedSignal, true, 'siklus kedua yang konsisten menerbitkan lock');
+    const lock = rt.getSignalLock('SOL/USDT', 'M5');
+    assert.ok(lock && lock.analysis, 'lock tersimpan setelah dua siklus');
+  } finally {
+    Date.now = realNow;
+  }
 });

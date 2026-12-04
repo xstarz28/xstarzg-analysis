@@ -168,14 +168,24 @@ function parseFx(text) {
       spread = pv !== 0 ? Math.abs((f - pv) / pv) * 100 : 0;
       outcomeStatus = 'PENDING';
     }
-    if (dir === 0) continue; // tanpa prakiraan/vs sebelumnya tidak bisa ditakar arah -> tidak ditampilkan sebagai bias
-    const pct = Math.round(Math.min(78, 56 + Math.min(16, spread * 0.6) + (impact === 'HIGH' ? 6 : impact === 'MEDIUM' ? 2 : 0)));
+    /* KALENDER HARUS LENGKAP.
+       Dulu event tanpa angka prakiraan (pidato bank sentral, rapat OPEC, lelang
+       obligasi, hari libur bursa) dibuang seluruhnya karena arahnya tidak bisa
+       ditakar — akibatnya hari yang penuh agenda penting tampak kosong di panel,
+       sementara Forex Factory menampilkannya. Sekarang event tetap masuk sebagai
+       agenda dengan bias kosong: arah TIDAK ditebak, chip dampak tidak dibuat. */
+    const measurable = dir !== 0;
+    const pct = measurable
+      ? Math.round(Math.min(78, 56 + Math.min(16, spread * 0.6) + (impact === 'HIGH' ? 6 : impact === 'MEDIUM' ? 2 : 0)))
+      : null;
     evs.push({
-      id: 'FF_' + ts + '_' + ccy,
+      id: 'FF_' + ts + '_' + ccy + '_' + String(title).replace(/[^A-Za-z0-9]+/g, '').slice(0, 18),
       title, ccy, impact: impact || 'MEDIUM', ts,
       date: new Date(ts).toISOString(), forecast, previous, actual,
-      kind, dirCcy: dir, predDir: predDir || dir, outcomeStatus,
-      impacts: buildImpacts(ccy, { dir: dir === 1 ? 1 : -1, pct }),
+      kind, dirCcy: dir, predDir: predDir || dir,
+      outcomeStatus: measurable ? outcomeStatus : 'NO_FORECAST',
+      measurable,
+      impacts: measurable ? buildImpacts(ccy, { dir: dir === 1 ? 1 : -1, pct }) : [],
       src: 'FOREXFACTORY'
     });
   }
@@ -261,7 +271,17 @@ export async function onRequestGet(context) {
   const now = Date.now();
   if (cache.data && now - cache.ts < TTL) return new Response(JSON.stringify(cache.data), { status: 200, headers: CORS });
   const [ff, cd] = await Promise.all([fetchFirstOk(FF_URLS, parseFx), fetchFirstOk(CRYPTO_RSS_URLS, parseCryptoRss)]);
-  const events = [...ff, ...cd].sort((a, b) => a.ts - b.ts);
+  /* Buang duplikat (judul + waktu sama) supaya agenda tidak tampil dua kali
+     ketika feed memuat entri berulang antar-mirror. */
+  const seenEvent = new Set();
+  const events = [...ff, ...cd]
+    .filter((e) => {
+      const key = String(e.title) + '|' + e.ts;
+      if (seenEvent.has(key)) return false;
+      seenEvent.add(key);
+      return true;
+    })
+    .sort((a, b) => a.ts - b.ts);
   if (events.length) {
     const payload = { ok: true, count: events.length, now, events };
     cache = { ts: now, data: payload };

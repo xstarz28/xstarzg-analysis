@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.65';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.66';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.65';
+      s.src = '/js/engine-boot.js?v=2027.66';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.65';
+    bootScript.src = '/js/engine-boot.js?v=2027.66';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -2066,7 +2066,31 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
               num(a.confluenceScore, 0) >= Math.max(80, adaptiveMinScore(tfA)) &&
               a.signalEligible && !a.__estFeed && !a.feedUnverified && feedReal &&
               !signalCooldownActive(symbol, tfA);
-            if (!a.lockedSignal && manualJournalEligible) {
+            /* Dua siklus berturut-turut sebelum terbit.
+               Satu bacaan tinggi yang langsung jatuh (mis. XRP/USDT M5 88 lalu 50
+               pada evaluasi berikutnya) dulu langsung terbit sebagai sinyal dan
+               masuk jurnal cloud, sehingga terlihat seperti sinyal palsu. Sekarang
+               sinyal baru harus terlihat lagi >= 60 detik kemudian, arah sama, dan
+               skor masih di atas ambang; kalau tidak, kandidat dibuang tanpa terbit. */
+            var pubThreshold = Math.max(80, adaptiveMinScore(tfA));
+            /* Mode ikut kunci: kandidat spot dan futures tidak boleh saling
+               mengonfirmasi sebagai siklus yang sama. */
+            var pubKey = String(symbol).toUpperCase() + '|' + tfA + '|' + String(a.direction || '') +
+              '|' + String(state.mode || 'trader') + '|' + String(state.mode === 'investor' ? 'spot' : (state.subMode || 'futures'));
+            state.signalPublishWatch = state.signalPublishWatch || {};
+            var pubNow = Date.now();
+            var prevWatch = state.signalPublishWatch[pubKey] || null;
+            var watchAge = prevWatch ? pubNow - Number(prevWatch.at || 0) : 0;
+            var pubConfirmed = !!(manualJournalEligible && prevWatch &&
+              watchAge >= 60000 && watchAge <= 30 * 60 * 1000 &&
+              num(prevWatch.score, 0) >= pubThreshold);
+            if (manualJournalEligible) {
+              if (pubConfirmed) delete state.signalPublishWatch[pubKey];
+              else state.signalPublishWatch[pubKey] = { score: num(a.confluenceScore, 0), at: pubNow };
+            } else {
+              delete state.signalPublishWatch[pubKey];
+            }
+            if (!a.lockedSignal && manualJournalEligible && pubConfirmed) {
               var lockSnapshot = buildManualJournalAnalysisSnapshot(a, symbol, tfA, feedSource);
               var nl = (lockSnapshot && journalAdmission(lockSnapshot, symbol, tfA)) ? SE.createSignalLock(a, symbol, state.mode, state.subMode) : null;
               if (nl && isAssetMarketOpen(symbol) && isPriceCompatibleWithSymbol(nl.entry, symbol)) {
@@ -4045,6 +4069,16 @@ function fetchNewsCalendar(force) {
     try { renderDeskNote(); } catch (e) {}
   });
 }
+/* Kelas aset dari kode mata uang, dipakai saat event tidak punya chip dampak
+   (mis. pidato bank sentral tanpa angka). Tanpa ini, filter FX/Stock/Metal
+   membuang agenda penting hanya karena arahnya tidak ditakar. */
+function newsCcyClass(ccy) {
+  var c = String(ccy || '').toUpperCase();
+  if (c === 'CRYPTO') return 'crypto';
+  if (c === 'XAU' || c === 'XAG') return 'metal';
+  if (['USD','EUR','GBP','JPY','AUD','NZD','CAD','CHF','CNY','MXN','ZAR','TRY','SEK','NOK'].indexOf(c) >= 0) return 'fx';
+  return '';
+}
 function newsClassOfSym(sym) {
   var m = (typeof getMeta === 'function') ? getMeta(sym) : null;
   var ac = m && m.assetClass ? String(m.assetClass) : '';
@@ -4571,7 +4605,10 @@ function renderNewsPanel() {
   } else if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(function (e) { return !!e.actual || (e.ts <= now); });
   } else if (newsState.filter !== 'all') {
-    evs = evs.filter(function (e) { return (e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; }); });
+    evs = evs.filter(function (e) {
+      if ((e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; })) return true;
+      return !(e.impacts || []).length && newsCcyClass(e.ccy) === newsState.filter;
+    });
   }
   evs = evs.slice().sort(function (a, b) {
     if (newsState.filter === 'verified') return b.ts - a.ts; // Yang terbaru rilis di urutan atas
@@ -4583,10 +4620,16 @@ function renderNewsPanel() {
     evs = nextWeekEvs.filter(function (ev) { return ev.ts >= now - 12 * 3600e3; });
     if (newsState.filter === 'high') evs = evs.filter(function (e) { return e.impact === 'HIGH'; });
     else if (newsState.filter === 'verified') evs = (nextWeekEvs || []).filter(function (e) { return !!e.actual; });
-    else if (newsState.filter !== 'all') evs = evs.filter(function (e) { return (e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; }); });
+    else if (newsState.filter !== 'all') evs = evs.filter(function (e) {
+      if ((e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; })) return true;
+      return !(e.impacts || []).length && newsCcyClass(e.ccy) === newsState.filter;
+    });
     if (!evs.length) evs = nextWeekEvs.slice(0, 12);
   }
-  evs = evs.slice(0, 14);
+  /* Dulu dipotong 14 kartu sehingga agenda siang/malam bisa terlihat "tidak ada"
+     padahal ada di feed. Sekarang 30 kartu (semua agenda hari ini + besok ikut
+     tampil), tetap diurutkan menurut waktu. */
+  evs = evs.slice(0, 30);
   if (!evs.length) {
     grid.innerHTML = '<div class="radar-card" style="cursor:default;grid-column:1/-1;"><span class="r-name">' + T('ui.eNewsEmpty', 'Tidak ada agenda berdampak dalam 7 hari ke depan yang terpetakan ke instrumen katalog.') + '</span></div>';
     return;
@@ -4605,6 +4648,12 @@ function renderNewsPanel() {
       var im = list[k];
       chips += '<button type="button" class="btn-news-sym" data-sym="' + escH(im.sym) + '" title="Buka grafik ' + escH(im.sym) + '" style="font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.6);color:' + (im.dir > 0 ? '#34d399' : '#fb7185') + ';cursor:pointer;font-weight:700;">'
         + escH(im.sym) + ' ' + (im.dir > 0 ? '▲' : '▼') + ' ' + im.pct + '/100</button>';
+    }
+    /* Event tanpa angka prakiraan (pidato, rapat, lelang) tetap tampil sebagai
+       agenda; arahnya TIDAK ditebak, jadi tidak ada chip dampak. */
+    if (!chips && !(ev.impacts && ev.impacts.length)) {
+      chips = '<span style="font-size:10px;color:#94a3b8;line-height:1.35;">' +
+        T('ui.newsNoBias', 'Agenda only — no numeric forecast, so direction is not measured') + '</span>';
     }
     var isEn = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function' && window.XSI18N.getLanguage() !== 'id');
     var brokerAlert = ev.impact === 'HIGH'
@@ -6960,8 +7009,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.65',
-        badge: '/assets/favicon.svg?v=2027.65',
+        icon: '/assets/favicon.svg?v=2027.66',
+        badge: '/assets/favicon.svg?v=2027.66',
         requireInteraction: true
       });
       n.onclick = function () {

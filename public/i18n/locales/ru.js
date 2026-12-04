@@ -788,6 +788,7 @@ export default {
     "tgOwnerBotPh": "Your bot username (e.g. @my_signal_bot)",
     "tgSave": "💾 Save",
     "tgTestPing": "Send Test Message to My Phone Now",
+    "newsNoBias": "Agenda only — no numeric forecast, so direction is not measured",
     "tgNoteBody": "💡 <strong>Notification Delivery Notes:</strong><br/> The Telegram bot only messages you when a <b>New Signal is Published (Score ≥ 75%)</b> or an active <b>SL+ Protection (0-Risk)</b> is triggered. The bot <i>never spams</i> past signals that already closed (TP Hit / SL Hit / Expired) in the journal.",
     "tgLinkedId": "✅ Your phone is connected (ID: {id})",
     "tgEnterBotUser": "⚠️ Enter your Telegram bot username above once, then click Save!",

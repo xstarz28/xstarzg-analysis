@@ -788,6 +788,7 @@ export default {
     "tgOwnerBotPh": "Nama pengguna bot anda (cth. @my_signal_bot)",
     "tgSave": "💾 Save",
     "tgTestPing": "Hantar Mesej Ujian ke Telefon Saya Sekarang",
+    "newsNoBias": "Agenda only — no numeric forecast, so direction is not measured",
     "tgNoteBody": "💡 <strong>Nota Penghantaran Pemberitahuan:</strong><br/> Bot Telegram hanya menghantar mesej apabila <b>Isyarat Baharu Diterbitkan (Skor ≥ 75%)</b> atau <b>Perlindungan SL+ (0-Risiko)</b> aktif dicetuskan. Bot <i>tidak pernah spam</i> isyarat lampau yang sudah ditutup (TP Dicapai / SL Dicapai / Luput) dalam jurnal.",
     "tgLinkedId": "✅ Telefon anda disambungkan (ID: {id})",
     "tgEnterBotUser": "⚠️ Masukkan nama pengguna bot Telegram anda di atas sekali, kemudian klik Simpan!",

@@ -384,12 +384,16 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
     <event><title>No Forecast Speech</title><country>USD</country><date>11-19-2026</date><time>2:00pm</time><impact>Low</impact><forecast></forecast><previous></previous></event>
   </weeklyevents>`;
   const evs = H.parseFx(xml);
-  chk('parseFx menemukan event dengan arah', evs.length === 2);
-  const cpi = evs[0];
+  /* Kalender kini LENGKAP: event tanpa prakiraan tetap masuk sebagai agenda
+     (arah tidak ditebak), jadi jumlahnya 3 — bukan 2 seperti saat masih dibuang. */
+  chk('parseFx menemukan semua event, termasuk yang tanpa prakiraan', evs.length === 3);
+  const cpi = evs.find(e => e.title === 'CPI y/y');
   chk('CPI beat -> USD menguat (dirCcy=1) & XAU melemah', cpi.dirCcy === 1 && cpi.impacts.some(x => x.sym === 'XAU/USD' && x.dir === -1));
   chk('klasifikasi judul inflasi = hawk', H.classify('CPI y/y') === 'hawk');
-  const un = evs[1];
+  const un = evs.find(e => e.title === 'Unemployment Claims');
   chk('claims naik -> USD melemah (dirCcy=-1) & USD/JPY melemah', un.dirCcy === -1 && un.impacts.some(x => x.sym === 'USD/JPY' && x.dir === -1));
+  const speech = evs.find(e => e.title === 'No Forecast Speech');
+  chk('event tanpa prakiraan tetap tampil tanpa arah karangan', !!speech && speech.dirCcy === 0 && speech.impacts.length === 0);
   const ts = H.etToUtc('11-18-2026', '8:30am');
   chk('konversi waktu ET->UTC valid (Nov = UTC-5, 8:30am -> 13:30 UTC)', Math.abs(ts - Date.UTC(2026, 10, 18, 13, 30)) <= 3600e3);
   const instEvs = newsEdge.generateInstitutionalEvents(Date.UTC(2026, 10, 18, 12, 0, 0));
