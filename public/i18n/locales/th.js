@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ เซ็ตอัพระดับสูง {tf}",
     "eNoTradeTf": "🚫 โซนห้ามเทรด {tf}",
     "eGateLockOk": "🔒 เซ็ตอัพถูกล็อกที่ TF {tf} — {dir} • คะแนน {s} • วินเรท {w}% ค่า Entry/SL/TP จะคงเดิมจนกว่า TP จะแตะ SL จะถูกทะลุ หรือโครงสร้างปิดแท่งทำให้ Order Block เป็นโมฆะ",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ ไทม์เฟรม {tf} ห้ามเข้าเทรด (เสี่ยงขาดทุน) — ด่านสถาบันปฏิเสธแล้ว จะไม่มีตัวเลข Entry/SL/TP ถูกบังคับบน TF นี้",
     "eGateBest": "สถานะสแกนไทม์เฟรมที่ดีสุด → สแคลป์ปิ้ง: {sc} | อินทราเดย์: {id} | สวิง: {sw}",
     "eGateBestHint": "✖ หมายถึงไทม์เฟรมนั้นยังไม่มีเซ็ตอัพที่ผ่านเกณฑ์ (ถูกบล็อก — ไม่ใช่คำแนะนำ) เปิด TF ที่มี ✅ (PRO, ≥62) หรือ ★ (ELITE, ≥84 และ WR ≥78%)",

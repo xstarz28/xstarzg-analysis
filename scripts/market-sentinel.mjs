@@ -1810,16 +1810,38 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
     const key = `${alarmId}|level|${Math.round(level * 1000)}`;
     if (cache.alarmNotified[key]) return;
     cache.alarmNotified[key] = Date.now();
+    /* Alarm level adalah pengingat harga, bukan tiket entry. Saat level tersentuh
+       kita WAJIB menilai ulang setup pada candle M5 yang sudah tutup: kalau skor
+       sudah turun di bawah ambang / arah NETRAL, katakan terus terang supaya
+       trader tidak mengira level lama masih sah sebagai order. */
+    const aScore = a && !a.error ? Number(a.confluenceScore || a.confidence || 0) : null;
+    const aDir = a && !a.error && (a.direction === 'LONG' || a.direction === 'SHORT') ? a.direction : null;
+    const setupLive = aScore != null && aDir != null && aScore >= MIN_SCORE &&
+      a.signalEligible === true &&
+      (!a.topDown || a.topDown.isAligned !== false) &&
+      evaluateDoctrine({ analysis: a }).verdict === 'PASS';
+    const setupLineId = aScore == null
+      ? '⚠️ Putusan M5 saat ini tidak tersedia. Jangan entry dari alarm ini.'
+      : setupLive
+        ? `✅ Setup M5 masih sah saat level tersentuh: <b>${aDir} · skor ${aScore}%</b>. Tetap Anda yang memutuskan setelah melihat chart.`
+        : `⚠️ <b>Setup M5 sudah GUGUR</b> saat level tersentuh — sekarang ${aDir ? aDir + ' · ' : ''}skor <b>${aScore}%</b> (ambang ${MIN_SCORE}%). Level ini hanya pengingat harga: <b>JANGAN entry</b> dari alarm ini.`;
+    const setupLineEn = aScore == null
+      ? '⚠️ The M5 verdict is unavailable right now. Do not enter from this alarm.'
+      : setupLive
+        ? `✅ The M5 setup is still valid at this touch: <b>${aDir} · score ${aScore}%</b>. The decision remains yours after reading the chart.`
+        : `⚠️ <b>The M5 setup is already INVALID</b> at this touch — now ${aDir ? aDir + ' · ' : ''}score <b>${aScore}%</b> (gate ${MIN_SCORE}%). This level is only a price reminder: <b>do NOT enter</b> from this alarm.`;
     const msgId =
       `🔔 <b>[ALARM HARGA 24/7 — ${sym}]</b>\n\n` +
       `Level ditunggu: <b>${formatP(level, sym)}</b>\n` +
       `Harga terakhir: <b>${formatP(livePrice, sym)}</b>\n\n` +
-      `⚡ <i>Harga baru saja melintasi level ini. Buka terminal, lihat putusan M5, lalu putuskan sendiri. Alarm ini bukan perintah order.</i>`;
+      `${setupLineId}\n\n` +
+      `⚡ <i>Alarm ini bukan perintah order.</i>`;
     const msgEn =
       `🔔 <b>[24/7 PRICE ALARM — ${sym}]</b>\n\n` +
       `Watched level: <b>${formatP(level, sym)}</b>\n` +
       `Last price: <b>${formatP(livePrice, sym)}</b>\n\n` +
-      `⚡ <i>Price has just crossed this level. Open the terminal, read the M5 verdict, and decide yourself. This alarm is not an order instruction.</i>`;
+      `${setupLineEn}\n\n` +
+      `⚡ <i>This alarm is not an order instruction.</i>`;
     await sendFn(msgId, {
       id: msgId,
       en: msgEn,

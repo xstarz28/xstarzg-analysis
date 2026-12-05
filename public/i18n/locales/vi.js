@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ SETUP TINH ANH {tf}",
     "eNoTradeTf": "🚫 KHU VỰC CẤM GIAO DỊCH {tf}",
     "eGateLockOk": "🔒 Setup ĐÃ KHÓA trên TF {tf} — {dir} • điểm {s} • winrate {w}%. Entry/SL/TP giữ nguyên tới khi chạm TP, thủng SL hoặc cấu trúc đóng cửa vô hiệu Order Block.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ KHUNG THỜI GIAN {tf} CẤM VÀO LỆNH (dễ lỗ) — cổng tổ chức đã từ chối; không ép số Entry/SL/TP trên TF này.",
     "eGateBest": "Trạng thái quét khung giờ tối ưu → Scalping: {sc} | Intraday: {id} | Swing: {sw}",
     "eGateBestHint": "✖ nghĩa là khung đó CHƯA có setup hợp lệ (bị cổng chặn — không phải khuyến nghị). Mở TF có ✅ (PRO, ≥62) hoặc ★ (ELITE, ≥84 & WR ≥78%).",

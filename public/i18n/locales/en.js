@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ ELITE SETUP {tf}",
     "eNoTradeTf": "🚫 NO-TRADE ZONE {tf}",
     "eGateLockOk": "🔒 Setup LOCKED on TF {tf} — {dir} • score {s} • winrate {w}%. Entry/SL/TP numbers stay permanent until TP is hit, SL is broken, or closing structure invalidates the Order Block.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ TIMEFRAME {tf} FORBIDDEN FOR ENTRY (loss-prone) — the institutional gate rejected it; no Entry/SL/TP numbers are forced on this TF.",
     "eGateBest": "Best-Timeframe Scan Status → Scalping: {sc} | Intraday: {id} | Swing: {sw}",
     "eGateBestHint": "✖ means that horizon currently has NO qualifying setup (gate-blocked — not a recommendation). Open TF marked ✅ (PRO, score ≥62) or ★ (ELITE, score ≥84 & WR ≥78%).",

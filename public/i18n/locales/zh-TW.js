@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ 菁英形態 {tf}",
     "eNoTradeTf": "🚫 禁止交易區 {tf}",
     "eGateLockOk": "🔒 形態已鎖定於 {tf} — {dir} • 評分 {s} • 勝率 {w}%。Entry/SL/TP 保持不變，直至觸及 TP、跌破 SL 或收盤結構推翻訂單塊。",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ 時間框架 {tf} 禁止進場（易虧損）—— 機構門禁已拒絕；本 TF 不會強行給出 Entry/SL/TP 數值。",
     "eGateBest": "最佳時間框架掃描狀態 → 剝頭皮: {sc} | 日內: {id} | 波段: {sw}",
     "eGateBestHint": "✖ 表示該週期尚無合格建倉（被閘門拒絕——非推薦）。請打開標有 ✅（PRO，≥62）或 ★（ELITE，≥84 且 WR≥78%）的週期。",

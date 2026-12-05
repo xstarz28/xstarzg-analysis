@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ إعداد نخبوي {tf}",
     "eNoTradeTf": "🚫 منطقة ممنوع التداول {tf}",
     "eGateLockOk": "🔒 الإعداد مقفل على TF ‏{tf} — {dir} • النتيجة {s} • الفوز {w}%. تبقى Entry/SL/TP ثابتة حتى بلوغ TP أو كسر SL أو إبطال هيكل الإغلاق لكتلة الأوامر.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ الإطار الزمني {tf} محظور للدخول (معرّض للخسارة) — بوابة المؤسسات رفضته؛ لن تُفرض أرقام Entry/SL/TP على هذا الإطار.",
     "eGateBest": "حالة أفضل إطار زمني ممسوح → سكالبينغ: {sc} | يومي: {id} | سوينغ: {sw}",
     "eGateBestHint": "✖ تعني أن ذلك الأفق لا يملك إعداداً صالحاً بعد (محجوب — ليست توصية). افتح إطاراً عليه ✅ (PRO، ≥62) أو ★ (ELITE، ≥84 و WR ≥78%).",

@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ ELITE SETUP {tf}",
     "eNoTradeTf": "🚫 NO-TRADE ZONE {tf}",
     "eGateLockOk": "🔒 Setup TERKUNCI di TF {tf} — {dir} • skor {s} • winrate {w}%. Angka Entry/SL/TP permanen hingga TP tersentuh, SL tembus, atau struktur penutup membatalkan Order Block.",
+    "eGateCandidate": "🟡 KANDIDAT SINYAL — belum terbit & belum terkunci (TF {tf} • {dir} • skor {s}). Angka Entry/SL/TP dihitung ulang setiap candle {tf} baru tutup, jadi bisa bergeser atau gugur bila skor turun. Butuh konfirmasi dua siklus ≥60 detik sebelum masuk jurnal dan Telegram.",
     "eGateForbidden": "⛔ TIMEFRAME {tf} DILARANG ENTRY (rawan loss) — gerbang institusional menolak; tidak ada angka Entry/SL/TP yang dipaksakan di TF ini.",
     "eGateBest": "Status Scan Timeframe Terbaik → Scalping: {sc} | Intraday: {id} | Swing: {sw}",
     "eGateBestHint": "✖ artinya horizon itu BELUM ADA setup layak (ditahan gerbang — bukan rekomendasi). Buka TF berlogo ✅ (PRO, skor ≥62) atau ★ (ELITE, skor ≥84 & WR ≥78%).",

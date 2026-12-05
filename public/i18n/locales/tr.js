@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ ELİT KURULUM {tf}",
     "eNoTradeTf": "🚫 İŞLEM YAPILMAZ BÖLGE {tf}",
     "eGateLockOk": "🔒 Kurulum TF {tf} üzerinde KİLİTLİ — {dir} • skor {s} • winrate {w}%. TP görülene, SL kırılana veya kapanış yapısı Order Block’u geçersiz kılana kadar Entry/SL/TP sabittir.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ ZAMAN DİLİMİ {tf} GİRİŞE YASAK (zarar riski) — kurumsal kapı reddetti; bu TF üzerinde Entry/SL/TP değerleri zorlanmaz.",
     "eGateBest": "En İyi Zaman Dilimi Tarama Durumu → Scalping: {sc} | Gün İçi: {id} | Swing: {sw}",
     "eGateBestHint": "✖ o ufkun henüz geçerli bir kurulumu OLMADIĞI anlamına gelir (kapı engelli — öneri değil). ✅ (PRO, ≥62) veya ★ (ELITE, ≥84 ve WR ≥%78) işaretli TF'yi açın.",

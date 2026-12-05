@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ 엘리트 셋업 {tf}",
     "eNoTradeTf": "🚫 노트레이드 존 {tf}",
     "eGateLockOk": "🔒 셋업이 TF {tf}에 잠김 — {dir} • 점수 {s} • 승률 {w}%. TP 도달·SL 이탈·종가 구조가 오더블록을 무효화할 때까지 Entry/SL/TP는 고정됩니다.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ 타임프레임 {tf} 진입 금지(손실 위험) — 기관 게이트가 거부했습니다. 이 TF에서는 Entry/SL/TP 수치를 억지로 표시하지 않습니다.",
     "eGateBest": "최적 타임프레임 스캔 상태 → 스캘핑: {sc} | 인트라데이: {id} | 스윙: {sw}",
     "eGateBestHint": "✖는 해당 호라이즌에 아직 유효한 셋업이 없다는 뜻입니다 (게이트 거절 — 추천 아님). ✅ (PRO, 점수≥62) 또는 ★ (ELITE, ≥84 & WR≥78%) TF를 여세요.",

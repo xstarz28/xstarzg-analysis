@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ ELITE-SETUP {tf}",
     "eNoTradeTf": "🚫 NO-TRADE-ZONE {tf}",
     "eGateLockOk": "🔒 Setup VERGRENDELD op TF {tf} — {dir} • score {s} • winrate {w}%. Entry/SL/TP blijven vast tot TP is geraakt, SL is gebroken of de slotstructuur de Order Block ongeldig maakt.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ TIMEFRAME {tf} VERBODEN VOOR ENTRY (verliesgevoelig) — de institutionele poort weigerde het; er worden geen Entry/SL/TP-waarden afgedwongen op dit TF.",
     "eGateBest": "Status Timeframe-Scan → Scalping: {sc} | Intraday: {id} | Swing: {sw}",
     "eGateBestHint": "✖ betekent dat deze horizon NOG GEEN geldige setup heeft (geblokkeerd — geen aanbeveling). Open TF met ✅ (PRO, ≥62) of ★ (ELITE, ≥84 & WR ≥78%).",

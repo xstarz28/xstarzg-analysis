@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ エリートセットアップ {tf}",
     "eNoTradeTf": "🚫 ノートレードゾーン {tf}",
     "eGateLockOk": "🔒 セットアップを TF {tf} でロック — {dir} • スコア {s} • 勝率 {w}%。TP到達・SL突破・終値構造がオーダーブロックを無効化するまで Entry/SL/TP は不変です。",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ 時間枠 {tf} はエントリー禁止（損失リスク大）— 機関ゲートが却下。このTFでは Entry/SL/TP の数値を強制表示しません。",
     "eGateBest": "最適タイムフレーム・スキャン状態 → スキャル: {sc} | デイ: {id} | スイング: {sw}",
     "eGateBestHint": "✖はそのホライズンに有効なセットアップがまだ無い意味です（ゲートで拒否 — 推奨ではありません）。✅（PRO、スコア62以上）または★（ELITE、84以上かつWR78%以上）のTFを開いてください。",

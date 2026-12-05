@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.101';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.102';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.101';
+      s.src = '/js/engine-boot.js?v=2027.102';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.101';
+    bootScript.src = '/js/engine-boot.js?v=2027.102';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -3010,7 +3010,7 @@ function gateBlockHtml(a) {
   if (!a || a.error) return '';
   if (state.mode !== 'trader') return '';
   var out = '';
-  if (a.lockedSignal || a.signalEligible) {
+  if (a.lockedSignal) {
     var dTxt = a.direction === 'LONG' ? T('ui.tbLong', '▲ LONG / BUY') : T('ui.tbShort', '▼ SHORT / SELL');
     out += '<div style="margin-top:7px;padding:7px 9px;border-radius:7px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;color:#a7f3d0;">' +
       fillTpl(T('ui.eGateLockOk', '🔒 Setup TERKUNCI di TF {tf} — {dir} • skor {s} • winrate {w}%. Angka Entry/SL/TP permanen hingga TP tersentuh, SL tembus, atau struktur penutup membatalkan Order Block.'), {
@@ -3018,12 +3018,23 @@ function gateBlockHtml(a) {
         s: (a.lockScore || a.confluenceScore || 0), w: num(a.lockWinRate || (a.backtest ? a.backtest.winRate : 0)).toFixed(1)
       }) + '</div>';
 
-    if (a.lockedSignal && a.signalEligible !== true) {
+    if (a.signalEligible !== true) {
       out += '<div style="margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.35);font-size:11.5px;color:#fde68a;">' +
         T('ui.eLockedNoAdd', 'ℹ️ This lock only keeps monitoring the earlier setup — it is not permission to add a new position while the current candle is rejected by the gate.') +
         '</div>';
     }
-
+  } else if (a.signalEligible) {
+    /* KANDIDAT ≠ SINYAL TERBIT. Tanpa kunci, Entry/SL/TP dihitung ulang dari
+       candle yang baru tutup dan bisa bergeser; dulu panel menulis "Setup
+       TERKUNCI ... permanen" hanya karena gerbang lolos, sehingga Entry yang
+       berubah terlihat seperti sinyal palsu. */
+    out += '<div style="margin-top:7px;padding:7px 9px;border-radius:7px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.4);font-size:11.5px;color:#fde68a;">' +
+      fillTpl(T('ui.eGateCandidate', '🟡 KANDIDAT SINYAL — belum terbit & belum terkunci (TF {tf} • {dir} • skor {s}). Angka Entry/SL/TP dihitung ulang setiap candle {tf} baru tutup, jadi bisa bergeser atau gugur bila skor turun. Butuh konfirmasi dua siklus ≥60 detik sebelum masuk jurnal dan Telegram.'), {
+        tf: (a.timeframe || state.tf), dir: (a.direction === 'LONG' ? T('ui.tbLong', '▲ LONG / BUY') : T('ui.tbShort', '▼ SHORT / SELL')),
+        s: (a.confluenceScore || 0)
+      }) + '</div>';
+  }
+  if (a.lockedSignal || a.signalEligible) {
     var tm = a.tradeManagement || {};
     var L = (typeof effectiveLevels === 'function') ? effectiveLevels(a) : (a.levels || {});
     var slPlusVal = tm.slPlus || (a.direction === 'LONG' ? Number(L.entry) * 1.0008 : Number(L.entry) * 0.9992);
@@ -4186,7 +4197,7 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.101: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+/* v2027.102: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
    UTC. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
@@ -4362,7 +4373,7 @@ function deskCatalystValue(symbol, fallbackTxt) {
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
-/* v2027.101: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
+/* v2027.102: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
    hari ini. Tanpa ini XStarZG melihat jadwal ke depan tetapi buta pada apa yang
    baru terjadi — persis yang membuat bias pra-news terasa "nyambung" padahal
    datanya sudah meleset. */
@@ -4635,7 +4646,7 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-    /* v2027.101: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+    /* v2027.102: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
        arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
        (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
        dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
@@ -4736,7 +4747,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.101: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.102: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -7158,8 +7169,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.101',
-        badge: '/assets/favicon.svg?v=2027.101',
+        icon: '/assets/favicon.svg?v=2027.102',
+        badge: '/assets/favicon.svg?v=2027.102',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7396,7 +7407,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.101: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.102: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7685,7 +7696,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.101. Saat mematikan alarm, keduanya dihapus. */
+       v2027.102. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);

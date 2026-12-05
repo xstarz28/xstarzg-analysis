@@ -502,6 +502,7 @@ export default {
     "eEliteSetup": "✅ ЭЛИТНЫЙ СЕТАП {tf}",
     "eNoTradeTf": "🚫 ЗОНА БЕЗ СДЕЛОК {tf}",
     "eGateLockOk": "🔒 Сетап ЗАБЛОКИРОВАН на TF {tf} — {dir} • скор {s} • винрейт {w}%. Значения Entry/SL/TP неизменны, пока не достигнут TP, не сломан SL или структура закрытия не отменит ордер-блок.",
+    "eGateCandidate": "🟡 SIGNAL CANDIDATE — not published and not locked (TF {tf} • {dir} • score {s}). Entry/SL/TP are recomputed each time a new {tf} candle closes, so they can shift or expire when the score drops. Two cycles ≥60s apart are required before it enters the journal and Telegram.",
     "eGateForbidden": "⛔ Таймфрейм {tf}: ВХОД ЗАПРЕЩЁН (риск убытка) — институциональный фильтр отклонил; на этом ТФ значения Entry/SL/TP не форсируются.",
     "eGateBest": "Статус сканирования таймфреймов → Скальпинг: {sc} | Интрадей: {id} | Свинг: {sw}",
     "eGateBestHint": "✖ значит, что на этом горизонте пока НЕТ валидного сетапа (отклонён фильтром — не рекомендация). Откройте ТФ с ✅ (PRO, ≥62) или ★ (ELITE, ≥84 и WR ≥78%).",
