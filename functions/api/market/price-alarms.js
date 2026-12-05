@@ -49,8 +49,10 @@ async function resolveUser(request, env) {
 function alarmId(email, symbol, tf, kind = 'signal', level = 0) {
   const base = `alarm:${email}:${String(symbol).toUpperCase()}|${tf}`;
   // Alarm level (harga tertentu) boleh lebih dari satu per pair, jadi level ikut
-  // menjadi bagian id. Alarm lonceng/touch lama tetap satu per pair agar id-nya
-  // tidak berubah dan alarm yang sudah aktif tidak hilang saat deploy.
+  // menjadi bagian id. Alarm "touch" juga butuh id sendiri supaya bisa hidup
+  // berdampingan dengan alarm sinyal untuk pair yang sama (dulu hanya sinyal yang
+  // tersimpan di cloud, sehingga alert sentuh entry hanya berbunyi di browser).
+  if (kind === 'touch') return `${base}|T`;
   return kind === 'level' && Number(level) > 0 ? `${base}|L${Number(level)}` : base;
 }
 

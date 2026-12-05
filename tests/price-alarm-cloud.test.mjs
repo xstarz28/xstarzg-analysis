@@ -25,6 +25,8 @@ test('id alarm level memuat harganya dan tidak menabrak alarm lonceng lama', () 
   assert.equal(base, 'alarm:a@b.c:GBP/USD|H1');
   assert.equal(l1, 'alarm:a@b.c:GBP/USD|H1|L1.2655');
   assert.notEqual(l1, l2);
+  // Alarm sentuh entry punya id sendiri agar bisa hidup bersama alarm sinyal.
+  assert.equal(__testHooks.alarmId('a@b.c', 'GBP/USD', 'H1', 'touch'), 'alarm:a@b.c:GBP/USD|H1|T');
 });
 
 test('sentinel: pembacaan pertama hanya jadi patokan, tidak berbunyi', async () => {
@@ -76,6 +78,9 @@ test('klien: alarm level disinkronkan ke cloud dan tidak mengirim Telegram ganda
   assert.match(appSrc, /paCloudSync\(alarm, 'save'\)/);
   assert.match(appSrc, /paCloudSync\(target, 'remove'\)/);
   assert.match(appSrc, /if \(!alarm\.cloud\) \{ try \{ sendTelegramAlert\(tg\); \} catch \(e\) \{\} \}/);
+  // Alarm lonceng menyimpan 'touch' ke cloud supaya sentuhan entry juga terkirim
+  // tanpa dashboard terbuka.
+  assert.match(appSrc, /send\('touch'\)/);
   // Saat halaman dibuka, patokan harga lama dibuang agar tidak ada trigger retroaktif.
   assert.match(appSrc, /if \(a\.status === 'ACTIVE'\) a\.refPrice = null;/);
 });

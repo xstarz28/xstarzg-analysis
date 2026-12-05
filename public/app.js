@@ -7583,22 +7583,28 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
    bukan pengganti stop-loss yang dipasang di exchange. */
 function syncCloudPriceAlarm(action) {
   if (!state.user || !state.user.email) return Promise.resolve(null);
-  var alarm = {
-    symbol: (alarmState.symbol || state.symbol || '').toUpperCase(),
-    tf: state.tf || 'H1',
-    kind: 'signal',
-    entry: (state.lastAnalysis && state.lastAnalysis.levels && state.lastAnalysis.levels.entry) || state.livePrice || null
-  };
-  if (!alarm.symbol) return Promise.resolve(null);
+  var symbol = (alarmState.symbol || state.symbol || '').toUpperCase();
+  if (!symbol) return Promise.resolve(null);
+  var entry = Number((state.lastAnalysis && state.lastAnalysis.levels && state.lastAnalysis.levels.entry) || state.livePrice || 0) || null;
+  var tf = state.tf || 'H1';
   return ensureAuthToken().then(function (token) {
     if (!token) throw new Error('Cloud alarm sync requires an authenticated session');
-    return fetch('/api/market/price-alarms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ action: action, alarm: alarm })
-    });
-  }).then(function (r) {
-    return r && r.json ? r.json() : null;
+    var send = function (kind) {
+      return fetch('/api/market/price-alarms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ action: action, alarm: { symbol: symbol, tf: tf, kind: kind, entry: entry } })
+      }).then(function (r) { return r && r.json ? r.json() : null; });
+    };
+    /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
+       'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
+       baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
+       v2027.88. Saat mematikan alarm, keduanya dihapus. */
+    var jobs = [send('signal')];
+    if (action === 'remove' || entry > 0) jobs.push(send('touch'));
+    return Promise.all(jobs);
+  }).then(function (rows) {
+    return Array.isArray(rows) ? (rows[0] || null) : null;
   }).catch(function (err) {
     console.warn('Cloud alarm sync failed:', err.message);
     return null;
