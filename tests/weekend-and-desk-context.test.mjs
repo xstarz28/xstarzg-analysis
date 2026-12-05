@@ -54,6 +54,23 @@ test('snapshot screener membuang pasar tutup dan menandainya', () => {
   assert.ok(!screenerJs.includes('Asia/Jakarta'), 'screener memakai UTC, bukan WIB');
 });
 
+test('semua waktu yang tampil memakai UTC, termasuk jurnal dan snapshot investor', () => {
+  const journal = fs.readFileSync(path.join(root, 'public', 'journal', 'journal.js'), 'utf-8');
+  const investor = fs.readFileSync(path.join(root, 'public', 'investor', 'investor.js'), 'utf-8');
+  const snapshot = fs.readFileSync(path.join(root, 'functions', 'api', 'investor', 'snapshot.js'), 'utf-8');
+  assert.ok(journal.includes("timeZone: 'UTC'"), 'jurnal memakai UTC');
+  assert.ok(!/Asia\/Jakarta|WIB/.test(journal), 'jurnal tidak lagi menampilkan WIB');
+  assert.ok(investor.includes("timeZone: 'UTC'") && investor.includes("' (UTC): "), 'snapshot investor berlabel UTC');
+  assert.ok(snapshot.includes('const D1_TTL_MS = 6 * 60 * 60 * 1000'), 'snapshot dihitung ulang paling lambat tiap 6 jam');
+  assert.ok(!/Asia\/Jakarta|WIB/.test(fs.readFileSync(path.join(root, 'public', 'app.js'), 'utf-8')), 'terminal tidak menyisakan WIB');
+});
+
+test('panel Nansen yang butuh kredit sudah dihapus', () => {
+  assert.equal(fs.existsSync(path.join(root, 'functions', 'api', 'market', 'smart-money.js')), false);
+  assert.ok(!app.includes('smartMoneyBlock'), 'tidak ada panel smart money');
+  assert.ok(!app.includes('/api/market/smart-money'), 'tidak ada panggilan endpoint berbayar');
+});
+
 test('desk note memuat rilis penting kemarin dan mengirimkannya ke analisis', () => {
   assert.ok(app.includes('function deskYesterdayEvents('), 'ada pengumpul rilis kemarin');
   assert.ok(app.includes("newsWibDayKey(Date.now() - 86400e3)"), 'diambil dari hari UTC kemarin');

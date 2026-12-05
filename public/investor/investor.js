@@ -134,7 +134,7 @@
     var cov = d.coverage || { ok: 0, total: 0 };
     el('pillCoverage').innerHTML = tx('Cakupan', 'Coverage') + ': <b>' + cov.ok + '/' + cov.total + '</b>';
     var at = d.updatedAt ? new Date(d.updatedAt) : null;
-    el('pillUpdated').innerHTML = tx('Snapshot', 'Snapshot') + ': <b>' + (at ? at.toLocaleString(L === 'id' ? 'id-ID' : 'en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—') + '</b>';
+    el('pillUpdated').innerHTML = tx('Snapshot', 'Snapshot') + ' (UTC): <b>' + (at ? at.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC' : '—') + '</b>';
     el('missingBody').innerHTML = (d.failed && d.failed.length)
       ? d.failed.map(function (f) { return '<div><b>' + f.symbol + '</b> — ' + f.reason + '</div>'; }).join('')
       : tx('Semua instrumen berhasil dihitung.', 'All instruments were computed.');
@@ -325,7 +325,7 @@
 
   /* Query skema mencegah respons snapshot lama (Cache-Control 6 jam) dipakai
      browser dari HTTP cache setelah bentuk data berubah. */
-  fetch('/api/investor/snapshot?schema=3', { cache: 'no-cache' })
+  fetch('/api/investor/snapshot?schema=4', { cache: 'no-cache' })
     .then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { throw new Error(j && j.error ? j.error : ('HTTP ' + r.status)); }); })
     .then(function (data) {
       if (!data || !data.ok) throw new Error((data && data.error) || 'empty snapshot');

@@ -711,7 +711,7 @@ export function getInstrumentSessionInfo(symbol, timestampSec) {
     isOptimal = usMin >= (14 * 60 + 30) && usMin <= (21 * 60);
     sessionDesc = isOptimal ? 'Bursa AS (NYSE/Nasdaq) Sedang Buka' : 'Di Luar Jam Regular Bursa AS';
   } else if (isIdxStock) {
-    bestSession = 'Sesi Bursa IDX (02:00 - 09:00 UTC / 09:00 - 16:00 WIB)';
+    bestSession = 'Sesi Bursa IDX (02:00 - 09:00 UTC)';
     isOptimal = (utcHour >= 2 && utcHour < 9);
     sessionDesc = isOptimal ? 'Sesi Perdagangan Saham Indonesia Aktif' : 'Bursa IDX Tutup';
   } else {

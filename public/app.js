@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.94';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.95';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.94';
+      s.src = '/js/engine-boot.js?v=2027.95';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.94';
+    bootScript.src = '/js/engine-boot.js?v=2027.95';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -822,7 +822,7 @@ try { if (typeof window !== 'undefined') window.drawCanvasFallbackChart = drawCa
 
 /* Memeriksa apakah sesi bursa untuk instrumen ini sedang buka.
    Kripto & DEX buka 24/7/365. Forex, Emas/Logam, Komoditas & Saham tutup di akhir pekan.
-   Saham IDX buka 09:00 - 16:00 WIB (02:00 - 09:00 UTC). Saham US buka 09:30 - 16:00 EST (14:30 - 21:00 UTC). */
+   Saham IDX buka 09:00 - 16:00 UTC (02:00 - 09:00 UTC). Saham US buka 09:30 - 16:00 EST (14:30 - 21:00 UTC). */
 function isAssetMarketOpen(symbol) {
   var s = String(symbol || '').toUpperCase().trim();
   // Kripto dan token DEX selalu buka 24/7/365 nonstop
@@ -845,7 +845,7 @@ function isAssetMarketOpen(symbol) {
   if (dayUtc === 5 && hourUtc >= 22) return false;
 
   // Pasar Saham Indonesia (IDX / .JK / IHSG):
-  // Buka Senin - Jumat jam 09:00 - 16:00 WIB (02:00 - 09:00 UTC)
+  // Buka Senin - Jumat jam 09:00 - 16:00 UTC (02:00 - 09:00 UTC)
   var isIdx = s.slice(-3) === '.JK' || s === 'IHSG';
   if (isIdx) {
     if (dayUtc === 0 || dayUtc === 6) return false;
@@ -4160,7 +4160,7 @@ function newsFmtTime(ts) {
 
 /* ==================== MORNING DESK NOTE (v2027.50) ====================
    Catatan harian yang DIRAKIT DARI kalender ekonomi situs (bukan angka karangan):
-   agenda hari ini (WIB), konsensus arah per mata uang, potensi naik/turun per
+   agenda hari ini (UTC), konsensus arah per mata uang, potensi naik/turun per
    instrumen, kelas volatilitas + aturan scalp, sentimen terukur dari candle,
    dan audit prakiraan sebelum vs hasil rilis setelahnya. Ringkasannya dipakai
    sebagai konteks fundamental di pilar "Katalis Terdekat". */
@@ -4186,8 +4186,8 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.94: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
-   WIB. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
+/* v2027.95: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+   UTC. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
   try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)); }
@@ -4362,7 +4362,7 @@ function deskCatalystValue(symbol, fallbackTxt) {
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
-/* v2027.94: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
+/* v2027.95: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
    hari ini. Tanpa ini XStarZG melihat jadwal ke depan tetapi buta pada apa yang
    baru terjadi — persis yang membuat bias pra-news terasa "nyambung" padahal
    datanya sudah meleset. */
@@ -4389,48 +4389,6 @@ function deskCatalystNote(symbol, fallbackTxt) {
   if (parts.length) return parts.join(' ');
   return fallbackTxt ? localizeEngineString(fallbackTxt) : null;
 }
-/* v2027.94: arus wallet Smart Money on-chain (Nansen). Panel hanya muncul bila
-   server punya NANSEN_API_KEY; tanpa kunci tidak ada panel dan tidak ada angka. */
-var smartMoneyState = { data: null, loaded: false, at: 0 };
-function fmtSmartUsd(v) {
-  var n = Number(v) || 0;
-  var a = Math.abs(n);
-  var s = a >= 1e9 ? (a / 1e9).toFixed(1) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'K' : String(Math.round(a));
-  return (n < 0 ? '−$' : '+$') + s;
-}
-function loadSmartMoney(force) {
-  if (!force && smartMoneyState.loaded && Date.now() - smartMoneyState.at < 6 * 3600e3) return;
-  fetch('/api/market/smart-money', { cache: 'no-store' })
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      smartMoneyState.loaded = true;
-      smartMoneyState.at = Date.now();
-      smartMoneyState.data = (j && j.ok) ? j : null;
-      if (smartMoneyState.data) renderDeskNote();
-    })
-    .catch(function () { smartMoneyState.loaded = true; });
-}
-function smartMoneyBlock() {
-  var sm = smartMoneyState.data;
-  if (!sm) return '';
-  var isId = deskLang() === 'id';
-  function line(r) {
-    return '<div style="font-size:10.8px;color:' + (r.netflow7d >= 0 ? '#34d399' : '#fb7185') + ';line-height:1.55;">' +
-      '$' + escH(r.symbol) + ' <b>' + fmtSmartUsd(r.netflow7d) + '</b>' +
-      (r.sector ? ' <span style="color:#94a3b8;">· ' + escH(r.sector) + '</span>' : '') + '</div>';
-  }
-  var body = '<div style="font-size:10.3px;color:#94a3b8;margin:0 0 5px;line-height:1.45;">' +
-    (isId ? 'Netflow wallet berlabel Smart Money Nansen, 7 hari.' : 'Nansen Smart Money labelled wallet netflow, 7 days.') + '</div>';
-  if (sm.inflow && sm.inflow.length) {
-    body += '<div style="font-size:10.3px;color:#6ee7b7;font-weight:700;margin-top:2px;">' + (isId ? '🟢 Lagi diborong' : '🟢 Being accumulated') + '</div>' + sm.inflow.map(line).join('');
-  }
-  if (sm.outflow && sm.outflow.length) {
-    body += '<div style="font-size:10.3px;color:#fda4af;font-weight:700;margin-top:5px;">' + (isId ? '🔴 Lagi dilepas' : '🔴 Being distributed') + '</div>' + sm.outflow.map(line).join('');
-  }
-  body += '<div style="font-size:9.5px;color:#64748b;margin-top:6px;">' + (isId ? 'Sumber: Nansen · ' : 'Source: Nansen · ') +
-    (sm.scanned || 0) + (isId ? ' token · diperbarui ' : ' tokens · updated ') + newsWibTime(sm.updatedAt || Date.now()) + ' UTC</div>';
-  return deskBlock('🕵️ SMART MONEY · ON-CHAIN 7D', body, 'rgba(52,211,153,0.35)');
-}
 function renderDeskNote() {
   var box = $id('deskNoteBox');
   if (!box) return;
@@ -4442,7 +4400,7 @@ function renderDeskNote() {
   var agenda = (today.length ? today : evs.filter(function (ev) { return ev.ts >= now - 60 * 60e3; }).slice(0, 6))
     .slice().sort(function (a, b) { return a.ts - b.ts; }).slice(0, 8);
 
-  // 1. Agenda hari ini (WIB) — jadwal, prakiraan, dan potensi per instrumen.
+  // 1. Agenda hari ini (UTC) — jadwal, prakiraan, dan potensi per instrumen.
   var agendaBody = '';
   if (agenda.some(function (ev) { return ev.estimated === true || ev.src === 'SCHEDULE_ESTIMATED'; })) {
     agendaBody += '<div style="font-size:10.3px;color:#fbbf24;margin:0 0 5px;line-height:1.45;">' +
@@ -4626,7 +4584,6 @@ function renderDeskNote() {
     deskBlock(T('ui.deskSentiment', 'Measured sentiment & flow'), sentBody) +
     deskBlock(T('ui.deskAudit', 'Pre-news vs post-news audit'), auditBody) +
     deskBlock(T('ui.deskYesterday', 'Yesterday\u2019s key releases (UTC)'), yBody, 'rgba(251,191,36,0.35)') +
-    smartMoneyBlock() +
     deskBlock(T('ui.deskEngineTitle', 'Input for XStarZG analysis'), engineBody, 'rgba(167,139,250,0.35)') +
     '</div>' +
     '<div style="font-size:10.5px;color:#64748b;margin-top:8px;">' + escH(srcTxt) + ' · ' +
@@ -4678,7 +4635,7 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-    /* v2027.94: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+    /* v2027.95: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
        arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
        (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
        dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
@@ -4779,7 +4736,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.94: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.95: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -7201,8 +7158,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.94',
-        badge: '/assets/favicon.svg?v=2027.94',
+        icon: '/assets/favicon.svg?v=2027.95',
+        badge: '/assets/favicon.svg?v=2027.95',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7439,7 +7396,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.94: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.95: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7728,7 +7685,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.94. Saat mematikan alarm, keduanya dihapus. */
+       v2027.95. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);
@@ -11120,7 +11077,6 @@ if (document.readyState === 'loading') {
       // Initial background feeds run only after an actual workspace entry.
       if (isInWork) {
         try { fetchNewsCalendar(false); } catch (e) {}
-        try { loadSmartMoney(false); } catch (e) {}
         try { fetchMacroRegime(false); } catch (e) {}
         try { renderMacroMap(); } catch (e) {}
         try { renderSignalJournal(); } catch (e) {}

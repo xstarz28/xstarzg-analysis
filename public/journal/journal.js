@@ -42,8 +42,8 @@ function fmtTime(ts) {
   if (!Number.isFinite(v) || v <= 0) return '—';
   try {
     return new Intl.DateTimeFormat(NUM_LOCALE, {
-      timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
-    }).format(new Date(v)) + ' WIB';
+      timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(v)) + ' UTC';
   } catch (e) {
     return new Date(v).toISOString().slice(5, 16).replace('T', ' ') + ' UTC';
   }
@@ -82,8 +82,8 @@ function paintShell() {
   el('pgCta').textContent = tx('Buka XStarZG Analysis ↗', 'Open XStarZG Analysis ↗');
   el('tblTitle').textContent = tx('Rekam jejak trade tertutup', 'Closed-trade record');
   el('note').textContent = tx(
-    'Winrate dihitung hanya dari TP_HIT dan SL_HIT. Keluar di breakeven (BE_SAVED) tidak dihitung sebagai kalah, dan level yang tidak jadi posisi (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) dilaporkan terpisah supaya tidak bisa dipakai membesarkan angka. Waktu ditampilkan WIB; data diambil dari jurnal cloud XStarZG.',
-    'Win rate counts TP_HIT and SL_HIT only. A breakeven exit (BE_SAVED) is not counted as a loss, and levels that never became positions (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) are reported separately so they cannot inflate the number. Times are shown in WIB (UTC+7); data comes from the XStarZG cloud journal.'
+    'Winrate dihitung hanya dari TP_HIT dan SL_HIT. Keluar di breakeven (BE_SAVED) tidak dihitung sebagai kalah, dan level yang tidak jadi posisi (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) dilaporkan terpisah supaya tidak bisa dipakai membesarkan angka. Waktu ditampilkan UTC; data diambil dari jurnal cloud XStarZG.',
+    'Win rate counts TP_HIT and SL_HIT only. A breakeven exit (BE_SAVED) is not counted as a loss, and levels that never became positions (EXPIRED, MISSED, CANCELLED, STRUCTURE_INVALID) are reported separately so they cannot inflate the number. Times are shown in UTC; data comes from the XStarZG cloud journal.'
   );
   const tr = el('theadRow');
   tr.textContent = '';

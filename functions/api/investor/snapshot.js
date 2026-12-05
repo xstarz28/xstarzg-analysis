@@ -6,8 +6,9 @@
 
    Kenapa satu endpoint:
    - Halaman investor tidak memanggil data per instrumen (36 request).
-   - Snapshot disimpan 12 jam di D1 dan 6 jam di cache edge, jadi pembukaan
-     halaman berikutnya nyaris tanpa invocation Functions.
+   - Snapshot disimpan 6 jam di D1 dan 6 jam di cache edge, jadi pembukaan
+     halaman berikutnya nyaris tanpa invocation Functions, tetapi data harian
+     tetap diperbarui otomatis paling lambat tiap 6 jam.
    - Instrumen yang datanya tidak tersedia DIBUANG dari daftar dan dilaporkan
      di `failed`, bukan diisi angka karangan.
    ========================================================================== */
@@ -28,7 +29,7 @@ const CORS = {
    lama tanpa `spark`/`hasFundamentals` dari kolom edge yang berbeda. */
 const SCHEMA = 4;
 const SNAPSHOT_ID = 'latest_v' + SCHEMA;
-const D1_TTL_MS = 12 * 60 * 60 * 1000;
+const D1_TTL_MS = 6 * 60 * 60 * 1000;
 const BARS = 400;
 const CONCURRENCY = 5;
 
