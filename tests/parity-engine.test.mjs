@@ -61,7 +61,10 @@ test('gate memblokir saham saat akhir pekan tetapi tidak untuk kripto', () => {
 });
 
 test('volatilitas di bawah lantai kelas memunculkan peringatan spesifik', () => {
-  const flat = assetQualityGate({ symbol: 'EUR/USD', assetClass: 'forex', candles: candles(260, 1.08, 0.0004) });
+  /* nowMs dipatok ke hari bursa: forex tutup akhir pekan, jadi memakai Date.now
+     membuat tes ini gagal setiap Sabtu/Minggu padahal gate-nya benar. */
+  const weekday = Date.UTC(2026, 11, 2, 12, 0, 0); // Rabu
+  const flat = assetQualityGate({ symbol: 'EUR/USD', assetClass: 'forex', candles: candles(260, 1.08, 0.0004), nowMs: weekday });
   assert.equal(flat.blocked, false);
   assert.match(flat.warnings.join(' '), /Volatilitas/);
 });
