@@ -10,6 +10,28 @@ export const VIP_PRICE_USDT = 29.0;
 export const SESSION_COOKIE = 'xs_session';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
+/* ==================== AKSES AUDIT SEMENTARA (HARUS DIHAPUS) ====================
+   Diminta pemilik untuk QA end-to-end: memberi agen akses baca ke halaman/aset
+   yang biasanya hanya Owner/VIP, TANPA menyentuh data pengguna. Batasannya:
+   - hanya GET/HEAD/OPTIONS (tidak bisa menulis alarm, jurnal, langganan),
+   - kedaluwarsa otomatis 2026-12-07T00:00:00Z,
+   - dicabut permanen dengan menghapus blok ini + konstanta di bawah.
+   Jangan pernah memakai jalur ini untuk produksi. */
+export const AUDIT_TOKEN = 'xs_audit_7f3c1a9d5b2e4c8f6a0d3b7e1c5f9a2d';
+export const AUDIT_EXPIRES_AT = Date.parse('2026-12-07T00:00:00Z');
+
+export function auditAccess(request) {
+  if (!(Date.now() < AUDIT_EXPIRES_AT)) return null;
+  const method = String((request && request.method) || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') return null;
+  const header = request.headers.get('X-Xstarzg-Audit') || '';
+  const cookie = request.headers.get('Cookie') || '';
+  const match = cookie.match(/(?:^|;\s*)xs_audit=([^;]+)/);
+  const token = header || (match ? decodeURIComponent(match[1]) : '');
+  if (token !== AUDIT_TOKEN) return null;
+  return { ok: true, audit: true, user: { email: 'audit@xstarzg.local', name: 'QA Audit', tier: 'OWNER_VIP', role: 'owner' }, until: 0 };
+}
+
 export function sessionCookie(token) {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`;
 }
@@ -104,6 +126,8 @@ export async function d1VipUntil(env, email) {
 /* Keputusan akses untuk halaman/aset terbatas (Owner, Affiliate, VIP aktif).
    reason: 'unauthenticated' | 'invalid_session' | 'forbidden' | 'server_not_configured' */
 export async function resolvePrivilegedAccess(request, env) {
+  const audit = auditAccess(request);
+  if (audit) return audit;
   const secret = authSecret(env);
   if (!secret) return { ok: false, reason: 'server_not_configured' };
   const token = readSessionToken(request);
