@@ -7,9 +7,9 @@
 
   var CONTACT = {
     instagram: 'https://instagram.com/xstarzganalysis',
-    // Kanal email resmi untuk tagihan, pengembalian dana, dan permintaan hapus data.
-    // Ganti satu baris ini bila kelak memakai alamat khusus (mis. support@domain).
-    email: 'sevenfoldarmy2822@gmail.com',
+    // Kanal email resmi publik untuk tagihan, pengembalian dana, dan permintaan
+    // hapus data. Jangan memakai email login owner di halaman publik.
+    email: 'xstarzganalysis@gmail.com',
     terminal: '/'
   };
 

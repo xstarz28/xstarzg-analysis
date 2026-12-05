@@ -148,9 +148,7 @@ export class AuthBillingModal {
         <div class="bt-box">
           <span class="sig-metric-title">LOGIN DENGAN AKUN GOOGLE RESMI</span>
           <p class="pillar-summary" style="margin:4px 0 10px;">
-            Login dengan Google untuk meningkatkan kuota menjadi <strong>5 analisis/hari</strong> atau mengaktifkan akses <strong>Owner Admin (` +
-        `sevenfoldarmy2822@gmail.com / gilfanputra@gmail.com` +
-        `)</strong>.
+            Login dengan Google untuk meningkatkan kuota menjadi <strong>5 analisis/hari</strong>. Akses <strong>Owner Admin</strong> hanya diberikan lewat verifikasi server, bukan lewat email biasa.
           </p>
           <div id="modalGoogleSignInMount" style="min-height:44px;display:flex;justify-content:center;"></div>
           ${
