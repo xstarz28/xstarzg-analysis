@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.89';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.90';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.89';
+      s.src = '/js/engine-boot.js?v=2027.90';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.89';
+    bootScript.src = '/js/engine-boot.js?v=2027.90';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -4186,7 +4186,7 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.89: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+/* v2027.90: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
    WIB. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
@@ -4576,42 +4576,39 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-
-    if (actDir === predDir && predDir !== 0) {
+    /* v2027.90: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+       arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
+       (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
+       dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
+    var relErr = Math.abs(act - fc) / Math.max(Math.abs(fc), Math.abs(act), 1e-9);
+    var goldDir = act > fc ? 1 : act < fc ? -1 : 0;
+    if (relErr <= 0.10) {
       status = 'ACCURATE';
-      badgeTxt = isEn ? '🎯 ACCURATE PREDICTION (CONFIRMED)' : '🎯 PREDIKSI TEPAT (TERKONFIRMASI)';
+      badgeTxt = isEn ? '🎯 IN LINE WITH CONSENSUS (WITHIN 10%)' : '🎯 SESUAI KONSENSUS (DALAM 10%)';
       badgeCol = '#10b981';
       explanation = isEn
-        ? 'Actual release (' + ev.actual + ') confirms analyst consensus (' + ev.forecast + '). Deviation ' + devTxt + ' aligned with expectations.'
-        : 'Data rilis aktual (' + ev.actual + ') mengonfirmasi proyeksi konsensus analis (' + ev.forecast + '). Deviasi ' + devTxt + ' sejalan dengan ekspektasi.';
-      goldImpact = ev.ccy === 'USD'
-        ? (actDir > 0
-            ? (isEn ? '📉 Selling pressure on Gold (XAU/USD pressured by stronger USD)' : '📉 Tekanan jual pada Emas (XAU/USD melemah tertekan USD kuat)')
-            : (isEn ? '📈 Buying rally catalyst for Gold (XAU/USD strengthened by weaker USD)' : '📈 Katalis reli beli pada Emas (XAU/USD menguat terdorong pelemahan USD)'))
-        : '';
-    } else if (actDir !== 0 && predDir !== 0 && actDir !== predDir) {
+        ? 'Actual release (' + ev.actual + ') landed within 10% of the consensus forecast (' + ev.forecast + '). Deviation ' + devTxt + ' — a genuinely close call.'
+        : 'Data rilis aktual (' + ev.actual + ') berada dalam 10% dari prakiraan konsensus (' + ev.forecast + '). Deviasi ' + devTxt + ' — memang dekat.';
+    } else if (relErr >= 0.50) {
       status = 'SURPRISE';
-      badgeTxt = isEn ? '⚡ MARKET SURPRISE (OPPOSITE DEVIATION)' : '⚡ KEJUTAN PASAR (DEVIASI BERLAWANAN)';
+      badgeTxt = isEn ? '⚡ LARGE DEVIATION FROM CONSENSUS' : '⚡ DEVIASI BESAR DARI KONSENSUS';
       badgeCol = '#f59e0b';
       explanation = isEn
-        ? 'Warning: Actual release (' + ev.actual + ') diverged opposite of consensus expectation (' + ev.forecast + '). Surprise deviation ' + devTxt + '!'
-        : 'Peringatan: Data rilis aktual (' + ev.actual + ') bertolak belakang dari ekspektasi konsensus (' + ev.forecast + '). Terjadi deviasi kejutan ' + devTxt + '!';
-      goldImpact = ev.ccy === 'USD'
-        ? (actDir > 0
-            ? (isEn ? '📉 Gold XAU/USD dropped sharply on surprise USD spike' : '📉 Emas XAU/USD berbalik anjlok akibat kejutan lonjakan USD')
-            : (isEn ? '🚀 Gold XAU/USD surged into rally on surprise USD plunge' : '🚀 Emas XAU/USD melonjak reli akibat kejutan anjloknya USD'))
-        : '';
+        ? 'Actual release (' + ev.actual + ') missed the consensus forecast (' + ev.forecast + ') by ' + devTxt + ' — a large deviation, not a confirmation. Treat the pre-news bias as invalid for this release.'
+        : 'Data rilis aktual (' + ev.actual + ') meleset dari prakiraan konsensus (' + ev.forecast + ') sebesar ' + devTxt + ' — deviasi besar, bukan konfirmasi. Bias pra-news tidak berlaku untuk rilis ini.';
     } else {
-      status = 'IN_LINE';
-      badgeTxt = isEn ? '⚖️ IN LINE WITH CONSENSUS' : '⚖️ SESUAI EKSPEKTASI KONSENSUS';
+      status = 'DEVIATION';
+      badgeTxt = isEn ? '⚖️ PARTIAL DEVIATION FROM CONSENSUS' : '⚖️ DEVIASI SEBAGIAN DARI KONSENSUS';
       badgeCol = '#94a3b8';
       explanation = isEn
-        ? 'Actual release (' + ev.actual + ') matches forecast exactly (' + ev.forecast + '). Volatility stabilizing.'
-        : 'Data rilis aktual (' + ev.actual + ') tepat seimbang dengan prakiraan (' + ev.forecast + '). Volatilitas cepat stabil.';
-      goldImpact = isEn
-        ? 'Stabilized reaction on XAU/USD after first 5 minutes.'
-        : 'Reaksi stabil pada XAU/USD pasca 5 menit pertama.';
+        ? 'Actual release (' + ev.actual + ') differed from the forecast (' + ev.forecast + ') by ' + devTxt + ' — not close enough to call it confirmed, not a large surprise either.'
+        : 'Data rilis aktual (' + ev.actual + ') berbeda dari prakiraan (' + ev.forecast + ') sebesar ' + devTxt + ' — belum bisa disebut tepat, tetapi bukan kejutan besar.';
     }
+    goldImpact = ev.ccy === 'USD'
+      ? (goldDir > 0
+          ? (isEn ? '📉 Selling pressure on Gold (XAU/USD pressured by stronger USD)' : '📉 Tekanan jual pada Emas (XAU/USD melemah tertekan USD kuat)')
+          : (isEn ? '📈 Buying rally catalyst for Gold (XAU/USD strengthened by weaker USD)' : '📈 Katalis reli beli pada Emas (XAU/USD menguat terdorong pelemahan USD)'))
+      : '';
   } else {
     status = 'AWAITING';
     /* Rilis sudah lewat tetapi angka resmi belum masuk feed: JANGAN diklaim
@@ -4680,7 +4677,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.89: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.90: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -7094,8 +7091,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.89',
-        badge: '/assets/favicon.svg?v=2027.89',
+        icon: '/assets/favicon.svg?v=2027.90',
+        badge: '/assets/favicon.svg?v=2027.90',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7332,7 +7329,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.89: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.90: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7621,7 +7618,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.89. Saat mematikan alarm, keduanya dihapus. */
+       v2027.90. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);

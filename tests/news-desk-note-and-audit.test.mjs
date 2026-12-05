@@ -40,6 +40,13 @@ test('rilis 24 jam terakhir tetap tampil walau sudah lewat belasan jam', () => {
   assert.ok(app.includes('UTC'), 'jam ditampilkan dalam UTC');
 });
 
+test('akurasi rilis diukur dari jarak ke prakiraan, bukan sekadar arah', () => {
+  assert.ok(app.includes('var relErr = Math.abs(act - fc)'), 'selisih aktual vs prakiraan dihitung');
+  assert.ok(app.includes('relErr <= 0.10'), 'hanya selisih ≤10% disebut sesuai konsensus');
+  assert.ok(app.includes('relErr >= 0.50'), 'selisih besar disebut deviasi, bukan konfirmasi');
+  assert.ok(!app.includes('confirms analyst consensus'), 'klaim konfirmasi berlebihan dihapus');
+});
+
 test('tautan investor workspace menuju terminal spot investor', () => {
   const inv = read('public/investor/index.html');
   assert.ok(inv.includes('href="/?mode=investor"'), 'investor → terminal spot investor');

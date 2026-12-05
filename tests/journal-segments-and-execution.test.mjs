@@ -103,8 +103,8 @@ test('AUDIT VERIFIKASI HASIL PREDIKSI BERITA EKONOMI (ANTI-OMONG KOSONG)', async
 
   await t.test('app.js mengimplementasikan evaluasi prediksi vs rilis aktual & dampak emas', () => {
     assert.ok(appJs.includes('evalNewsPredictionOutcome'), 'Harus ada fungsi evalNewsPredictionOutcome');
-    assert.ok(appJs.includes('PREDIKSI TEPAT (TERKONFIRMASI)'), 'Harus ada status prediksi tepat terkonfirmasi');
-    assert.ok(appJs.includes('KEJUTAN PASAR (DEVIASI BERLAWANAN)'), 'Harus ada status kejutan pasar deviasi');
+    assert.ok(appJs.includes('SESUAI KONSENSUS (DALAM 10%)'), 'Status sesuai konsensus hanya bila selisih ≤10%');
+    assert.ok(appJs.includes('DEVIASI BESAR DARI KONSENSUS'), 'Deviasi besar tidak boleh disebut konfirmasi');
     assert.ok(appJs.includes('Dampak Nyata Emas'), 'Harus menampilkan dampak nyata ke emas XAU/USD');
   });
 
