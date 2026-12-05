@@ -127,15 +127,28 @@ export async function onRequest({ request, env }) {
     return Response.json({ ok: false, error: 'JOURNAL_UNAVAILABLE' }, { status: 503, headers: CORS });
   }
 
-  const trades = rows.map(toTrade);
+  /* Integritas: TP yang tercatat < 5 detik setelah level terbit adalah artefak
+     uji/replay (harga entry tidak mungkin bergerak >=1R dalam 5 detik). Dulu satu
+     record XAU entry 2650 (emas saat itu ~3800) ikut dihitung sebagai TP dan
+     membesarkan winrate. Record seperti itu dikeluarkan dari daftar & statistik,
+     dan jumlahnya tetap dilaporkan supaya tidak ada yang disembunyikan. */
+  const integrityExcluded = [];
+  const trades = rows.map(toTrade).filter((t) => {
+    const instant = RESOLVED_TP.has(String(t.status || '').toUpperCase()) && t.filled &&
+      t.openedAt && t.closedAt && (t.closedAt - t.openedAt) < 5000;
+    if (instant) { integrityExcluded.push({ symbol: t.symbol, status: t.status, at: t.closedAt }); return false; }
+    return true;
+  });
   return Response.json({
     ok: true,
     generatedAt: Date.now(),
     rules: {
       winRateBasis: 'TP_HIT vs SL_HIT only',
       excludedFromWinRate: ['EXPIRED', 'MISSED', 'CANCELLED', 'STRUCTURE_INVALID', 'BE_SAVED'],
+      integrityRule: 'TP_HIT yang tercatat < 5 detik setelah terbit dianggap artefak uji dan dikeluarkan dari daftar serta statistik',
       note: 'Only official cloud (sentinel) signals that have been closed are listed. No owner email is exposed.'
     },
+    integrity: { excluded: integrityExcluded.length, items: integrityExcluded },
     stats: summarise(trades),
     trades
   }, {

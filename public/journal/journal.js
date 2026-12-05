@@ -185,6 +185,12 @@ async function boot() {
     if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'fetch failed');
     paintStats(data.stats || {});
     paintTrades(Array.isArray(data.trades) ? data.trades : []);
+    if (data.integrity && data.integrity.excluded > 0) {
+      el('note').textContent += ' ' + tx(
+        `${data.integrity.excluded} catatan artefak uji (TP dalam <5 detik) dikeluarkan dari daftar dan statistik.`,
+        `${data.integrity.excluded} test-artifact record (TP within <5 seconds) is excluded from the list and stats.`
+      );
+    }
   } catch (err) {
     paintStats({});
     el('tbl').hidden = true;

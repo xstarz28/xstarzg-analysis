@@ -51,7 +51,7 @@ function round(value, digits = 6) {
   return Math.round(value * f) / f;
 }
 
-/* v2027.95: jangan pernah menilai pasar yang sedang tutup. Dulu snapshot TradFi
+/* v2027.96: jangan pernah menilai pasar yang sedang tutup. Dulu snapshot TradFi
    tetap memuat forex/saham di akhir pekan; candle terakhir Jumat lalu dianggap
    "harga bergerak" dan skornya tampil seolah bisa ditradingkan hari ini. */
 export function marketOpenAt(inst, now = new Date()) {

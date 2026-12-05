@@ -113,6 +113,22 @@ await test('R rencana dan durasi pegang dihitung dari level yang benar-benar tay
   assert.strictEqual(eth.plannedR, 2);
 });
 
+await test('TP yang tercatat <5 detik setelah terbit dikeluarkan dari daftar dan statistik', async () => {
+  const artifact = {
+    symbol: 'XAU/USD', tf: 'H1', direction: 'LONG', entry: 2650, sl: 2640, tp1: 2670,
+    tp2: 2685, tp3: 2700, score: 75, issued_at: now - 30 * HOUR, filled: 1,
+    outcome_status: 'TP_HIT', outcome_reason: 'Target Take Profit 1 tercapai', outcome_at: now - 30 * HOUR + 388
+  };
+  const res = await onRequest({ request: request(), env: { DB: mockDb([...ROWS, artifact]) } });
+  const data = await res.json();
+  assert.strictEqual(data.integrity.excluded, 1, 'artefak dilaporkan jumlahnya');
+  assert.strictEqual(data.trades.length, 5, 'record uji tidak tampil');
+  assert.ok(!data.trades.some((t) => t.symbol === 'XAU/USD'));
+  assert.strictEqual(data.stats.tp, 1, 'TP artefak tidak menambah kemenangan');
+  assert.strictEqual(data.stats.closed, 5);
+  assert.strictEqual(data.stats.winRatePct, 50);
+});
+
 await test('database tidak tersedia dijawab 503, bukan tabel kosong palsu', async () => {
   const env = { DB: { prepare() { throw new Error('no db'); } } };
   const res = await onRequest({ request: request(), env });
