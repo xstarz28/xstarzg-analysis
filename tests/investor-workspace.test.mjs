@@ -188,7 +188,7 @@ test('halaman investor memakai satu endpoint dan tidak memanggil data per instru
   const html = fs.readFileSync(path.join(process.cwd(), 'public/investor/index.html'), 'utf8');
   const js = fs.readFileSync(path.join(process.cwd(), 'public/investor/investor.js'), 'utf8');
   assert.ok(html.includes('/investor/investor.js?v='));
-  assert.ok(js.includes("fetch('/api/investor/snapshot'"));
+  assert.ok(js.includes("fetch('/api/investor/snapshot?schema=3'"));
   assert.ok(!/api\/market\/ohlcv/.test(js), 'jangan memanggil candle per instrumen dari browser');
   assert.ok(js.includes('xstarzg_investor_snapshot_v3'), 'snapshot di-cache agar hemat kuota');
   assert.ok(js.includes("/api/investor/snapshot?schema=3"), 'URL snapshot membawa versi skema agar cache HTTP lama tidak dipakai');
