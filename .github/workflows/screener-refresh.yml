@@ -42,6 +42,9 @@ jobs:
       - name: Build TradFi snapshot + catalog
         run: node scripts/build-screener.mjs
 
+      - name: Build macro snapshot (Yahoo)
+        run: node scripts/build-macro.mjs
+
       - name: Show snapshot summary
         run: |
           node -e "const s=require('./public/data/screener.json'); console.log('TradFi:', s.passed, 'lolos dari', s.scanned, 'dipindai • TF', s.timeframe, '•', s.generatedAt);"
@@ -63,7 +66,7 @@ jobs:
           const strip = (raw) => {
             try { const o = JSON.parse(raw); delete o.generatedAt; return JSON.stringify(o); } catch { return raw; }
           };
-          const files = ['public/data/screener.json', 'public/data/catalog.json'];
+          const files = ['public/data/screener.json', 'public/data/catalog.json', 'public/data/macro.json'];
           let changed = false;
           for (const file of files) {
             let prev = '';

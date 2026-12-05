@@ -1,0 +1,88 @@
+{
+  "ok": true,
+  "regime": "DESINFLASI_DEFENSIF",
+  "growth": 36,
+  "inflation": 14,
+  "usdBias": 66,
+  "riskAppetite": 0,
+  "flow": [
+    {
+      "label": "Inggris (FTSE)",
+      "cls": "equity",
+      "score": 55,
+      "mom63": 1.52
+    },
+    {
+      "label": "Eropa (DAX)",
+      "cls": "equity",
+      "score": 49,
+      "mom63": -0.35
+    },
+    {
+      "label": "AS (S&P 500)",
+      "cls": "equity",
+      "score": 34,
+      "mom63": -5.46
+    },
+    {
+      "label": "Minyak (WTI)",
+      "cls": "commodity",
+      "score": 22,
+      "mom63": -9.19
+    },
+    {
+      "label": "Jepang (Nikkei)",
+      "cls": "equity",
+      "score": 21,
+      "mom63": -9.6
+    },
+    {
+      "label": "Emas",
+      "cls": "metal",
+      "score": 6,
+      "mom63": -14.67
+    },
+    {
+      "label": "Indonesia (IHSG)",
+      "cls": "equity",
+      "score": 0,
+      "mom63": -19.08
+    },
+    {
+      "label": "Bitcoin (kripto)",
+      "cls": "crypto",
+      "score": 0,
+      "mom63": -47.7
+    }
+  ],
+  "impacts": [
+    {
+      "sym": "XAU/USD",
+      "dir": -1,
+      "note": "USD kuat menekan logam mulia"
+    },
+    {
+      "sym": "EUR/USD",
+      "dir": -1,
+      "note": "kaki USD mendominasi"
+    },
+    {
+      "sym": "BTC/USDT",
+      "dir": -1,
+      "note": "risk-off likuiditas mengetat"
+    },
+    {
+      "sym": "ETH/USDT",
+      "dir": -1,
+      "note": "risk appetite rendah — hindari beta tinggi"
+    }
+  ],
+  "dcaWeights": [
+    30,
+    35,
+    35
+  ],
+  "missing": [],
+  "ts": 1796442619920,
+  "generatedAt": "2026-12-05T03:50:19.921Z"
+}
