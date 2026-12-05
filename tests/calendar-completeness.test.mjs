@@ -108,7 +108,7 @@ test('sumber kalender tidak lagi membuang event tanpa prakiraan', () => {
 
 test('panel agenda menampilkan lebih dari 14 kartu dan punya label agenda tanpa bias', () => {
   const app = fs.readFileSync(path.join(process.cwd(), 'public/app.js'), 'utf8');
-  assert.ok(app.includes('evs = evs.slice(0, 60);'));
+  assert.ok(app.includes('evs = evs.slice(0, 70);'));
   assert.ok(app.includes("T('ui.newsNoBias'"));
   assert.ok(app.includes('function newsCcyClass('));
   const en = fs.readFileSync(path.join(process.cwd(), 'public/i18n/locales/en.js'), 'utf8');

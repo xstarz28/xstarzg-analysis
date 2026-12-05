@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.88';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.89';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.88';
+      s.src = '/js/engine-boot.js?v=2027.89';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.88';
+    bootScript.src = '/js/engine-boot.js?v=2027.89';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -2868,7 +2868,7 @@ function renderGroupAnalysisInto(containerId, group, dex) {
           var fcG = anForGroup.fundamentalCot || {};
           anForGroup = Object.assign({}, anForGroup, {
             fundamentalCot: Object.assign({}, fcG, {
-              upcomingCatalyst: nxG.ev.title + ' • ' + newsWibTime(nxG.ev.ts) + ' WIB • ' + nxG.ev.impact,
+              upcomingCatalyst: nxG.ev.title + ' • ' + newsWibTime(nxG.ev.ts) + ' UTC • ' + nxG.ev.impact,
               macroDriver: (nxG.imp.dir > 0 ? '▲' : '▼') + ' ' + nxG.imp.pct + '/100 ' + (isId ? 'skor bias' : 'bias score') + ' • ' +
                 (isId ? 'arah dampak dari kalender ekonomi (heuristik judul, bukan probabilitas)' : 'calendar impact direction (headline heuristic, not a probability)')
             })
@@ -4151,8 +4151,11 @@ function newsClassOfSym(sym) {
   return 'fx';
 }
 function newsFmtTime(ts) {
-  try { return new Date(ts).toLocaleString(navigator.language || 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
-  catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' '); }
+  // UTC eksplisit: jangan bergantung zona waktu perangkat pengunjung.
+  try {
+    var s = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts));
+    return s.replace(',', '') + ' UTC';
+  } catch (e) { return new Date(ts).toISOString().slice(5, 16).replace('T', ' ') + ' UTC'; }
 }
 
 /* ==================== MORNING DESK NOTE (v2027.50) ====================
@@ -4183,21 +4186,24 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
+/* v2027.89: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+   WIB. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
+   sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
-  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)); }
+  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts)); }
   catch (e) { return '--:--'; }
 }
 function newsWibStamp(ts) {
   var ref = (typeof ts === 'number' && isFinite(ts)) ? ts : Date.now();
   try {
-    var day = new Intl.DateTimeFormat(deskLocale(), { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ref));
-    return day + ' · ' + newsWibTime(ref) + ' WIB';
+    var day = new Intl.DateTimeFormat(deskLocale(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ref));
+    return day + ' · ' + newsWibTime(ref) + ' UTC';
   } catch (e) {
     return new Date(ref).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   }
 }
 function newsWibDayKey(ts) {
-  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts)); }
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts)); }
   catch (e) { return ''; }
 }
 function newsAllEvents() {
@@ -4352,7 +4358,7 @@ function deskCatalystValue(symbol, fallbackTxt) {
   var nx = newsNextForSymbol(symbol, 72);
   if (!nx) return localizeEngineString(fallbackTxt || '-');
   var vol = newsVolProfile(nx.ev.impact);
-  return escH(nx.ev.title) + ' • ' + newsWibTime(nx.ev.ts) + ' WIB • ' + escH(nx.ev.impact) +
+  return escH(nx.ev.title) + ' • ' + newsWibTime(nx.ev.ts) + ' UTC • ' + escH(nx.ev.impact) +
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
@@ -4388,7 +4394,7 @@ function renderDeskNote() {
       (ev.impacts || []).slice(0, 3).forEach(function (im) { chips += deskChip(im.sym, im.dir, im.pct); });
       var ver = evalNewsPredictionOutcome(ev);
       agendaBody += '<div style="padding:6px 0;border-bottom:1px solid rgba(51,65,85,0.35);">' +
-        '<div style="font-size:11.5px;color:#f8fafc;font-weight:700;">' + newsWibTime(ev.ts) + ' WIB • ' + escH(ev.title) +
+        '<div style="font-size:11.5px;color:#f8fafc;font-weight:700;">' + newsWibTime(ev.ts) + ' UTC • ' + escH(ev.title) +
           (ev.estimated === true || ev.src === 'SCHEDULE_ESTIMATED'
             ? ' <span style="font-size:9px;color:#fbbf24;border:1px solid rgba(251,191,36,0.45);border-radius:4px;padding:0 3px;">ESTIMASI</span>'
             : '') +
@@ -4459,7 +4465,7 @@ function renderDeskNote() {
   if (realized) {
     var rc2 = realized.rc;
     auditBody += '<div style="margin-top:5px;font-size:10.8px;color:' + (rc2.hit ? '#34d399' : '#fb7185') + ';">' +
-      '<b>' + escH(realized.ev.title) + '</b> (' + newsWibTime(realized.ev.ts) + ' WIB) — ' +
+      '<b>' + escH(realized.ev.title) + '</b> (' + newsWibTime(realized.ev.ts) + ' UTC) — ' +
       fillTpl(T('ui.newsRealizedHead', 'AFTER NEWS — realized on {sym}'), { sym: escH(state.symbol) }) + ': ' +
       (rc2.hit ? T('ui.deskAuditHit', '✅ matched the bias') : T('ui.deskAuditMiss', '❌ went against the bias')) +
       ' (' + (rc2.movePct > 0 ? '+' : '') + rc2.movePct.toFixed(2) + '% / ' + rc2.bars + ' bar)</div>';
@@ -4483,7 +4489,7 @@ function renderDeskNote() {
   }
   var verdictTxt = T(verdictKey, VERDICT_DEFAULT[verdictKey]);
   var engineBody = nx
-    ? fillTpl(T('ui.deskEngineLine', '{sym}: next catalyst {title} at {time} WIB ({impact}) — fundamental bias {dir} ~{pct}%, technical bias {tech} → {verdict}.'), {
+    ? fillTpl(T('ui.deskEngineLine', '{sym}: next catalyst {title} at {time} UTC ({impact}) — fundamental bias {dir} ~{pct}%, technical bias {tech} → {verdict}.'), {
         sym: escH(state.symbol), title: escH(nx.ev.title), time: newsWibTime(nx.ev.ts), impact: escH(nx.ev.impact),
         dir: nx.imp.dir > 0 ? '▲' : '▼', pct: nx.imp.pct, tech: techBias,
         verdict: '<b style="color:' + verdictCol + ';">' + escH(verdictTxt) + '</b>'
@@ -4501,8 +4507,8 @@ function renderDeskNote() {
       : 'Calendar source: loading the economic calendar…';
   } else if (newsState.source === 'OFFICIAL') {
     srcTxt = deskIsId
-      ? 'Sumber kalender: Forex Factory weekly (rilis resmi) · diperbarui ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.'
-      : 'Calendar source: Forex Factory weekly (official releases) · updated ' + newsWibTime(newsState.ts || Date.now()) + ' WIB.';
+      ? 'Sumber kalender: Forex Factory weekly (rilis resmi) · diperbarui ' + newsWibTime(newsState.ts || Date.now()) + ' UTC.'
+      : 'Calendar source: Forex Factory weekly (official releases) · updated ' + newsWibTime(newsState.ts || Date.now()) + ' UTC.';
   } else if (newsState.source === 'STALE') {
     srcTxt = deskIsId
       ? 'Sumber kalender: cache resmi terakhir — server belum bisa memperbarui, jam rilis bisa tertinggal.'
@@ -4522,7 +4528,7 @@ function renderDeskNote() {
     deskBlock(T('ui.deskEngineTitle', 'Input for XStarZG analysis'), engineBody, 'rgba(167,139,250,0.35)') +
     '</div>' +
     '<div style="font-size:10.5px;color:#64748b;margin-top:8px;">' + escH(srcTxt) + ' · ' +
-      fillTpl(T('ui.deskUpdated', 'Updated {t} WIB'), { t: newsWibTime(now) }) + '</div>';
+      fillTpl(T('ui.deskUpdated', 'Updated {t} UTC'), { t: newsWibTime(now) }) + '</div>';
 
   var rf = $id('btnDeskRefresh');
   if (rf) rf.onclick = function () { try { fetchNewsCalendar(true); } catch (e) {} };
@@ -4662,21 +4668,35 @@ function renderNewsPanel() {
   if (!newsState.events || !newsState.events.length) {
     newsState.events = getClientInstitutionalEvents(now);
   }
-  var evs = (newsState.events || []).filter(function (ev) { return ev.ts >= now - 12 * 3600e3; });
-  if (newsState.filter === 'high') {
-    evs = evs.filter(function (e) { return e.impact === 'HIGH'; });
-  } else if (newsState.filter === 'verified') {
-    evs = (newsState.events || []).filter(function (e) { return !!e.actual || (e.ts <= now); });
-  } else if (newsState.filter !== 'all') {
-    evs = evs.filter(function (e) {
-      if ((e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; })) return true;
-      return !(e.impacts || []).length && newsCcyClass(e.ccy) === newsState.filter;
-    });
+  var evs = [];
+  var pastCount = 0;
+  var passFilter = function (e) {
+    if (newsState.filter === 'high') return e.impact === 'HIGH';
+    if (newsState.filter === 'verified') return !!e.actual || (e.ts <= now);
+    if (newsState.filter === 'all') return true;
+    if ((e.impacts || []).some(function (x) { return newsClassOfSym(x.sym) === newsState.filter; })) return true;
+    return !(e.impacts || []).length && newsCcyClass(e.ccy) === newsState.filter;
+  };
+  if (newsState.filter === 'verified') {
+    evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
+  } else {
+    /* v2027.89: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+       besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
+       pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
+       24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
+    var pastEvs = (newsState.events || [])
+      .filter(function (e) { return e.ts < now && e.ts >= now - 24 * 3600e3; })
+      .filter(passFilter)
+      .sort(function (a, b) { return b.ts - a.ts; })
+      .slice(0, 30);
+    var nextEvs = (newsState.events || [])
+      .filter(function (e) { return e.ts >= now; })
+      .filter(passFilter)
+      .sort(function (a, b) { return a.ts - b.ts; })
+      .slice(0, 40);
+    pastCount = pastEvs.length;
+    evs = pastEvs.concat(nextEvs);
   }
-  evs = evs.slice().sort(function (a, b) {
-    if (newsState.filter === 'verified') return b.ts - a.ts; // Yang terbaru rilis di urutan atas
-    return a.ts - b.ts;
-  });
   if (!evs.length) {
     // Jika semua agenda minggu ini telah selesai (misal di akhir pekan), tarik proyeksi minggu depan
     var nextWeekEvs = getClientInstitutionalEvents(now + 3 * 86400e3);
@@ -4689,16 +4709,18 @@ function renderNewsPanel() {
     });
     if (!evs.length) evs = nextWeekEvs.slice(0, 12);
   }
-  /* Dulu dipotong 14 kartu sehingga agenda siang/malam bisa terlihat "tidak ada"
-     padahal ada di feed. Sekarang 30 kartu (semua agenda hari ini + besok ikut
-     tampil), tetap diurutkan menurut waktu. */
-  evs = evs.slice(0, 60);
+  /* 70 kartu: hasil rilis 24 jam terakhir + agenda 40 berikutnya. */
+  evs = evs.slice(0, 70);
   if (!evs.length) {
     grid.innerHTML = '<div class="radar-card" style="cursor:default;grid-column:1/-1;"><span class="r-name">' + T('ui.eNewsEmpty', 'Tidak ada agenda berdampak dalam 7 hari ke depan yang terpetakan ke instrumen katalog.') + '</span></div>';
     return;
   }
   var html = '';
   for (var i = 0; i < evs.length; i++) {
+    if (pastCount > 0 && i === pastCount) {
+      html += '<div class="radar-card" style="cursor:default;grid-column:1/-1;padding:7px 10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">' +
+        '<span style="font-size:11px;font-weight:800;color:#7dd3fc;">' + T('ui.newsUpcoming', '⏭ UPCOMING — agenda berikutnya (UTC)') + '</span></div>';
+    }
     var ev = evs[i];
     var diffMin = ev.ts - now;
     var done = diffMin <= 0;
@@ -7072,8 +7094,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.88',
-        badge: '/assets/favicon.svg?v=2027.88',
+        icon: '/assets/favicon.svg?v=2027.89',
+        badge: '/assets/favicon.svg?v=2027.89',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7310,7 +7332,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.88: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.89: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7599,7 +7621,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.88. Saat mematikan alarm, keduanya dihapus. */
+       v2027.89. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);
@@ -8912,10 +8934,16 @@ function enterWorkspace() {
         var deep = new URLSearchParams(location.search);
         var deepSym = String(deep.get('symbol') || '').trim().toUpperCase();
         var deepTf = String(deep.get('tf') || '').trim().toUpperCase();
+        var deepMode = String(deep.get('mode') || '').trim().toLowerCase();
+        if (deepMode === 'investor') {
+          /* Tautan silang dari /investor/ mendarat di workspace spot investor,
+             bukan terminal trader — label dan tujuannya sama-sama jujur. */
+          setTimeout(function () { try { setMode('investor'); } catch (e) {} }, 320);
+        }
         if (deepSym) {
           setTimeout(function () {
             try { gotoInstrument(deepSym, TF_SECONDS[deepTf] ? deepTf : state.tf); } catch (e) {}
-          }, 300);
+          }, 420);
         }
       }
     } catch (e) {}

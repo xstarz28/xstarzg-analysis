@@ -26,10 +26,26 @@ test('catatan dirakit dari kalender, bukan angka karangan', () => {
   assert.ok(app.includes('function newsTodayEvents('));
   assert.ok(app.includes('function newsBiasBoard('));
   assert.ok(app.includes('function newsCurrencyBoard('));
-  assert.ok(app.includes("timeZone: 'Asia/Jakarta'"), 'stempel waktu WIB');
+  assert.ok(app.includes("timeZone: 'UTC'"), 'stempel waktu UTC (patokan rilis AS/global)');
+  assert.ok(!app.includes("timeZone: 'Asia/Jakarta'"), 'tidak ada label WIB di tampilan');
   assert.ok(app.includes('function deskMeasuredSentiment()'));
   assert.ok(app.includes('no invented index'), 'sentimen terukur, bukan indeks eksternal');
   assert.ok(app.includes('getClientInstitutionalEvents(Date.now())'), 'fallback jadwal kalender situs');
+});
+
+test('rilis 24 jam terakhir tetap tampil walau sudah lewat belasan jam', () => {
+  // Regresi: NFP Jumat 13:30 UTC hilang pada Sabtu pagi karena ambang 12 jam.
+  assert.ok(app.includes('now - 24 * 3600e3'), 'jendela hasil rilis 24 jam');
+  assert.ok(app.includes("ui.newsUpcoming"), 'pembatas hasil rilis vs agenda berikutnya');
+  assert.ok(app.includes('UTC'), 'jam ditampilkan dalam UTC');
+});
+
+test('tautan investor workspace menuju terminal spot investor', () => {
+  const inv = read('public/investor/index.html');
+  assert.ok(inv.includes('href="/?mode=investor"'), 'investor → terminal spot investor');
+  assert.ok(!inv.includes('Buka terminal trader'), 'label lama tidak tersisa');
+  assert.ok(app.includes("deep.get('mode')"), 'terminal membaca parameter mode');
+  assert.ok(app.includes("setMode('investor')"), 'mode investor diterapkan dari tautan');
 });
 
 test('kelas volatilitas HIGH/MEDIUM/LOW berbeda untuk scalp', () => {
