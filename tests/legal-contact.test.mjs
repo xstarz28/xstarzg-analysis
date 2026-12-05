@@ -30,3 +30,9 @@ test('label legal tampil di bagian atas dashboard dan tetap ada di footer', () =
   assert.ok(topbar.includes('data-i18n="page.footerLegal"'), 'label legal mengikuti bahasa');
   assert.ok(html.includes('class="risk-disclaimer-bar"'), 'pernyataan risiko tetap di bawah');
 });
+
+test('kolom bot resmi hanya diisi untuk Owner, bukan VIP', () => {
+  const app = fs.readFileSync('public/app.js', 'utf8');
+  assert.ok(app.includes('if (isOwner && d.botUsername && inpOwnerBotUser'), 'prefill bot resmi harus owner-only');
+  assert.ok(app.includes("boxOwnerBot.classList.toggle('hidden', !isOwner)"), 'kotak bot resmi tersembunyi untuk non-owner');
+});

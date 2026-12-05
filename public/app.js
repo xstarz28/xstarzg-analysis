@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.102';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.103';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.102';
+      s.src = '/js/engine-boot.js?v=2027.103';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.102';
+    bootScript.src = '/js/engine-boot.js?v=2027.103';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -4197,7 +4197,7 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.102: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+/* v2027.103: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
    UTC. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
@@ -4373,7 +4373,7 @@ function deskCatalystValue(symbol, fallbackTxt) {
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
-/* v2027.102: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
+/* v2027.103: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
    hari ini. Tanpa ini XStarZG melihat jadwal ke depan tetapi buta pada apa yang
    baru terjadi — persis yang membuat bias pra-news terasa "nyambung" padahal
    datanya sudah meleset. */
@@ -4646,7 +4646,7 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-    /* v2027.102: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+    /* v2027.103: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
        arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
        (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
        dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
@@ -4747,7 +4747,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.102: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.103: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -7169,8 +7169,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.102',
-        badge: '/assets/favicon.svg?v=2027.102',
+        icon: '/assets/favicon.svg?v=2027.103',
+        badge: '/assets/favicon.svg?v=2027.103',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7407,7 +7407,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.102: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.103: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7696,7 +7696,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.102. Saat mematikan alarm, keduanya dihapus. */
+       v2027.103. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);
@@ -9804,7 +9804,11 @@ function bindUiEvents() {
               currentDeepLinkUrl = d.deepLink;
               if (linkStart) linkStart.href = d.deepLink;
             }
-            if (d.botUsername && inpOwnerBotUser && !inpOwnerBotUser.value) {
+            /* Hanya Owner yang boleh melihat nilai bot resmi di kolom edit.
+               VIP tetap mendapat deep-link aktivasi (dibuat server), tetapi tidak
+               pernah menerima isi kolom konfigurasi — biar tidak ada yang bisa
+               mengubah tautan bot dari sisi klien. */
+            if (isOwner && d.botUsername && inpOwnerBotUser && !inpOwnerBotUser.value) {
               inpOwnerBotUser.value = '@' + d.botUsername;
             }
             if (d.linkedChatId) {
