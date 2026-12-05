@@ -23,13 +23,14 @@
     BONDS: tx('Obligasi & Suku Bunga', 'Bonds & Rates'),
     REAL: tx('Aset Riil', 'Real Assets'),
     REITS: tx('Properti (REIT)', 'Real Estate (REIT)'),
+    COUNTRY: tx('Negara Besar', 'Major Countries'),
     CRYPTO: tx('Kripto Mayor', 'Crypto Majors'),
     MACRO: tx('Dolar & Volatilitas', 'Dollar & Volatility')
   };
   var PROFILE = {
     conservative: { CORE: 30, BONDS: 40, DIVIDEND: 15, REAL: 10, REITS: 5, CRYPTO: 0, SECTOR: 0, MACRO: 0 },
-    balanced: { CORE: 35, BONDS: 20, DIVIDEND: 10, REAL: 10, REITS: 5, CRYPTO: 10, SECTOR: 5, MACRO: 5 },
-    aggressive: { CORE: 40, SECTOR: 15, CRYPTO: 25, REAL: 10, DIVIDEND: 5, BONDS: 0, REITS: 0, MACRO: 5 }
+    balanced: { CORE: 30, COUNTRY: 5, BONDS: 20, DIVIDEND: 10, REAL: 10, REITS: 5, CRYPTO: 10, SECTOR: 5, MACRO: 5 },
+    aggressive: { CORE: 35, COUNTRY: 5, SECTOR: 15, CRYPTO: 25, REAL: 10, DIVIDEND: 5, BONDS: 0, REITS: 0, MACRO: 5 }
   };
 
   var FUND_KEY = 'xstarzg_investor_fund_v1';

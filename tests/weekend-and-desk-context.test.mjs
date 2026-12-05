@@ -69,5 +69,8 @@ test('katalog investor memuat negara besar tanpa menambah request per kunjungan'
     assert.ok(country.some((i) => i.symbol === sym), 'negara hilang: ' + sym);
   });
   assert.ok(INVESTOR_GROUPS.some((g) => g.id === 'COUNTRY'));
+  const investorJs = fs.readFileSync(path.join(root, 'public', 'investor', 'investor.js'), 'utf-8');
+  assert.ok(investorJs.includes("COUNTRY: tx('Negara Besar'"), 'label kelompok negara diterjemahkan');
+  assert.ok(investorJs.includes('COUNTRY: 5'), 'negara besar ikut rencana alokasi');
   assert.ok(INVESTOR_UNIVERSE.length <= 43, 'tetap di bawah batas subrequest Yahoo (50)');
 });
