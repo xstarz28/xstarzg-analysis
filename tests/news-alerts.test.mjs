@@ -3,6 +3,7 @@
 // mata uang yang ada di katalog, dan belum pernah dikirim.
 
 import assert from 'node:assert';
+import fs from 'node:fs';
 import test from 'node:test';
 import { upcomingNewsToAlert } from '../scripts/market-sentinel.mjs';
 
@@ -37,6 +38,16 @@ test('event yang sudah pernah dikirim tidak dikirim ulang', () => {
 
 test('mata uang di luar katalog (mis. cryptocurrency acak) dilewati', () => {
   assert.strictEqual(upcomingNewsToAlert([ev({ ccy: 'XYZ', id: 'x' })], now, {}).length, 0);
+});
+
+test('klik notifikasi membuka panel terkait, bukan selalu dashboard trader', () => {
+  const app = fs.readFileSync('public/app.js', 'utf8');
+  assert.ok(app.includes("deepMode === 'news'"), 'mode news dari URL harus diterapkan');
+  assert.ok(app.includes("deepMode === 'journal'"), 'mode jurnal dari URL harus diterapkan');
+  const sentinel = fs.readFileSync('scripts/market-sentinel.mjs', 'utf8');
+  assert.ok(sentinel.includes("url: '/?mode=news'"), 'notifikasi news menuju kalender');
+  assert.ok(sentinel.includes("url: '/?symbol=' + encodeURIComponent(sym)"), 'notifikasi sinyal menuju instrumen');
+  assert.ok(sentinel.includes('payload.skipPush !== true'), 'news tidak menggandakan push saat dikirim ke Telegram');
 });
 
 test('beberapa event berbeda dalam jendela 1 jam dikirim semuanya', () => {

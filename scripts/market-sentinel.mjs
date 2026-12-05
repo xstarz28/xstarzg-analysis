@@ -108,19 +108,36 @@ async function alertUpcomingNews(cache) {
   if (!due.length) return 0;
 
   const { sendPushToAll } = await import('./push-send.mjs');
+  const escTg = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let sent = 0;
   for (const item of due) {
     const event = item.event;
+    const ccy = String(event.ccy).toUpperCase();
     const timeUtc = new Date(Number(event.ts)).toISOString().slice(11, 16);
-    const textId = `📅 NEWS ${item.minutes} MENIT LAGI — ${String(event.ccy).toUpperCase()}\n${event.title}\nRilis ${timeUtc} UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.`;
-    const textEn = `📅 NEWS IN ${item.minutes} MIN — ${String(event.ccy).toUpperCase()}\n${event.title}\nRelease ${timeUtc} UTC. Prepare related pairs/assets; avoid entry right at release.`;
+    const textId = `📅 NEWS ${item.minutes} MENIT LAGI — ${ccy}\n${event.title}\nRilis ${timeUtc} UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.`;
+    const textEn = `📅 NEWS IN ${item.minutes} MIN — ${ccy}\n${event.title}\nRelease ${timeUtc} UTC. Prepare related pairs/assets; avoid entry right at release.`;
     const result = await sendPushToAll({
-      title: `📅 News ${item.minutes}m: ${String(event.ccy).toUpperCase()}`,
+      title: `📅 News ${item.minutes}m: ${ccy}`,
       textId,
       textEn,
       url: '/?mode=news',
       tag: 'xstarzg-news-' + String(event.id || event.ts)
     });
+    /* Kabar yang sama juga masuk Telegram anggota VIP/Owner; push sudah dikirim
+       di atas, jadi jalur Telegram memakai skipPush agar tidak dobel di HP. */
+    try {
+      const tgId = `📅 <b>[NEWS ${item.minutes} MENIT LAGI — ${escTg(ccy)}]</b>\n\n` +
+        `${escTg(event.title)}\n` +
+        `Rilis: <b>${timeUtc} UTC</b>\n\n` +
+        `<i>Siapkan pair/aset terkait dan hindari entry tepat saat rilis. Notifikasi ini bukan perintah order.</i>`;
+      const tgEn = `📅 <b>[NEWS IN ${item.minutes} MIN — ${escTg(ccy)}]</b>\n\n` +
+        `${escTg(event.title)}\n` +
+        `Release: <b>${timeUtc} UTC</b>\n\n` +
+        `<i>Prepare related pairs/assets and avoid entry right at release. This is not an order instruction.</i>`;
+      await sendTelegramMessage(tgId, { id: tgId, en: tgEn, skipPush: true, url: '/?mode=news' });
+    } catch (tgErr) {
+      console.log('[news] gagal mengirim ke Telegram:', tgErr && tgErr.message);
+    }
     cache.newsNotified[item.key] = now;
     if (result && result.ok) sent++;
   }
@@ -267,15 +284,18 @@ async function sendTelegramMessage(text, payload = {}) {
   /* Salinan ke HP lewat Web Push. Ini kanal kedua, bukan pengganti Telegram:
      pengirimnya layanan push browser, jadi tidak memakai kuota Functions.
      Dilewati dengan pesan jelas kalau VAPID/sentinel secret belum diset. */
-  try {
-    const { sendPushToAll, plainPushText } = await import('./push-send.mjs');
-    await sendPushToAll({
-      title: 'XSTARZG',
-      textId: plainPushText(payload.id || text, 220),
-      textEn: plainPushText(payload.en || text, 220)
-    });
-  } catch (pushError) {
-    console.log('[push] gagal mengirim notifikasi HP:', pushError && pushError.message);
+  if (payload.skipPush !== true) {
+    try {
+      const { sendPushToAll, plainPushText } = await import('./push-send.mjs');
+      await sendPushToAll({
+        title: 'XSTARZG',
+        textId: plainPushText(payload.id || text, 220),
+        textEn: plainPushText(payload.en || text, 220),
+        url: payload.url || '/'
+      });
+    } catch (pushError) {
+      console.log('[push] gagal mengirim notifikasi HP:', pushError && pushError.message);
+    }
   }
 
   const activeBotToken = BOT_TOKEN || RESOLVED_BOT_TOKEN;
@@ -747,12 +767,13 @@ export async function announceLevelClosed({ symbol, tf, direction, entry, filled
     `Aset: <b>${symbol}</b> (${tf})\n` +
     `Setup: <b>${dir} LIMIT @ ${lvl}</b>\n` +
     `Alasan: ${reasonId}\n\n${closeId}`;
+  const closeUrl = '/?symbol=' + encodeURIComponent(symbol) + '&tf=' + encodeURIComponent(tf);
   const msgEn = `🔚 <b>[XSTARZG 24/7 CLOUD — LEVEL CLOSED]</b>\n\n` +
     `Asset: <b>${symbol}</b> (${tf})\n` +
     `Setup: <b>${dir} LIMIT @ ${lvl}</b>\n` +
     `Reason: ${reasonEn}\n\n${closeEn}`;
   try {
-    await sendFn(msgId, { id: msgId, en: msgEn });
+    await sendFn(msgId, { id: msgId, en: msgEn, url: closeUrl });
   } catch (e) {
     console.error(`  ⚠️ [${symbol} ${tf}] Gagal mengirim pesan penutup:`, e && e.message);
   }
@@ -848,7 +869,11 @@ export async function announceJournalEntry(lock, sendFn = sendTelegramMessage) {
     (Number.isFinite(tp3) && tp3 ? `🚀 <b>Target TP3:</b> <code>${formatP(tp3, sym)}</code>\n` : '') +
     `\n📱 <i>Place a ${orderType} at ${formatP(entry, sym)} in the premium Order Block / FVG mitigation zone (never chase market price!). Open ${platformNameEn}. Cloud bot monitors this position 24/7 and will send an SL+ (0-Risk) alert once filled and moving into profit!</i>`;
 
-  return await sendFn(msgId, { id: msgId, en: msgEn });
+  return await sendFn(msgId, {
+    id: msgId,
+    en: msgEn,
+    url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(tf)
+  });
 }
 
 async function apiHostsList() {
@@ -1795,7 +1820,11 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
       `Watched level: <b>${formatP(level, sym)}</b>\n` +
       `Last price: <b>${formatP(livePrice, sym)}</b>\n\n` +
       `⚡ <i>Price has just crossed this level. Open the terminal, read the M5 verdict, and decide yourself. This alarm is not an order instruction.</i>`;
-    await sendFn(msgId, { id: msgId, en: msgEn });
+    await sendFn(msgId, {
+      id: msgId,
+      en: msgEn,
+      url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(alarm.tf || inst.tf || '')
+    });
     delete cache.alarmRefs[alarmId];
     await markAlarmFired(alarmId, cache);
     return;
