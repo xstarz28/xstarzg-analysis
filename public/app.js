@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.90';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.91';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.90';
+      s.src = '/js/engine-boot.js?v=2027.91';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.90';
+    bootScript.src = '/js/engine-boot.js?v=2027.91';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -4186,7 +4186,7 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.90: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+/* v2027.91: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
    WIB. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
@@ -4362,9 +4362,31 @@ function deskCatalystValue(symbol, fallbackTxt) {
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
+/* v2027.91: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
+   hari ini. Tanpa ini XStarZG melihat jadwal ke depan tetapi buta pada apa yang
+   baru terjadi — persis yang membuat bias pra-news terasa "nyambung" padahal
+   datanya sudah meleset. */
+function deskYesterdayEvents(limit) {
+  var evs = newsAllEvents();
+  var key = newsWibDayKey(Date.now() - 86400e3);
+  return evs.filter(function (ev) {
+    if (!ev.actual || newsWibDayKey(ev.ts) !== key) return false;
+    return String(ev.impact || '').toUpperCase() === 'HIGH';
+  }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, limit || 5);
+}
 function deskCatalystNote(symbol, fallbackTxt) {
+  var parts = [];
   var nx = newsNextForSymbol(symbol, 72);
-  if (nx) return T('ui.deskPillarNote', 'Source: this site\u2019s economic calendar (also used by the Morning Desk Note).');
+  if (nx) parts.push(T('ui.deskPillarNote', 'Source: this site\u2019s economic calendar (also used by the Morning Desk Note).'));
+  var yHit = deskYesterdayEvents(8).filter(function (ev) {
+    return (ev.impacts || []).some(function (im) { return im.sym === symbol; });
+  })[0];
+  if (yHit) {
+    var yv = evalNewsPredictionOutcome(yHit);
+    parts.push((deskLang() === 'id' ? 'Kemarin: ' : 'Yesterday: ') + yHit.title +
+      ' — aktual ' + (yHit.actual || '—') + ' vs prakiraan ' + (yHit.forecast || '—') + ' (' + yv.status + ').');
+  }
+  if (parts.length) return parts.join(' ');
   return fallbackTxt ? localizeEngineString(fallbackTxt) : null;
 }
 function renderDeskNote() {
@@ -4471,6 +4493,27 @@ function renderDeskNote() {
       ' (' + (rc2.movePct > 0 ? '+' : '') + rc2.movePct.toFixed(2) + '% / ' + rc2.bars + ' bar)</div>';
   }
 
+  // 5b. Rilis penting hari kemarin (UTC) — konteks yang membuat analisa hari ini
+  //     tidak "buta peta": apa yang sudah terjadi, bukan hanya yang akan terjadi.
+  var yDays = deskYesterdayEvents(5);
+  var yBody = '';
+  if (!yDays.length) {
+    yBody = '<span style="color:#94a3b8;">' +
+      T('ui.deskYesterdayNone', 'No official high-impact release yesterday (UTC) — today\u2019s agenda leads.') + '</span>';
+  } else {
+    yBody += '<div style="font-size:10.3px;color:#94a3b8;margin:0 0 5px;line-height:1.45;">' +
+      T('ui.deskYesterdayHint', 'Official numbers already released yesterday (UTC). Read as context for today\u2019s bias — not an automatic signal.') + '</div>';
+    yDays.forEach(function (ev) {
+      var yv = evalNewsPredictionOutcome(ev);
+      yBody += '<div style="padding:5px 0;border-bottom:1px solid rgba(51,65,85,0.35);">' +
+        '<div style="font-size:11px;color:#f8fafc;font-weight:700;">' + newsWibTime(ev.ts) + ' UTC • ' + escH(ev.title) +
+          ' <span style="font-size:9.5px;color:#94a3b8;">' + escH(ev.ccy) + '</span></div>' +
+        '<div style="font-size:10.3px;color:#94a3b8;">' + T('ui.eNewsActual', 'Actual') + ': <b style="color:#fbbf24;">' + escH(ev.actual || '—') + '</b> • ' +
+          T('ui.eNewsFc', 'Forecast') + ': ' + escH(ev.forecast || '—') + ' • ' + T('ui.eNewsPv', 'Previous') + ': ' + escH(ev.previous || '—') + '</div>' +
+        '<div style="font-size:10px;color:' + yv.badgeCol + ';margin-top:1px;">' + yv.badgeTxt + '</div></div>';
+    });
+  }
+
   // 6. Input untuk analisis XStarZG pada instrumen aktif.
   var nx = newsNextForSymbol(state.symbol, 72);
   var techBias = (state.lastAnalysis && !state.lastAnalysis.error) ? (state.lastAnalysis.direction || 'NEUTRAL') : 'NEUTRAL';
@@ -4488,6 +4531,20 @@ function renderDeskNote() {
     }
   }
   var verdictTxt = T(verdictKey, VERDICT_DEFAULT[verdictKey]);
+  var engineYesterday = '';
+  var yList = deskYesterdayEvents(5);
+  var yHitSym = yList.filter(function (ev) {
+    return (ev.impacts || []).some(function (im) { return im.sym === state.symbol; });
+  })[0];
+  if (yHitSym) {
+    var yv2 = evalNewsPredictionOutcome(yHitSym);
+    var yIsId = deskLang() === 'id';
+    engineYesterday = '<div style="margin-top:4px;font-size:10.8px;color:#cbd5e1;">' +
+      (yIsId ? 'Konteks kemarin: ' : 'Yesterday\u2019s context: ') + '<b>' + escH(yHitSym.title) + '</b> — ' +
+      (yIsId ? 'aktual ' : 'actual ') + escH(yHitSym.actual || '—') + ' vs ' +
+      (yIsId ? 'prakiraan ' : 'forecast ') + escH(yHitSym.forecast || '—') +
+      ' · <span style="color:' + yv2.badgeCol + ';">' + escH(yv2.status) + '</span></div>';
+  }
   var engineBody = nx
     ? fillTpl(T('ui.deskEngineLine', '{sym}: next catalyst {title} at {time} UTC ({impact}) — fundamental bias {dir} ~{pct}%, technical bias {tech} → {verdict}.'), {
         sym: escH(state.symbol), title: escH(nx.ev.title), time: newsWibTime(nx.ev.ts), impact: escH(nx.ev.impact),
@@ -4495,6 +4552,7 @@ function renderDeskNote() {
         verdict: '<b style="color:' + verdictCol + ';">' + escH(verdictTxt) + '</b>'
       })
     : fillTpl(T('ui.deskEngineNone', '{sym}: no mapped catalyst in the next 72 hours — technicals lead, keep standard risk.'), { sym: escH(state.symbol) });
+  engineBody += engineYesterday;
 
   /* Sumber & kesegaran kalender ditulis apa adanya. Tanpa ini panel bisa
      menampilkan jadwal estimasi internal seolah rilis resmi, padahal tidak ada
@@ -4525,6 +4583,7 @@ function renderDeskNote() {
     deskBlock(T('ui.deskVol', 'Volatility class & scalp rules'), volBody) +
     deskBlock(T('ui.deskSentiment', 'Measured sentiment & flow'), sentBody) +
     deskBlock(T('ui.deskAudit', 'Pre-news vs post-news audit'), auditBody) +
+    deskBlock(T('ui.deskYesterday', 'Yesterday\u2019s key releases (UTC)'), yBody, 'rgba(251,191,36,0.35)') +
     deskBlock(T('ui.deskEngineTitle', 'Input for XStarZG analysis'), engineBody, 'rgba(167,139,250,0.35)') +
     '</div>' +
     '<div style="font-size:10.5px;color:#64748b;margin-top:8px;">' + escH(srcTxt) + ' · ' +
@@ -4576,7 +4635,7 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-    /* v2027.90: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+    /* v2027.91: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
        arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
        (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
        dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
@@ -4677,7 +4736,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.90: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.91: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -7091,8 +7150,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.90',
-        badge: '/assets/favicon.svg?v=2027.90',
+        icon: '/assets/favicon.svg?v=2027.91',
+        badge: '/assets/favicon.svg?v=2027.91',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7329,7 +7388,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.90: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.91: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7618,7 +7677,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.90. Saat mematikan alarm, keduanya dihapus. */
+       v2027.91. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);

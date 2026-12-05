@@ -21,7 +21,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { INSTRUMENTS, fetchMarketCandles } from '../functions/lib/quant-core.js';
 import { runFullAnalysis, STRICT_MIN_SCORE, PRO_MIN_SCORE } from '../public/js/shared/signal-engine.js';
@@ -49,6 +49,27 @@ function round(value, digits = 6) {
   if (!Number.isFinite(value)) return null;
   const f = 10 ** digits;
   return Math.round(value * f) / f;
+}
+
+/* v2027.91: jangan pernah menilai pasar yang sedang tutup. Dulu snapshot TradFi
+   tetap memuat forex/saham di akhir pekan; candle terakhir Jumat lalu dianggap
+   "harga bergerak" dan skornya tampil seolah bisa ditradingkan hari ini. */
+export function marketOpenAt(inst, now = new Date()) {
+  const cls = String((inst && inst.assetClass) || '').toUpperCase();
+  if (cls === 'CRYPTO') return true;
+  const day = now.getUTCDay();
+  const hour = now.getUTCHours() + now.getUTCMinutes() / 60;
+  if (cls === 'STOCKS') {
+    const sym = String((inst && inst.symbol) || '').toUpperCase();
+    const isIdx = sym.endsWith('.JK') || sym === 'IHSG';
+    if (day < 1 || day > 5) return false;
+    return isIdx ? (hour >= 2 && hour < 9) : (hour >= 14.5 && hour < 21);
+  }
+  // Forex, logam & komoditas: tutup Sabtu, buka Minggu 21:00 UTC, tutup Jumat 22:00 UTC.
+  if (day === 6) return false;
+  if (day === 0 && hour < 21) return false;
+  if (day === 5 && hour >= 22) return false;
+  return true;
 }
 
 function tierOf(score, engineTier) {
@@ -196,9 +217,12 @@ async function main() {
   // 2. Screening TradFi (saham/forex/logam/komoditas) — satu-satunya bagian
   //    yang butuh proses di luar browser karena Yahoo menolak CORS.
   const universe = SCAN_CRYPTO_TOO ? INSTRUMENTS : INSTRUMENTS.filter(i => TRADFI_CLASSES.has(i.assetClass));
-  console.log(`[screener] TradFi ${universe.length}/${INSTRUMENTS.length} instrumen • TF ${TIMEFRAME} • ambang ${MIN_SCORE}`);
+  const nowRef = new Date();
+  const openUniverse = universe.filter(i => marketOpenAt(i, nowRef));
+  const closedMarkets = universe.filter(i => !marketOpenAt(i, nowRef)).map(i => ({ symbol: i.symbol, assetClass: i.assetClass }));
+  console.log(`[screener] TradFi ${openUniverse.length}/${universe.length} instrumen buka • ${closedMarkets.length} tutup dilewati • TF ${TIMEFRAME} • ambang ${MIN_SCORE}`);
 
-  const settled = await mapLimit(universe, CONCURRENCY, screenOne);
+  const settled = await mapLimit(openUniverse, CONCURRENCY, screenOne);
   const okResults = settled.filter(r => r.ok).map(r => r.value);
   const rows = okResults.map(r => r.row);
   const htfCandles = new Map(okResults.map(r => [r.row.symbol, r.candles]));
@@ -228,11 +252,13 @@ async function main() {
     m5ComputedAt: new Date().toISOString(),
     m5Ready,
     thresholds: { elite: STRICT_MIN_SCORE, pro: PRO_MIN_SCORE, applied: MIN_SCORE },
-    universeSize: universe.length,
+    universeSize: openUniverse.length,
     catalogSize: INSTRUMENTS.length,
     scanned: rows.length,
     passed: qualified.length,
     failed: failures.length,
+    skippedMarketClosed: closedMarkets,
+    marketSession: closedMarkets.length ? (openUniverse.length ? 'MIXED' : 'CLOSED') : 'OPEN',
     failures: failures.slice(0, 10),
     skippedSyntheticFeed: synthetic.map(r => ({ symbol: r.symbol, feed: r.feed })),
     countsByClass: qualified.reduce((acc, r) => { acc[r.assetClass] = (acc[r.assetClass] || 0) + 1; return acc; }, {}),
@@ -256,7 +282,9 @@ async function main() {
   console.log('[screener] katalog instrumen → public/data/catalog.json');
 }
 
-main().catch(error => {
-  console.error('[screener] GAGAL:', error.stack || error.message);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    console.error('[screener] GAGAL:', error.stack || error.message);
+    process.exit(1);
+  });
+}

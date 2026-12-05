@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.90';
+const ENGINE_VERSION = '2027.91';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -275,7 +275,7 @@ function fmtAge(ms) {
 }
 
 function wibTime(ts) {
-  return new Date(ts).toLocaleTimeString(NUM_LOCALE, { timeZone: 'Asia/Jakarta', hour12: false });
+  return new Date(ts).toLocaleTimeString(NUM_LOCALE, { timeZone: 'UTC', hour12: false });
 }
 
 function ago(ts) {
@@ -908,13 +908,13 @@ function planStatusText(h) {
   }
   const at = wibTime(h.touchedAt || h.publishedAt || h.ts);
   if (h.outcome === 'SL') {
-    return { color: '#fb7185', text: tx('entry tersentuh ' + at + ' WIB lalu SL kena sebelum TP1 — rencana ini KALAH', 'entry was reached ' + at + ' WIB and SL hit before TP1 — this plan LOST') };
+    return { color: '#fb7185', text: tx('entry tersentuh ' + at + ' UTC lalu SL kena sebelum TP1 — rencana ini KALAH', 'entry was reached ' + at + ' UTC and SL hit before TP1 — this plan LOST') };
   }
   if (h.outcome === 'TP1') {
-    return { color: '#34d399', text: tx('entry tersentuh ' + at + ' WIB lalu TP1 kena', 'entry was reached ' + at + ' WIB and TP1 hit') };
+    return { color: '#34d399', text: tx('entry tersentuh ' + at + ' UTC lalu TP1 kena', 'entry was reached ' + at + ' UTC and TP1 hit') };
   }
   if (h.touchedAt) {
-    return { color: '#fbbf24', text: tx('entry tersentuh ' + at + ' WIB, belum SL/TP1', 'entry was reached ' + at + ' WIB, neither SL nor TP1 yet') };
+    return { color: '#fbbf24', text: tx('entry tersentuh ' + at + ' UTC, belum SL/TP1', 'entry was reached ' + at + ' UTC, neither SL nor TP1 yet') };
   }
   return { color: '#94a3b8', text: tx('entry belum tersentuh — limit tidak jadi terisi', 'entry never reached — the limit was never filled') };
 }
@@ -1125,11 +1125,11 @@ function renderCex() {
     td.innerHTML =
       '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('DIBATALKAN — BUKAN SINYAL', 'CANCELLED — NOT A SIGNAL') + '</strong>' +
       '<span class="sub">' + tx('alasan', 'reason') + ': ' + String(h.reason || leaveReason(liveBySym[h.symbol])).replace(/[<>&]/g, '') +
-      ' · ' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') + '</span>' +
+      ' · ' + tx('terakhir lolos ' + wibTime(h.ts) + ' UTC', 'last listed ' + wibTime(h.ts) + ' UTC') + '</span>' +
       (h.entry
         ? '<span class="sub">' + tx('level yang tadi tayang', 'the level shown') + ': ' + goneWord + ' LIMIT ' + fmtPrice(h.entry) +
           ' · <em>SL</em> ' + fmtPrice(h.sl) + ' · <em>TP1</em> ' + fmtPrice(h.tp1) +
-          (h.publishedAt ? ' · ' + tx('tayang ' + wibTime(h.publishedAt) + ' WIB', 'shown ' + wibTime(h.publishedAt) + ' WIB') : '') + '</span>'
+          (h.publishedAt ? ' · ' + tx('tayang ' + wibTime(h.publishedAt) + ' UTC', 'shown ' + wibTime(h.publishedAt) + ' UTC') : '') + '</span>'
         : '') +
       '<span class="sub" style="color:' + st.color + ';">' + st.text + '</span>' +
       (h.entry
@@ -1300,8 +1300,11 @@ function renderTradFi() {
     .map(sym => Object.assign({ symbol: sym }, hist[sym]))
     .sort((a, b) => b.ts - a.ts);
 
-  el('tradfiMeta').textContent = `${snap.universeSize} ${tx('dipindai', 'scanned')} • TF ${snap.timeframe} • ${snap.passed} ${tx('lolos', 'passed')} • ${tx('snapshot', 'snapshot')} ${wibTime(builtAt)} WIB`
+  el('tradfiMeta').textContent = `${snap.universeSize} ${tx('dipindai', 'scanned')} • TF ${snap.timeframe} • ${snap.passed} ${tx('lolos', 'passed')} • ${tx('snapshot', 'snapshot')} ${wibTime(builtAt)} UTC`
     + (ageMin !== null ? tx(` (${ageMin} mnt lalu)`, ` (${ageMin} min ago)`) : '')
+    + (Array.isArray(snap.skippedMarketClosed) && snap.skippedMarketClosed.length
+        ? ' • ' + snap.skippedMarketClosed.length + tx(' pasar tutup (dilewati)', ' markets closed (skipped)')
+        : '')
     + (stale ? tx(' ⚠️ snapshot lama — angka live ada di terminal', ' ⚠️ stale snapshot — live numbers are in the terminal') : '')
     + tx(` • trigger M5 dihitung saat snapshot dibuat`, ` • M5 triggers computed when the snapshot was built`)
     + (gone.length ? tx(` • ${gone.length} keluar daftar (riwayat 24 jam)`, ` • ${gone.length} left the list (24-hour history)`) : '');
@@ -1402,7 +1405,7 @@ function renderTradFi() {
     td.setAttribute('data-l', colLabel('Rencana', 'Plan'));
     td.innerHTML =
       '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('KELUAR DAFTAR — BUKAN SINYAL', 'NO LONGER LISTED — NOT A SIGNAL') + '</strong>' +
-      '<span class="sub">' + tx('terakhir lolos ' + wibTime(h.ts) + ' WIB', 'last listed ' + wibTime(h.ts) + ' WIB') +
+      '<span class="sub">' + tx('terakhir lolos ' + wibTime(h.ts) + ' UTC', 'last listed ' + wibTime(h.ts) + ' UTC') +
       ' · ' + tx('skor', 'score') + ' ' + h.score + '/100</span>' +
       '<span class="sub">' + tx('riwayat 24 jam — tidak lagi memenuhi gate snapshot', '24-hour history — no longer meets the snapshot gate') + '</span>';
     td.appendChild(detailLink(h.symbol));

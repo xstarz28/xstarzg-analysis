@@ -17,6 +17,7 @@ export const INVESTOR_GROUPS = [
   { id: 'BONDS', name: 'Obligasi & Suku Bunga', en: 'Bonds & Rates' },
   { id: 'REAL', name: 'Aset Riil', en: 'Real Assets' },
   { id: 'REITS', name: 'Properti (REIT)', en: 'Real Estate (REIT)' },
+  { id: 'COUNTRY', name: 'Negara Besar', en: 'Major Countries' },
   { id: 'CRYPTO', name: 'Kripto Mayor', en: 'Crypto Majors' },
   { id: 'MACRO', name: 'Dolar & Volatilitas', en: 'Dollar & Volatility' }
 ];
@@ -61,6 +62,17 @@ export const INVESTOR_UNIVERSE = [
   /* REIT */
   { symbol: 'VNQ', name: 'Vanguard Real Estate (VNQ)', group: 'REITS', yahoo: 'VNQ', note: 'REIT Amerika' },
   { symbol: 'SCHH', name: 'Schwab US REIT (SCHH)', group: 'REITS', yahoo: 'SCHH', note: 'REIT Amerika, biaya rendah' },
+
+  /* Negara besar — satu ETF per ekonomi utama, semuanya 1 request Yahoo saat
+     snapshot dibangun (bukan per kunjungan), jadi kuota tetap datar. */
+  { symbol: 'EWJ', name: 'Jepang (EWJ)', group: 'COUNTRY', yahoo: 'EWJ', note: 'Saham Jepang, ekonomi terbesar Asia setelah China' },
+  { symbol: 'EWU', name: 'Inggris (EWU)', group: 'COUNTRY', yahoo: 'EWU', note: 'Saham Inggris' },
+  { symbol: 'EWG', name: 'Jerman (EWG)', group: 'COUNTRY', yahoo: 'EWG', note: 'Saham Jerman, inti ekonomi zona euro' },
+  { symbol: 'MCHI', name: 'China (MCHI)', group: 'COUNTRY', yahoo: 'MCHI', note: 'Saham China daratan' },
+  { symbol: 'INDA', name: 'India (INDA)', group: 'COUNTRY', yahoo: 'INDA', note: 'Saham India' },
+  { symbol: 'EWZ', name: 'Brasil (EWZ)', group: 'COUNTRY', yahoo: 'EWZ', note: 'Saham Brasil, eksportir komoditas' },
+  { symbol: 'EWC', name: 'Kanada (EWC)', group: 'COUNTRY', yahoo: 'EWC', note: 'Saham Kanada, energi & bank' },
+  { symbol: 'EWA', name: 'Australia (EWA)', group: 'COUNTRY', yahoo: 'EWA', note: 'Saham Australia, tambang & bank' },
 
   /* Kripto mayor saja */
   { symbol: 'BTC/USDT', name: 'Bitcoin (BTC)', group: 'CRYPTO', crypto: 'BTC/USDT', yahoo: 'BTC-USD', note: 'Aset kripto utama' },

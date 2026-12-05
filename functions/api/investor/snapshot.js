@@ -26,7 +26,7 @@ const CORS = {
 /* Skema snapshot dinaikkan setiap bentuk data berubah. Cache edge & baris D1
    dari skema lama TIDAK boleh dipakai: pernah terjadi halaman menerima snapshot
    lama tanpa `spark`/`hasFundamentals` dari kolom edge yang berbeda. */
-const SCHEMA = 3;
+const SCHEMA = 4;
 const SNAPSHOT_ID = 'latest_v' + SCHEMA;
 const D1_TTL_MS = 12 * 60 * 60 * 1000;
 const BARS = 400;
