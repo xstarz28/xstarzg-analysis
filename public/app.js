@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.87';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.88';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.87';
+      s.src = '/js/engine-boot.js?v=2027.88';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.87';
+    bootScript.src = '/js/engine-boot.js?v=2027.88';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -7072,8 +7072,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.87',
-        badge: '/assets/favicon.svg?v=2027.87',
+        icon: '/assets/favicon.svg?v=2027.88',
+        badge: '/assets/favicon.svg?v=2027.88',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7309,10 +7309,45 @@ function paLoad() {
     var raw = localStorage.getItem(PA_KEY);
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).slice(-40);
+    return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
+      /* v2027.88: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+         Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
+         retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
+         berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
+      if (a.status === 'ACTIVE') a.refPrice = null;
+      return a;
+    }).slice(-40);
   } catch (e) { return []; }
 }
 var priceAlarms = paLoad();
+/* Alarm level ikut disimpan di cloud (D1) agar bot 24/7 memeriksanya walau
+   dashboard ditutup. Tanpa login tidak ada identitas untuk menyimpan alarm,
+   jadi alarm tetap berjalan lokal dan UI mengatakannya apa adanya. */
+function paCloudSync(alarm, action) {
+  if (!alarm || !state.user) return Promise.resolve(null);
+  return ensureAuthToken().then(function (token) {
+    if (!token) return null;
+    return fetch('/api/market/price-alarms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({
+        action: action,
+        alarm: {
+          id: alarm.cloudId || undefined,
+          symbol: alarm.symbol,
+          tf: alarm.tf || 'H1',
+          kind: 'level',
+          price: num(alarm.price)
+        }
+      })
+    }).then(function (r) { return r && r.ok ? r.json() : null; });
+  }).then(function (d) {
+    if (!d || d.ok !== true) return null;
+    if (action === 'save') { alarm.cloudId = d.id || alarm.cloudId; alarm.cloud = true; }
+    else { alarm.cloud = false; }
+    return d;
+  }).catch(function () { return null; });
+}
 function paPersist() {
   try {
     var keep = priceAlarms.filter(function (a) {
@@ -7344,12 +7379,16 @@ function paAdd(symbol, price, refPrice) {
   paPersist();
   paRenderList();
   paPoll(true);
+  paCloudSync(alarm, 'save').then(function () { paRenderList(); });
   return alarm;
 }
 function paRemove(id) {
+  var target = null;
+  priceAlarms.forEach(function (a) { if (a.id === id) target = a; });
   priceAlarms = priceAlarms.filter(function (a) { return a.id !== id; });
   paPersist();
   paRenderList();
+  if (target && target.cloudId) paCloudSync(target, 'remove');
 }
 function paFire(alarm, price) {
   var sym = alarm.symbol;
@@ -7360,7 +7399,9 @@ function paFire(alarm, price) {
   var tg = paTx(
     '🔔 <b>[ALARM HARGA TERSENTUH — ' + sym + ']</b>\n\nHarga: <b>' + formatPrice(price, sym) + '</b>\nLevel ditunggu: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Buka terminal dan lihat putusan M5 sebelum memasang order.</i>',
     '🔔 <b>[PRICE ALARM HIT — ' + sym + ']</b>\n\nPrice: <b>' + formatPrice(price, sym) + '</b>\nWatched level: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Open the terminal and read the M5 verdict before placing an order.</i>');
-  try { sendTelegramAlert(tg); } catch (e) {}
+  /* Alarm yang sudah tersimpan di cloud dikirim oleh bot 24/7 — browser tidak
+     mengirim ulang agar tidak ada notifikasi ganda saat halaman dibuka. */
+  if (!alarm.cloud) { try { sendTelegramAlert(tg); } catch (e) {} }
 }
 /* Deteksi lintasan (crossing), bukan "jarak <= 0.2%" seperti alarm entry:
    level 24.742,71 harus berbunyi saat harga benar-benar melewatinya. */
@@ -7422,7 +7463,7 @@ function paRenderList() {
     label.textContent = a.symbol + ' @ ' + formatPrice(a.price, a.symbol) + ' · ' +
       (a.status === 'ACTIVE'
         ? (stale ? paTx('harga tidak terpantau', 'no price feed') : paTx('menunggu', 'watching'))
-        : paTx('TERPENUHI', 'TRIGGERED'));
+        : paTx('TERPENUHI', 'TRIGGERED')) + (a.cloud ? ' ☁' : '');
     label.title = a.status === 'ACTIVE'
       ? paTx('Berbunyi saat harga melintasi level ini (naik atau turun).', 'Rings when price crosses this level in either direction.')
       : paTx('Tersentuh di ', 'Hit at ') + formatPrice(a.triggeredPrice, a.symbol);
@@ -7490,8 +7531,8 @@ function initPriceAlarmUi() {
      yang berbeda bila deep link gagal (mis. tamu kehabisan kuota), dan level
      24.742,71 pada PEPE/USDT akan tampak jelas salah sebelum dipasang. */
   setTxt('paTitle', paTx('🔔 ALARM HARGA (LEVEL)', '🔔 PRICE ALARM (LEVEL)') + (state.symbol ? ' · ' + state.symbol : ''));
-  setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal masih terbuka, termasuk saat tab di latar belakang — alat tunggu, bukan perintah order.',
-    'Rings when price crosses this level in either direction while the terminal is still open, including a backgrounded tab — a waiting tool, not an order instruction.'));
+  setTxt('paHint', paTx('Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal masih terbuka, termasuk saat tab di latar belakang. Login + hubungkan Telegram agar bot cloud ikut memeriksanya tiap ~5 menit walau dashboard ditutup — alat tunggu, bukan perintah order.',
+    'Rings when price crosses this level in either direction while the terminal is still open, including a backgrounded tab. Sign in and link Telegram so the cloud bot also checks it every ~5 minutes even with the dashboard closed — a waiting tool, not an order instruction.'));
   if (!btn || !inp) return;
   if (inp) inp.placeholder = paTx('Harga yang ditunggu', 'Price to watch');
   if (!btn.__paWired) {

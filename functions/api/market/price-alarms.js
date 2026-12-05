@@ -46,8 +46,12 @@ async function resolveUser(request, env) {
   return null;
 }
 
-function alarmId(email, symbol, tf) {
-  return `alarm:${email}:${String(symbol).toUpperCase()}|${tf}`;
+function alarmId(email, symbol, tf, kind = 'signal', level = 0) {
+  const base = `alarm:${email}:${String(symbol).toUpperCase()}|${tf}`;
+  // Alarm level (harga tertentu) boleh lebih dari satu per pair, jadi level ikut
+  // menjadi bagian id. Alarm lonceng/touch lama tetap satu per pair agar id-nya
+  // tidak berubah dan alarm yang sudah aktif tidak hilang saat deploy.
+  return kind === 'level' && Number(level) > 0 ? `${base}|L${Number(level)}` : base;
 }
 
 export async function onRequestGet(context) {
@@ -102,8 +106,15 @@ export async function onRequestPost(context) {
     const { action, alarm } = body || {};
 
     if (action === 'remove') {
+      const explicitId = String((alarm && alarm.id) || '');
+      if (explicitId) {
+        if (!env.DB) { memoryAlarms.delete(explicitId); return response({ ok: true, id: explicitId }); }
+        await ensureTable(env.DB);
+        await env.DB.prepare('DELETE FROM cloud_price_alarms WHERE id = ?1 AND owner_email = ?2').bind(explicitId, email).run();
+        return response({ ok: true, id: explicitId });
+      }
       if (!alarm || !alarm.symbol || !alarm.tf) return response({ ok: false, error: 'Invalid action or parameters' }, 400);
-      const id = alarmId(email, alarm.symbol, alarm.tf);
+      const id = alarmId(email, alarm.symbol, alarm.tf, alarm.kind, alarm.price || alarm.level);
       if (!env.DB) { memoryAlarms.delete(id); return response({ ok: true, id }); }
       await ensureTable(env.DB);
       await env.DB.prepare('DELETE FROM cloud_price_alarms WHERE id = ?1 AND owner_email = ?2').bind(id, email).run();
@@ -129,11 +140,15 @@ export async function onRequestPost(context) {
 
     const symbol = String(alarm.symbol).toUpperCase();
     const tf = String(alarm.tf);
-    const kind = alarm.kind === 'touch' ? 'touch' : 'signal';
-    const entry = Number(alarm.entry) || null;
-    const id = alarmId(email, symbol, tf);
+    const kind = alarm.kind === 'level' ? 'level' : (alarm.kind === 'touch' ? 'touch' : 'signal');
+    const level = kind === 'level' ? Number(alarm.price || alarm.level) : null;
+    if (kind === 'level' && !(level > 0)) return response({ ok: false, error: 'Level alarm needs a price' }, 400);
+    // Kolom entry menyimpan level untuk alarm harga, sehingga sentinel lama pun
+    // tetap bisa membaca levelnya tanpa migrasi kolom baru.
+    const entry = kind === 'level' ? level : (Number(alarm.entry) || null);
+    const id = alarmId(email, symbol, tf, kind, level);
     const now = Date.now();
-    const payload = { ...alarm, symbol, tf, kind, id, created: now };
+    const payload = { ...alarm, symbol, tf, kind, price: level, id, created: now };
 
     if (!env.DB) {
       memoryAlarms.set(id, { id, email, symbol, tf, kind, entry, status: 'ACTIVE', created: now, payload });
@@ -153,6 +168,8 @@ export async function onRequestPost(context) {
     return response({ ok: false, error: err.message }, 500);
   }
 }
+
+export const __testHooks = { alarmId };
 
 export async function onRequest(context) {
   if (!context || !context.request) return response({ ok: false, error: 'Invalid request' }, 400);

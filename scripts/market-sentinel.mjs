@@ -1676,15 +1676,50 @@ async function scanInstrument(inst, cache, { monitorOnly = false, journalLockKey
 
 // Alarm lonceng yang dipasang dari dashboard: kirim notifikasi saat setup baru
 // terbuka (kind 'signal') atau saat harga menyentuh zona entry (kind 'touch').
-async function processAlarm(inst, candles, a, cache, alarmId, alarm, sendFn = sendTelegramMessage) {
+export async function processAlarm(inst, candles, a, cache, alarmId, alarm, sendFn = sendTelegramMessage) {
   const { sym, tf } = inst;
-  if (!a || a.error || !candles || !candles.length) return;
+  if (!candles || !candles.length) return;
   const lastBar = candles[candles.length - 1];
   const livePrice = Number(lastBar && lastBar.close);
   if (!Number.isFinite(livePrice) || livePrice <= 0) return;
 
   cache.alarmNotified = cache.alarmNotified || {};
-  const kind = alarm.kind === 'touch' ? 'touch' : 'signal';
+  const kind = alarm.kind === 'level' ? 'level' : (alarm.kind === 'touch' ? 'touch' : 'signal');
+
+  /* ALARM LEVEL HARGA ("bangunkan saya kalau menyentuh X") — dipasang dari
+     terminal, disimpan di D1, dan dievaluasi di sini supaya berbunyi walau
+     dashboard sudah ditutup. Perilakunya harus sama dengan alarm sisi-browser:
+     hanya MELEWATI level (bukan sekadar dekat), dan pembacaan pertama hanya
+     menjadi patokan agar tidak ada notifikasi retroaktif setelah lama offline. */
+  if (kind === 'level') {
+    const level = Number(alarm.price || alarm.entry || alarm.level);
+    if (!(level > 0)) return;
+    cache.alarmRefs = cache.alarmRefs || {};
+    const ref = Number(cache.alarmRefs[alarmId]);
+    cache.alarmRefs[alarmId] = livePrice;
+    if (!(ref > 0)) return; // patokan pertama: belum ada lintasan yang bisa dinilai
+    const crossed = (ref > level && livePrice <= level) || (ref < level && livePrice >= level) || (ref === level && livePrice !== level);
+    if (!crossed) return;
+    const key = `${alarmId}|level|${Math.round(level * 1000)}`;
+    if (cache.alarmNotified[key]) return;
+    cache.alarmNotified[key] = Date.now();
+    const msgId =
+      `🔔 <b>[ALARM HARGA 24/7 — ${sym}]</b>\n\n` +
+      `Level ditunggu: <b>${formatP(level, sym)}</b>\n` +
+      `Harga terakhir: <b>${formatP(livePrice, sym)}</b>\n\n` +
+      `⚡ <i>Harga baru saja melintasi level ini. Buka terminal, lihat putusan M5, lalu putuskan sendiri. Alarm ini bukan perintah order.</i>`;
+    const msgEn =
+      `🔔 <b>[24/7 PRICE ALARM — ${sym}]</b>\n\n` +
+      `Watched level: <b>${formatP(level, sym)}</b>\n` +
+      `Last price: <b>${formatP(livePrice, sym)}</b>\n\n` +
+      `⚡ <i>Price has just crossed this level. Open the terminal, read the M5 verdict, and decide yourself. This alarm is not an order instruction.</i>`;
+    await sendFn(msgId, { id: msgId, en: msgEn });
+    delete cache.alarmRefs[alarmId];
+    await markAlarmFired(alarmId, cache);
+    return;
+  }
+
+  if (!a || a.error) return;
   const hasActiveLock = Object.values(cache.slPlusLocks || {}).some(lock => lock && lock.symbol === sym && lock.tf === tf);
 
   if (kind === 'signal') {
