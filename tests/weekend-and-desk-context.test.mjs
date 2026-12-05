@@ -62,6 +62,14 @@ test('desk note memuat rilis penting kemarin dan mengirimkannya ke analisis', ()
   assert.ok(app.includes('function deskCatalystNote(') && app.includes('Kemarin: '), 'catatan pilar memakai konteks kemarin');
 });
 
+test('workspace investor punya tombol kembali ke terminal trader', () => {
+  const html = fs.readFileSync(path.join(root, 'public', 'investor', 'index.html'), 'utf-8');
+  assert.ok(html.includes('id="ctaTraderTerminal"'), 'tombol kembali ada');
+  assert.ok(html.includes('href="/?mode=trader"'), 'menuju mode trader, bukan mode terakhir');
+  assert.ok(app.includes("deepMode === 'trader'"), 'terminal menghormati parameter mode=trader');
+  assert.ok(app.includes("setMode('trader')"), 'mode trader dipaksakan saat deep link');
+});
+
 test('katalog investor memuat negara besar tanpa menambah request per kunjungan', () => {
   const country = INVESTOR_UNIVERSE.filter((i) => i.group === 'COUNTRY');
   assert.equal(country.length, 8);
