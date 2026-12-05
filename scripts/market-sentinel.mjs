@@ -46,6 +46,88 @@ function saveCache(cache) {
   } catch (e) {}
 }
 
+/* ==================== PENGINGAT NEWS 1 JAM SEBELUM RILIS ====================
+   Kalender ekonomi resmi (/api/news/calendar) dibaca sekali per putaran
+   sentinel. Hanya event dampak HIGH untuk mata uang yang punya pair di katalog,
+   dan hanya yang rilisnya 0-60 menit lagi. Setiap event dikirim sekali saja
+   (cache.newsNotified) supaya tidak membanjiri HP tiap 5 menit.
+   Pengiriman memakai Web Push; Telegram tidak dipakai agar tidak dobel dengan
+   alert posisi. Kuota Cloudflare: 1 request kalender + 1 request daftar
+   perangkat per putaran (288/hari), jauh di bawah batas gratis. */
+const NEWS_WINDOW_MS = 60 * 60 * 1000;
+const NEWS_CURRENCIES = new Set(['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNY', 'XAU', 'XAG']);
+
+export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, windowMs = NEWS_WINDOW_MS) {
+  const out = [];
+  const seen = (cache && cache.newsNotified) || {};
+  for (const event of Array.isArray(events) ? events : []) {
+    if (!event) continue;
+    if (String(event.impact || '').toUpperCase() !== 'HIGH') continue;
+    const ccy = String(event.ccy || '').toUpperCase();
+    if (!NEWS_CURRENCIES.has(ccy)) continue;
+    const ts = Number(event.ts);
+    if (!Number.isFinite(ts) || ts <= now || ts - now > windowMs) continue;
+    const key = 'news|' + (event.id || (ts + '|' + ccy + '|' + String(event.title || '').slice(0, 30)));
+    if (seen[key]) continue;
+    out.push({ key, event, minutes: Math.max(1, Math.round((ts - now) / 60000)) });
+  }
+  return out;
+}
+
+async function alertUpcomingNews(cache) {
+  const hosts = [
+    process.env.XSTARZG_API_HOST,
+    'https://xstarzganalysis.pages.dev',
+    'https://xstarzg-analysis.pages.dev'
+  ].filter(Boolean);
+
+  let events = null;
+  for (const host of hosts) {
+    try {
+      const res = await fetch(`${host}/api/news/calendar`, {
+        headers: { 'User-Agent': 'XStarZG-Sentinel/1.0' },
+        cache: 'no-store'
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && Array.isArray(data.events)) { events = data.events; break; }
+    } catch (e) {}
+  }
+  if (!events) {
+    console.log('[news] kalender ekonomi tidak terbaca; pengingat news dilewati.');
+    return 0;
+  }
+
+  const now = Date.now();
+  cache.newsNotified = cache.newsNotified || {};
+  for (const [key, at] of Object.entries(cache.newsNotified)) {
+    if (now - Number(at) > 24 * 3600 * 1000) delete cache.newsNotified[key];
+  }
+
+  const due = upcomingNewsToAlert(events, now, cache);
+  if (!due.length) return 0;
+
+  const { sendPushToAll } = await import('./push-send.mjs');
+  let sent = 0;
+  for (const item of due) {
+    const event = item.event;
+    const timeUtc = new Date(Number(event.ts)).toISOString().slice(11, 16);
+    const textId = `📅 NEWS ${item.minutes} MENIT LAGI — ${String(event.ccy).toUpperCase()}\n${event.title}\nRilis ${timeUtc} UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.`;
+    const textEn = `📅 NEWS IN ${item.minutes} MIN — ${String(event.ccy).toUpperCase()}\n${event.title}\nRelease ${timeUtc} UTC. Prepare related pairs/assets; avoid entry right at release.`;
+    const result = await sendPushToAll({
+      title: `📅 News ${item.minutes}m: ${String(event.ccy).toUpperCase()}`,
+      textId,
+      textEn,
+      url: '/?mode=news',
+      tag: 'xstarzg-news-' + String(event.id || event.ts)
+    });
+    cache.newsNotified[item.key] = now;
+    if (result && result.ok) sent++;
+  }
+  console.log(`[news] ${sent}/${due.length} pengingat news dikirim ke perangkat.`);
+  return sent;
+}
+
 export async function syncJournalToCloud(payload) {
   const apiHosts = [
     process.env.XSTARZG_API_HOST,
@@ -1821,6 +1903,11 @@ async function runSentinel() {
   }
   cache.newAlertsThisRun = 0;
   cache.slHitsThisRun = 0;
+
+  // 0. Pengingat 1 jam sebelum rilis news dampak tinggi (Web Push).
+  try { await alertUpcomingNews(cache); saveCache(cache); } catch (e) {
+    console.log('[news] gagal menyiapkan pengingat:', e && e.message);
+  }
 
   const activeLocks = Object.entries(cache.slPlusLocks || {});
 

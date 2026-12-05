@@ -36,7 +36,7 @@ test('FITUR INSTAGRAM: Link & Akun Resmi Terintegrasi Lengkap di HTML', async (t
 
   await t.test('Topbar Workspace memuat tombol langsung Instagram @xstarzganalysis', () => {
     assert.ok(html.includes('id="btnTopInstagram"'), 'Topbar harus memuat tombol btnTopInstagram');
-    assert.ok(html.includes('btnOpenInstagramModal'), 'Control bar harus memuat tombol buka modal masukan/kritik');
+    assert.ok(!html.includes('id="btnOpenInstagramModal"'), 'Control bar tidak lagi menampilkan label masukan/DM karena Instagram sudah ada di topbar');
   });
 
   await t.test('Jurnal Sinyal dan Menu Profil memiliki tombol Instagram', () => {
