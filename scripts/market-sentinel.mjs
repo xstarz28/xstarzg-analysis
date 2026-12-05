@@ -1771,7 +1771,13 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
 
   const entry = Number(alarm.entry) || Number(a.levels && a.levels.entry) || 0;
   if (!entry) return;
-  if (Math.abs(livePrice - entry) / entry > 0.002) return;
+  /* Cek sentuhan memakai range bar terakhir, bukan hanya harga close: pada M5
+     harga bisa menyentuh entry lalu berbalik sebelum candle ditutup, dan dengan
+     jadwal 5 menit pengecekan close saja akan melewatkannya. */
+  const barHigh = Number(lastBar && lastBar.high);
+  const barLow = Number(lastBar && lastBar.low);
+  const barTouched = Number.isFinite(barHigh) && Number.isFinite(barLow) && barLow <= entry && barHigh >= entry;
+  if (!barTouched && Math.abs(livePrice - entry) / entry > 0.002) return;
 
   const key = `${alarmId}|touch|${Math.round(entry * 1000)}`;
   if (cache.alarmNotified[key]) return;

@@ -72,6 +72,17 @@ test('sentinel: alarm level tidak butuh analisis sinyal untuk berbunyi', async (
   assert.equal(sent.length, 1);
 });
 
+test('sentinel: sentuhan entry terdeteksi dari range bar, bukan hanya harga close', async () => {
+  const sent = [];
+  const key = 'alarm:a@b.c:BTC/USDT|M5|T';
+  const alarm = { kind: 'touch', entry: 43000 };
+  const cache = { alarms: { [key]: alarm } };
+  const candles = [{ time: 1, open: 44000, high: 44500, low: 42800, close: 44100, volume: 1 }];
+  await processAlarm({ sym: 'BTC/USDT', tf: 'M5' }, candles, { levels: { entry: 43000 } }, cache, key, alarm, async (m) => { sent.push(m); return true; });
+  assert.equal(sent.length, 1, 'bar yang menyentuh entry harus memicu notifikasi walau close jauh');
+  assert.match(sent[0], /ALARM ENTRY TERSENTUH/);
+});
+
 test('klien: alarm level disinkronkan ke cloud dan tidak mengirim Telegram ganda', () => {
   assert.match(appSrc, /function paCloudSync\(alarm, action\)/);
   assert.match(appSrc, /kind: 'level'/);
