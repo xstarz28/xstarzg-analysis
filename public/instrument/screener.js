@@ -1295,7 +1295,10 @@ function renderTradFi() {
     };
   });
   saveHist(hist);
-  const gone = Object.keys(hist)
+  /* Saat seluruh pasar TradFi tutup (akhir pekan), riwayat 24 jam hanya akan
+     menampilkan forex/saham Jumat sebagai "keluar daftar" — menyesatkan. */
+  const sessionClosed = snap.marketSession === 'CLOSED';
+  const gone = (sessionClosed ? [] : Object.keys(hist))
     .filter(sym => !seen[sym] && hist[sym] && hist[sym].score != null)
     .map(sym => Object.assign({ symbol: sym }, hist[sym]))
     .sort((a, b) => b.ts - a.ts);
@@ -1331,8 +1334,11 @@ function renderTradFi() {
   if (!rows.length && !gone.length) {
     el('tableTradfi').hidden = true;
     el('stateTradfi').hidden = false;
-    el('stateTradfi').textContent = tx(`Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`,
-      `No TradFi instrument passed a score ≥ ${snap.thresholds.applied} in the last snapshot.`);
+    el('stateTradfi').textContent = sessionClosed
+      ? tx('Pasar TradFi sedang tutup (akhir pekan) — tidak ada yang dinilai. Hanya crypto yang aktif 24/7.',
+        'TradFi markets are closed (weekend) — nothing is scored. Only crypto trades 24/7.')
+      : tx(`Belum ada instrumen TradFi yang lolos skor ≥ ${snap.thresholds.applied} pada snapshot terakhir.`,
+        `No TradFi instrument passed a score ≥ ${snap.thresholds.applied} in the last snapshot.`);
     return;
   }
   if (rows.length) {

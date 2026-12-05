@@ -49,6 +49,8 @@ test('snapshot screener membuang pasar tutup dan menandainya', () => {
   assert.ok(src.includes('skippedMarketClosed: closedMarkets'));
   assert.ok(src.includes('marketSession:'));
   assert.ok(screenerJs.includes('pasar tutup (dilewati)'), 'UI menyebut jumlah pasar yang ditutup');
+  assert.ok(screenerJs.includes('Pasar TradFi sedang tutup (akhir pekan)'), 'UI menjelaskan pasar tutup, bukan riwayat palsu');
+  assert.ok(screenerJs.includes("snap.marketSession === 'CLOSED'"), 'riwayat disembunyikan saat pasar tutup');
   assert.ok(!screenerJs.includes('Asia/Jakarta'), 'screener memakai UTC, bukan WIB');
 });
 
