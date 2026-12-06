@@ -11,6 +11,22 @@
 
 const REPO = 'xstarz28/xstarzg-analysis';
 
+/* CATATAN-LATENSI (penting, jangan "diperbaiki" jadi tiap menit):
+   Setiap cron di sini = satu run GitHub Actions. Interval 1 menit berarti
+   ~43.200 run/bulan sehingga kuota Actions habis dan seluruh sentinel berhenti
+   (jauh lebih berbahaya daripada terlambat 5 menit). Jadi interval tetap 5 menit.
+
+   Yang membuat keterlambatan TIDAK merusak winrate:
+   - TP1 sekarang 1R (1:1), jadi pengingat geser SL ke BE+ datang jauh lebih
+     awal daripada saat TP1 masih 1,5R-2,5R.
+   - Hasil jurnal dinilai dari candle (replay pada scripts/market-sentinel.mjs),
+     bukan dari jam notifikasi: kalau TP1 tersentuh lebih dulu, hasilnya TP_HIT
+     walau cron baru melihatnya beberapa menit kemudian.
+   - Selama panel terminal terbuka, alarm harga berjalan di browser dan menilai
+     ulang setup M5 saat level tersentuh (lebih cepat dari cron).
+   Jika suatu saat butuh detik-an, jalurnya adalah pemantau langsung di Cloudflare
+   (Durable Object/WebSocket), bukan menaikkan frekuensi dispatch GitHub ini. */
+
 async function trigger(env, workflow) {
   const token = env.GH_TOKEN;
   if (!token) return { workflow, ok: false, error: 'GH_TOKEN belum diisi' };

@@ -91,7 +91,7 @@ function ensureChartVendorLoaded() {
     if (typeof LightweightCharts !== 'undefined' || __xsChartVendorRequested) return;
     __xsChartVendorRequested = true;
     var chartScript = document.createElement('script');
-    chartScript.src = '/vendor/lightweight-charts.js?v=2027.103';
+    chartScript.src = '/vendor/lightweight-charts.js?v=2027.104';
     chartScript.onload = function () {
       try {
         if (!chartInstance && typeof initChart === 'function') initChart();
@@ -164,7 +164,7 @@ function retryChartLoad() {
     if (!window.__XS_SE) {
       var s = document.createElement('script');
       s.type = 'module';
-      s.src = '/js/engine-boot.js?v=2027.103';
+      s.src = '/js/engine-boot.js?v=2027.104';
       document.head.appendChild(s);
     }
   } catch (e) {}
@@ -242,7 +242,7 @@ function ensureQuantEnginesLoaded() {
     __xsEngineBootRequested = true;
     var bootScript = document.createElement('script');
     bootScript.type = 'module';
-    bootScript.src = '/js/engine-boot.js?v=2027.103';
+    bootScript.src = '/js/engine-boot.js?v=2027.104';
     bootScript.onerror = function () {
       __xsEngineBootRequested = false;
       console.error('XStarZG quant engine module failed to load');
@@ -2244,7 +2244,7 @@ function computeQuickAnalysis(candles, symbol, tf) {
     structureTag: bull ? 'HIGHER HIGH / HIGHER LOW' : bear ? 'LOWER HIGH / LOWER LOW' : 'INTERNAL RANGE EQUILIBRIUM',
     entry: entry, sl: sl, tp1: tp1, tp2: tp2, tp3: tp3,
     levels: {
-      entry: entry, sl: sl, tp1: tp1, tp2: tp2, tp3: tp3, rrRatio: entry === null ? null : 2.5,
+      entry: entry, sl: sl, tp1: tp1, tp2: tp2, tp3: tp3, rrRatio: entry === null ? null : 1,
       poc: price, vah: swingHigh, val: swingLow, tpoPoc: price, vwap: vwapVal,
       swingHigh: swingHigh, swingLow: swingLow,
       pivot: (swingHigh + swingLow + price) / 3, r1: swingHigh, r2: swingHigh, s1: swingLow, s2: swingLow,
@@ -4197,7 +4197,7 @@ function deskLocale() {
   var l = deskLang();
   return l === 'id' ? 'id-ID' : l === 'en' ? 'en-GB' : l;
 }
-/* v2027.103: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
+/* v2027.104: seluruh tampilan jam memakai UTC (patokan rilis AS/global), bukan
    UTC. Pengunjung internasional tidak lagi melihat jam yang berbeda dari
    sumber berita. Nama fungsi dipertahankan agar pemanggil lama tidak rusak. */
 function newsWibTime(ts) {
@@ -4373,7 +4373,7 @@ function deskCatalystValue(symbol, fallbackTxt) {
     ' • ' + (nx.imp.dir > 0 ? '▲' : '▼') + ' ' + nx.imp.pct + '/100 ' + (deskLang() === 'id' ? 'bias' : 'bias') +
     ' • ~' + vol.mult + '× ATR';
 }
-/* v2027.103: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
+/* v2027.104: rilis penting HARI KEMARIN ikut masuk konteks, bukan hanya agenda
    hari ini. Tanpa ini XStarZG melihat jadwal ke depan tetapi buta pada apa yang
    baru terjadi — persis yang membuat bias pra-news terasa "nyambung" padahal
    datanya sudah meleset. */
@@ -4646,7 +4646,7 @@ function evalNewsPredictionOutcome(ev) {
     var devUnit = (ev.forecast && ev.forecast.indexOf('%') > -1) ? '%' : '';
     var devSign = dev > 0 ? '+' : '';
     var devTxt = devSign + dev + devUnit;
-    /* v2027.103: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
+    /* v2027.104: akurasi diukur dari JARAK aktual ke prakiraan, bukan sekadar
        arah. Versi lama membandingkan arah (prakiraan vs sebelumnya) dengan
        (aktual vs prakiraan), sehingga NFP aktual -6K vs prakiraan 90K tetap
        dicap "prediksi tepat" — padahal meleset 96K. Itu klaim palsu. */
@@ -4747,7 +4747,7 @@ function renderNewsPanel() {
   if (newsState.filter === 'verified') {
     evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.103: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
+    /* v2027.104: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
        besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
        pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
        24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
@@ -5128,7 +5128,7 @@ function renderSignalJournal() {
         ? ' • <b style="color:#6ee7b7;">SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (0-Risk)</b>'
         : '';
       var targetLabel = isScalp
-        ? (' • <b style="color:#38bdf8;">Target 1:2 R:R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
+        ? (' • <b style="color:#38bdf8;">Target 1:1 R:R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2 1:2: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
         : (r.tp2 ? (' • <b style="color:#38bdf8;">Target 1:2 R:R (TP2) ' + formatPrice(num(r.tp2), r.sym) + '</b> <span style="color:#64748b;">(TP1: ' + formatPrice(num(r.tp1), r.sym) + ')</span>') : (' • TP1 ' + formatPrice(num(r.tp1), r.sym)));
 
       var advisorNotice = '';
@@ -5144,11 +5144,11 @@ function renderSignalJournal() {
       } else if (isScalp && isRunning) {
         advisorNotice = r.bePlusActive
           ? (isEn
-            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Capital safe (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') towards the 1:2 R:R target (TP1).</div>')
-            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Modal aman (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') menuju Target 1:2 R:R (TP1).</div>'))
+            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Capital safe (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 is 1:1, remaining position targets 1:2 (TP2) and 1:3 (TP3).</div>')
+            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Modal aman (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 = 1:1, sisa posisi menuju 1:2 (TP2) dan 1:3 (TP3).</div>'))
           : (isEn
-            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: Mandatory 1:2 R:R target (TP1). SL+ activates automatically to protect capital.</div>')
-            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: Target mandatori R:R 1:2 (TP1). SL+ aktif otomatis untuk proteksi modal.</div>'));
+            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 at 1:1, TP2 at 1:2, TP3 at 1:3. SL+ activates automatically to protect capital.</div>')
+            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 = 1:1, TP2 = 1:2, TP3 = 1:3. SL+ aktif otomatis untuk proteksi modal.</div>'));
       }
 
       if (r.st === 'PENDING_FILL') {
@@ -5872,7 +5872,7 @@ function evaluateSignalViability(it) {
   // Kasus D: Sinyal Baru / Fresh Entry (Antrean Limit Siap Pasang)
   // - Belum terjemput
   // - R:R awal utuh
-  var initialRR = L.rrRatio ? Number(L.rrRatio).toFixed(1) : '2.0';
+  var initialRR = L.rrRatio ? Number(L.rrRatio).toFixed(1) : '1.0';
   return {
     key: 'FRESH',
     label: isEn ? '🟢 READY TO ENTER (NEW)' : '🟢 SIAP ENTRY (BARU)',
@@ -7169,8 +7169,8 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.103',
-        badge: '/assets/favicon.svg?v=2027.103',
+        icon: '/assets/favicon.svg?v=2027.104',
+        badge: '/assets/favicon.svg?v=2027.104',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -7407,7 +7407,7 @@ function paLoad() {
     var list = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     return list.filter(function (a) { return a && a.symbol && num(a.price) > 0; }).map(function (a) {
-      /* v2027.103: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
+      /* v2027.104: patokan harga lama TIDAK boleh dipakai setelah halaman ditutup.
          Dulu, membuka terminal setelah harga sudah bergerak membuat alarm berbunyi
          retroaktif ("baru muncul saat xstarzg dibuka") padahal lintasannya terjadi
          berjam-jam lalu. Sekarang pembacaan pertama hanya menjadi patokan baru. */
@@ -7696,7 +7696,7 @@ function syncCloudPriceAlarm(action) {
     /* Dua alarm cloud: setup baru (signal) DAN sentuhan entry (touch). Tanpa
        'touch', peringatan "harga menyentuh entry" hanya lahir di browser dan
        baru terlihat saat dashboard dibuka — persis keluhan yang diperbaiki di
-       v2027.103. Saat mematikan alarm, keduanya dihapus. */
+       v2027.104. Saat mematikan alarm, keduanya dihapus. */
     var jobs = [send('signal')];
     if (action === 'remove' || entry > 0) jobs.push(send('touch'));
     return Promise.all(jobs);
@@ -8381,7 +8381,7 @@ function checkTelegramHighScoreSignal(a, item) {
 
   var risk = Math.abs(entry - sl);
   var reward = Math.abs(tp1 - entry);
-  var rrRatio = risk > 0 ? (reward / risk).toFixed(1) : '2.0';
+  var rrRatio = risk > 0 ? (reward / risk).toFixed(1) : '1.0';
 
   var atr = a.atr || (risk * 0.5) || (livePrice * 0.005);
   var isLong = a.direction === 'LONG';

@@ -40,6 +40,9 @@ const BOT_TEXT = {
     active: (p) => `👑 <b>XSTARZG VIP SENTINEL BOT (AKTIF)</b>\n\n` +
       `Halo! Akun Telegram Anda terdaftar sebagai <b>${p.tier}</b> (<code>${p.email}</code>).\n\n` +
       `Mesin pemantau 24/7 di cloud aktif memindai pasar. Anda akan menerima notifikasi otomatis di sini saat setup skor tinggi atau SL+ terpicu.`,
+    expiredCode: () => `⌛ <b>KODE AKTIVASI TIDAK DIKENALI ATAU KEDALUWARSA</b>\n\n` +
+      `Kode aktivasi hanya berlaku <b>24 jam</b> dan sekali pakai. Kode lama yang kedaluwarsa tidak bisa dipakai ulang.\n\n` +
+      `👉 Buka https://xstarzganalysis.pages.dev → menu <b>Telegram VIP 24/7</b> → tekan tombol <b>Buka Bot</b> lagi untuk mendapatkan kode baru.`,
     stranger: () => `⛔ <b>AKSES DITOLAK — KHUSUS MEMBER VIP XSTARZG</b>\n\n` +
       `Mohon maaf, bot ini diproteksi eksklusif untuk <b>Member VIP yang sudah berlangganan</b>, Owner, dan Affiliate resmi.\n\n` +
       `💡 <b>Sudah Berlangganan VIP di Website?</b>\n` +
@@ -68,6 +71,9 @@ const BOT_TEXT = {
     active: (p) => `👑 <b>XSTARZG VIP SENTINEL BOT (ACTIVE)</b>\n\n` +
       `Hello! Your Telegram account is registered as <b>${p.tier}</b> (<code>${p.email}</code>).\n\n` +
       `The 24/7 cloud monitor is scanning the market. You will receive automatic notifications here when a high-score setup or SL+ trigger fires.`,
+    expiredCode: () => `⌛ <b>ACTIVATION CODE UNKNOWN OR EXPIRED</b>\n\n` +
+      `An activation code is valid for <b>24 hours</b> and can be used once only. An expired code cannot be reused.\n\n` +
+      `👉 Open https://xstarzganalysis.pages.dev → <b>Telegram VIP 24/7</b> menu → press <b>Open Bot</b> again to get a fresh code.`,
     stranger: () => `⛔ <b>ACCESS DENIED — XSTARZG VIP MEMBERS ONLY</b>\n\n` +
       `Sorry, this bot is protected for <b>paid VIP members</b>, the Owner, and official affiliates only.\n\n` +
       `💡 <b>Already a VIP on the website?</b>\n` +
@@ -236,6 +242,14 @@ export async function onRequestPost({ request, env }) {
 
         await sendReply(BOT_TEXT[botLang(verifiedUser.lang || chatLang)].verified({ email: verifiedUser.email, tier }));
         return Response.json({ ok: true, registered: true });
+      }
+      /* Argumen berbentuk kode aktivasi ringkas (32 hex) tetapi tidak ada baris
+         yang cocok: kodenya kedaluwarsa atau sudah sekali pakai. Tanpa balasan
+         khusus, Member VIP baru mengira dirinya belum bayar. Token JWT lama
+         (bentuk lain) tetap jatuh ke pesan penolakan biasa. */
+      if (/^[a-f0-9]{32}$/i.test(arg)) {
+        await sendReply(BOT_TEXT[botLang(chatLang)].expiredCode());
+        return Response.json({ ok: true, rejected: true, reason: 'activation_code_invalid' });
       }
     }
 

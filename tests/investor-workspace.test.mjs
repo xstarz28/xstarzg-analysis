@@ -8,6 +8,7 @@ import path from 'node:path';
 import { computeInvestorMetrics, annualVol, maxDrawdown, sma } from '../functions/lib/investor-metrics.js';
 import { INVESTOR_UNIVERSE, INVESTOR_GROUPS } from '../functions/lib/investor-universe.js';
 import { dividendYieldPct } from '../functions/lib/fundamentals.js';
+import { signJwt } from '../functions/lib/auth.js';
 
 let passed = 0;
 let failed = 0;
@@ -119,9 +120,14 @@ test('snapshot menghitung semua instrumen dan memakai cache D1/edge', async () =
 
   try {
     const mod = await import('../functions/api/investor/snapshot.js');
+    /* Katalog penuh = fitur VIP: server hanya mengirim semua baris bila permintaan
+       membawa sesi berhak. Tamu/Free menerima 3 baris + penanda `locked`. */
+    const vipToken = await signJwt({ email: 'owner@xstarzg.local', tier: 'OWNER_VIP', role: 'owner' }, 'test-secret');
     const call = () => mod.onRequestGet({
-      request: new Request('https://xstarzganalysis.pages.dev/api/investor/snapshot'),
-      env: { DB },
+      request: new Request('https://xstarzganalysis.pages.dev/api/investor/snapshot', {
+        headers: { Authorization: 'Bearer ' + vipToken }
+      }),
+      env: { DB, JWT_SECRET: 'test-secret' },
       waitUntil: () => {}
     });
     const res1 = await call();
@@ -147,6 +153,19 @@ test('snapshot menghitung semua instrumen dan memakai cache D1/edge', async () =
     assert.strictEqual(ko.hasFundamentals, true, 'emiten SEC ditandai agar halaman meminta valuasi');
     const spy = body1.rows.find((r) => r.symbol === 'SPY');
     assert.strictEqual(spy.hasFundamentals, false, 'ETF tidak boleh diminta valuasi SEC');
+
+    /* Tanpa sesi VIP, server memotong daftar menjadi 3 baris (bukan menyembunyikan
+       lewat CSS) dan menandai `locked` supaya halaman menampilkan CTA VIP. */
+    const anon = await mod.onRequestGet({
+      request: new Request('https://xstarzganalysis.pages.dev/api/investor/snapshot'),
+      env: { DB, JWT_SECRET: 'test-secret' },
+      waitUntil: () => {}
+    });
+    const anonBody = await anon.json();
+    assert.strictEqual(anonBody.rows.length, 3, 'tamu hanya menerima 3 instrumen');
+    assert.strictEqual(anonBody.locked, true);
+    assert.strictEqual(anonBody.totalRows, INVESTOR_UNIVERSE.length);
+    assert.match(anon.headers.get('cache-control') || '', /no-store/, 'respons terbatas tidak boleh di-cache publik');
     const usedCalls = 0;
   } finally {
     globalThis.fetch = realFetch;

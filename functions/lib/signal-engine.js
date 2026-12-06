@@ -247,9 +247,12 @@ export function evaluateFullAnalysis(symbol, timeframe, candles, mode = 'TRADER'
   const stopDist = Math.max(atrVal * 1.35, last.close * 0.0025);
   const entryPrice = fmt(last.close);
   const stopLoss = isBull ? fmt(last.close - stopDist) : fmt(last.close + stopDist);
-  const tp1 = isBull ? fmt(last.close + stopDist * 1.5) : fmt(last.close - stopDist * 1.5);
-  const tp2 = isBull ? fmt(last.close + stopDist * 2.5) : fmt(last.close - stopDist * 2.5);
-  const tp3 = isBull ? fmt(last.close + stopDist * 4.0) : fmt(last.close - stopDist * 4.0);
+  /* Target TP dikunci pada kelipatan risiko yang tetap: TP1 = 1R, TP2 = 2R,
+     TP3 = 3R. Dulu 1,5R/2,5R/4R sehingga label R:R tidak bisa dicocokkan dengan
+     angka levelnya (TP1 tampil "2:2" padahal bukan 1:2). */
+  const tp1 = isBull ? fmt(last.close + stopDist * 1.0) : fmt(last.close - stopDist * 1.0);
+  const tp2 = isBull ? fmt(last.close + stopDist * 2.0) : fmt(last.close - stopDist * 2.0);
+  const tp3 = isBull ? fmt(last.close + stopDist * 3.0) : fmt(last.close - stopDist * 3.0);
   const spotPlan = buildSpotInvestorValuation(inst, last.close, smc.poc, smc.val, smc.swingLow, atrVal, rsiVal);
   const fundamental = buildDeepFundamentalAndCot(inst, last.close, changePct, rsiVal, smc);
   const backtest = runWalkForwardBacktest(candles, ema20Arr, ema50Arr, atrArr);
@@ -294,7 +297,7 @@ export function evaluateFullAnalysis(symbol, timeframe, candles, mode = 'TRADER'
     traderPlan: {
       direction: isBull ? 'LONG (BUY)' : 'SHORT (SELL)',
       entryPrice, stopLoss, tp1, tp2, tp3,
-      rrRatio: '1 : 2.50', atrValue: fmt(atrVal), stopDistance: fmt(stopDist)
+      rrRatio: '1 : 1.00', atrValue: fmt(atrVal), stopDistance: fmt(stopDist)
     },
     spotPlan, technicalSummary, fundamental, backtest, overlays
   };

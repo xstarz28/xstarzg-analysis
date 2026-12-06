@@ -564,10 +564,11 @@ export function buildInstitutionalLevels(dir, ctx) {
   // target R:R jelas); SNIPER memakai buffer SL struktural lebih lebar & skala TP.
   const brainMode = ctx.brain || 'SNIPER';
   const slBuf = (SL_BUFFER_ATR + (brainMode === 'SCALP' ? -0.15 : 0.15)) * a;
-  const minTp1R = brainMode === 'SCALP' ? 2.0 : 1.0;
-  const tp1Pad = brainMode === 'SCALP' ? 2.0 : 1.1;
-  const rrMin2 = brainMode === 'SCALP' ? 3.0 : MIN_RR_TP2;
-  const distPoint = brainMode === 'SCALP' ? 4.0 : 3.5;
+  /* Target TP DIKUNCI pada kelipatan risiko yang tetap: TP1 = 1R, TP2 = 2R,
+     TP3 = 3R — sama untuk SCALP dan SNIPER. Dulu target mengikuti kolam
+     likuiditas bebas (1,5R-4R), sehingga tulisan "R:R 1:2" tidak cocok dengan
+     level yang benar-benar dipasang. Kolam likuiditas sekarang hanya dipakai
+     untuk memilih ENTRY (zona diskon/premium) dan SL struktural. */
   let entry, sl, tp1, tp2, tp3;
   // Mitigation candidates (zona diskon utk LONG / premium utk SHORT)
   const fib618 = ctx.impulseHigh - 0.618 * Math.max(0, ctx.impulseHigh - ctx.impulseLow);
@@ -587,32 +588,10 @@ export function buildInstitutionalLevels(dir, ctx) {
     const minRiskDist = (brainMode === 'SCALP' ? 1.0 : 1.2) * a;
     if (entry - sl < minRiskDist) sl = entry - minRiskDist;
     const r = entry - sl;
-    const minTargetBase = Math.max(entry, ctx.price);
-    const pool = [ctx.recentHigh, ctx.vah, ctx.r1, ctx.r2, ctx.t1Sup, ctx.impulseHigh, ctx.eqHigh, ctx.prevSessHigh, ctx.oldHigh, ctx.pdh, ctx.pwh]
-      .filter(v => typeof v === 'number' && Number.isFinite(v) && v > minTargetBase + 0.05 * a).sort((x, y) => x - y);
-    const p1 = pool.find(v => (v - entry) / r >= minTp1R);
-    tp1 = p1 ? p1 : minTargetBase + Math.max(minTp1R * r, tp1Pad * r);
-    /* TP2/TP3 wajib benar-benar TERPISAH, bukan hanya lebih tinggi 0.1R: dua kolam
-       likuiditas yang berdekatan (mis. 70,41 lalu 70,36 pada SHORT) dulu lolos
-       sebagai TP1/TP2 sehingga target 1 dan 2 praktis sama. Jarak minimum: 0.5R. */
-    const p2 = pool.find(v => (v - entry) / r >= rrMin2);
-    tp2 = p2 && p2 - tp1 >= 0.5 * r
-      ? p2
-      : Math.max(tp1 + Math.max(0.5 * r, (rrMin2 - minTp1R) * r), minTargetBase + rrMin2 * r);
-    const p3 = pool.filter(v => v > tp2).pop();
-    tp3 = p3 && p3 - tp2 >= 0.8 * r ? p3 : Math.max(tp2 + 0.8 * r, minTargetBase + distPoint * r);
-    // Garansi mutlak urutan matematis: max(entry, ctx.price) < tp1 < tp2 < tp3
-    const floor1 = Math.max(entry, ctx.price);
-    if (tp1 <= floor1) tp1 = floor1 + Math.max(tp1Pad * r, 0.4 * a);
-    if (tp2 <= tp1 + 0.5 * r) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
-    if (tp3 <= tp2 + 0.8 * r) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
-    // Garansi R:R SCALP minimum 1:2 (TP1 >= 2.0R)
-    if (brainMode === 'SCALP' && (tp1 - entry) / r < 2.0) {
-      tp1 = entry + 2.0 * r;
-      if (tp2 <= tp1 + 0.5 * r) tp2 = tp1 + Math.max(0.5 * r, 0.4 * a);
-      if (tp3 <= tp2 + 0.8 * r) tp3 = tp2 + Math.max(0.8 * r, 0.4 * a);
-    }
-    return { dir, entry, sl, tp1, tp2, tp3, rrRatio: brainMode === 'SCALP' ? ((tp1 - entry) / r) : ((tp2 - entry) / r) };
+    tp1 = entry + 1.0 * r;
+    tp2 = entry + 2.0 * r;
+    tp3 = entry + 3.0 * r;
+    return { dir, entry, sl, tp1, tp2, tp3, rrRatio: (tp1 - entry) / r };
   }
   // SHORT (cermin)
   const above = [obMidS, fvgMidS, ctx.impulseLow + 0.618 * Math.max(0, ctx.impulseHigh - ctx.impulseLow), poc]
@@ -625,31 +604,17 @@ export function buildInstitutionalLevels(dir, ctx) {
   const minRiskDist = (brainMode === 'SCALP' ? 1.0 : 1.2) * a;
   if (sl - entry < minRiskDist) sl = entry + minRiskDist;
   const r = sl - entry;
-  const maxTargetBase = Math.min(entry, ctx.price);
-  const pool = [ctx.recentLow, ctx.val, ctx.s1, ctx.s2, ctx.impulseLow, ctx.eqLow, ctx.prevSessLow, ctx.oldLow, ctx.pdl, ctx.pwl]
-    .filter(v => typeof v === 'number' && Number.isFinite(v) && v < maxTargetBase - 0.05 * a && v > 0).sort((x, y) => y - x);
-  const p1 = pool.find(v => (entry - v) / r >= minTp1R);
-  tp1 = p1 ? p1 : maxTargetBase - Math.max(minTp1R * r, tp1Pad * r);
-  /* Cermin LONG: TP2 minimal 0.5R di bawah TP1, TP3 minimal 0.8R di bawah TP2. */
-  const p2 = pool.find(v => (entry - v) / r >= rrMin2);
-  tp2 = p2 && tp1 - p2 >= 0.5 * r
-    ? p2
-    : Math.min(tp1 - Math.max(0.5 * r, (rrMin2 - minTp1R) * r), maxTargetBase - rrMin2 * r);
-  const p3 = pool.filter(v => v < tp2 && v > 0).pop();
-  tp3 = p3 && tp2 - p3 >= 0.8 * r ? p3 : Math.min(tp2 - 0.8 * r, maxTargetBase - distPoint * r);
-  // Garansi mutlak urutan matematis: min(entry, ctx.price) > tp1 > tp2 > tp3 > 0
-  const ceiling1 = Math.min(entry, ctx.price);
-  if (tp1 >= ceiling1) tp1 = ceiling1 - Math.max(tp1Pad * r, 0.4 * a);
-  if (tp2 >= tp1 - 0.5 * r) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
-  if (tp3 >= tp2 - 0.8 * r) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
-  // Garansi R:R SCALP minimum 1:2 (TP1 >= 2.0R)
-  if (brainMode === 'SCALP' && (entry - tp1) / r < 2.0) {
-    tp1 = entry - 2.0 * r;
-    if (tp2 >= tp1 - 0.5 * r) tp2 = tp1 - Math.max(0.5 * r, 0.4 * a);
-    if (tp3 >= tp2 - 0.8 * r) tp3 = tp2 - Math.max(0.8 * r, 0.4 * a);
+  tp1 = entry - 1.0 * r;
+  tp2 = entry - 2.0 * r;
+  tp3 = entry - 3.0 * r;
+  if (tp3 <= 0) {
+    // Aset mikro (harga < 3R): target dijaga di atas nol tanpa mengubah label R:R.
+    const shrink = (entry * 0.9) / (3.0 * r);
+    tp1 = entry - shrink * r;
+    tp2 = entry - 2.0 * shrink * r;
+    tp3 = Math.max(entry * 0.05, entry - 3.0 * shrink * r);
   }
-  if (tp3 <= 0) tp3 = Math.max(entry * 0.1, tp2 * 0.95);
-  return { dir, entry, sl, tp1, tp2, tp3, rrRatio: brainMode === 'SCALP' ? ((entry - tp1) / r) : ((entry - tp2) / r) };
+  return { dir, entry, sl, tp1, tp2, tp3, rrRatio: (entry - tp1) / r };
 }
 
 /* ==================== SESI PASAR INSTITUSIONAL (ICT KILLZONES & SESSION TIMING) ====================

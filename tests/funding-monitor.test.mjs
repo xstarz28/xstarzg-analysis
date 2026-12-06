@@ -16,9 +16,12 @@ test('halaman funding memuat skrip eksternal (CSP tanpa inline script)', () => {
   assert.equal(inline.length, 0, 'tidak boleh ada script inline');
 });
 
-test('monitor funding tidak memakai satu pun endpoint Functions (hemat kuota)', () => {
-  // Tidak boleh memanggil endpoint milik kita sendiri (yang memakan kuota Functions).
-  assert.doesNotMatch(script, /['"`]\/api\//);
+test('monitor funding tidak memakai endpoint data Functions (hemat kuota)', () => {
+  /* Satu-satunya panggilan Functions yang diizinkan adalah /api/auth/me untuk
+     mengetahui tier VIP; data funding tetap diambil langsung dari bursa. Endpoint
+     data milik sendiri (market/investor/fundamentals) tetap dilarang. */
+  const ownDataCalls = [...script.matchAll(/['"`](\/api\/[^'"`]+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(ownDataCalls, ['/api/auth/me'], 'hanya /api/auth/me yang boleh dipanggil');
   assert.doesNotMatch(page, /['"`]\/api\//);
   assert.match(script, /https:\/\/www\.okx\.com\/api\/v5\/public\/funding-rate/);
   assert.match(script, /funding-rate-history/);
@@ -33,6 +36,12 @@ test('navigasi utama menautkan halaman funding di topbar dan navbar', () => {
   assert.match(home, /id="btnTopFundingCarry"[^>]*href="\/funding\/"|href="\/funding\/"[^>]*id="btnTopFundingCarry"/);
   assert.match(home, /id="btnNavFundingCarry"/);
   assert.match(sitemap, /https:\/\/xstarzganalysis\.pages\.dev\/funding\//);
+});
+
+test('free user hanya memuat 3 instrumen funding, sisanya terkunci untuk VIP', () => {
+  assert.match(script, /var FREE_ROWS = 3;/);
+  assert.match(script, /var universe = state\.vip \? SWAPS : SWAPS\.slice\(0, FREE_ROWS\);/);
+  assert.match(script, /vipLockTitle/);
 });
 
 test('kalkulator carry memakai rumus dua sisi dan biaya masuk-keluar', () => {

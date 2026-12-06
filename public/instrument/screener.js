@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.103';
+const ENGINE_VERSION = '2027.104';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -137,6 +137,10 @@ const CFG = {
   dexCandleTtlMs: 300000,   // candle pool dipakai ulang 5 menit
   minScore: 62,             // PRO_MIN_SCORE engine
   minAgreement: 50,         // konsensus tangga TF minimal 50%
+  /* Sinyal harus MATANG: lencana M5 ✓ READY dan level entry baru tayang setelah
+     trigger searah bertahan 2 menit. Tanpa ini, READY bisa muncul satu siklus
+     (15 detik) lalu hilang — trader sempat entry di sinyal yang sudah gugur. */
+  readyConfirmMs: 120000,
   dexPerCycle: 4,           // pool yang dianalisis penuh per siklus (rotasi)
   dexNets: ['solana', 'base', 'bsc'],
   dexGate: { minLiquidityUsd: 50000, minVolume24hUsd: 100000, minAgeHours: 24, minBuySellRatio: 0.85 },
@@ -163,6 +167,7 @@ const state = {
   dexRateLimited: false,
   catalogError: false,
   publicTeaser: false,
+  m5ReadySince: new Map(),   // symbol -> waktu pertama trigger M5 searah (untuk kematangan)
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
@@ -479,13 +484,27 @@ function enrichTriggers(rows) {
       const vetoes = m5.direction === 'SHORT'
         ? ((m5.gating && m5.gating.vetoShort) || [])
         : ((m5.gating && m5.gating.vetoLong) || []);
+      const readyNow = m5.direction === row.direction && m5.signalEligible === true &&
+        vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
+      let readySince = state.m5ReadySince.get(row.symbol) || 0;
+      if (!readyNow) {
+        state.m5ReadySince.delete(row.symbol);
+        readySince = 0;
+      } else if (!readySince) {
+        readySince = Date.now();
+        state.m5ReadySince.set(row.symbol, readySince);
+      }
+      const stableMs = readyNow && readySince ? Date.now() - readySince : 0;
       row.m5 = {
         score: m5.confluenceScore,
         direction: m5.direction,
         eligible: m5.signalEligible === true,
         levels: m5.levels ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null } : null,
-        ready: m5.direction === row.direction && m5.signalEligible === true &&
-          vetoes.length === 0 && m5.confluenceScore >= CFG.minScore
+        readyNow,
+        readySince,
+        stableMs,
+        /* ready = trigger searah DAN sudah bertahan readyConfirmMs. */
+        ready: readyNow && stableMs >= CFG.readyConfirmMs
       };
     }).catch(() => { row.m5 = null; });
   });
@@ -772,12 +791,20 @@ function tfCell(row) {
   if (row.m5) {
     const trig = document.createElement('span');
     trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
-    trig.textContent = row.m5.ready ? 'M5 ✓ READY' : 'M5 ' + row.m5.direction + ' ' + row.m5.score;
+    const waited = Math.max(0, Math.round((row.m5.stableMs || 0) / 1000));
+    trig.textContent = row.m5.ready
+      ? 'M5 ✓ READY'
+      : (row.m5.readyNow
+        ? tx('M5 searah ' + waited + ' dtk — tunggu 2 mnt', 'M5 aligned ' + waited + 's — hold for 2 min')
+        : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
     trig.title = row.m5.ready
       ? tx('Trigger M5 searah dengan setup dan lolos gate — entry limit boleh dipasang di kolom rencana.',
         'The M5 trigger is aligned with the setup and passed the gate — you may place the limit entry shown in the plan column.')
-      : tx('Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.',
-        'H1 bias only. The entry is not ready: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.');
+      : (row.m5.readyNow
+        ? tx('Trigger M5 sudah searah tetapi belum matang (baru ' + waited + ' dtk, syarat 2 menit). Level entry belum ditulis dan order belum boleh dipasang — sinyal yang berubah beberapa menit kemudian lebih berbahaya daripada sinyal yang telat.',
+          'The M5 trigger is aligned but not mature yet (' + waited + 's, requires 2 minutes). No entry level is printed and no order should be placed — a signal that dies minutes later is worse than a late one.')
+        : tx('Bias H1 hanya acuan. Entry belum siap: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.',
+          'H1 bias only. The entry is not ready: M5 ' + row.m5.direction + ' ' + row.m5.score + '/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.'));
     span.appendChild(trig);
   } else if (row.pass) {
     const trig = document.createElement('span');

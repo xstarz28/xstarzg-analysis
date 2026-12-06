@@ -182,7 +182,11 @@
   function renderCatalog() {
     var rows = rowsForView();
     var tbody = el('catalogTable').querySelector('tbody');
-    el('catalogCount').textContent = '(' + rows.length + ' ' + tx('instrumen', 'instruments') + ')';
+    var locked = !!(state.data && state.data.locked);
+    var totalRows = state.data && state.data.totalRows ? state.data.totalRows : rows.length;
+    el('catalogCount').textContent = locked
+      ? '(' + Math.min(rows.length, 3) + ' ' + tx('dari', 'of') + ' ' + totalRows + ' ' + tx('instrumen — sisanya VIP', 'instruments — the rest is VIP') + ')'
+      : '(' + rows.length + ' ' + tx('instrumen', 'instruments') + ')';
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="12"><div class="empty">' + tx('Tidak ada data untuk filter ini.', 'No data for this filter.') + '</div></td></tr>';
       return;
@@ -204,12 +208,31 @@
         fundCell(r, 'divYield', '%') +
         '</tr>';
     }).join('');
+    if (locked) {
+      tbody.innerHTML += '<tr><td colspan="12" style="background:rgba(251,191,36,.08);border:1px dashed rgba(251,191,36,.45);text-align:center;">' +
+        '<b style="color:#fbbf24;">🔒 ' + (state.data.lockTitle || tx('Katalog lengkap khusus Member VIP', 'Full catalog is VIP-only')) + '</b>' +
+        '<span class="sub" style="display:block;margin-top:4px;">' + (state.data.lockMessage || '') + '</span>' +
+        '<a href="/?gate=instrument" style="display:inline-block;margin-top:8px;padding:7px 14px;border-radius:8px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#03111f;font-weight:800;text-decoration:none;font-size:12px;">' + tx('Aktifkan VIP — $29 USDT / 30 hari', 'Activate VIP — $29 USDT / 30 days') + '</a>' +
+        '</td></tr>';
+    }
     el('catalogNote').innerHTML = tx(
       'Skor 0–100 menggabungkan tren harga terhadap SMA50/200, momentum 12-1, volatilitas 20 hari, drawdown 1 tahun, dan RSI. Volatilitas &amp; drawdown dihitung dari candle harian nyata. Kripto memakai candle bursa atau histori Yahoo; ETF/saham/indeks memakai Yahoo Finance. Grafik mini memakai 60 candle harian terakhir dari snapshot yang sama.',
       'The 0–100 score blends price trend vs SMA50/200, 12-1 momentum, 20-day volatility, 1-year drawdown and RSI. Volatility &amp; drawdown come from real daily candles. Crypto uses exchange candles or Yahoo history; ETFs/stocks/indices use Yahoo Finance. Mini charts use the last 60 daily candles from the same snapshot.');
   }
 
+  function lockCardHtml() {
+    return '<div class="empty" style="border:1px dashed rgba(251,191,36,.45);background:rgba(251,191,36,.06);padding:18px;">' +
+      '<b style="color:#fbbf24;">🔒 ' + tx('Fitur ini khusus Member VIP', 'This feature is VIP-only') + '</b><br>' +
+      '<span class="sub">' + tx('Rotasi sektor dan simulator alokasi menghitung seluruh katalog investor. Free/Guest hanya melihat 3 instrumen di tab katalog, jadi angka rotasi di sini akan menyesatkan bila tetap ditampilkan.',
+        'Sector rotation and the allocation simulator cover the whole investor catalog. Free/Guest accounts only see 3 instruments in the catalog tab, so rotation numbers here would be misleading if shown.') + '</span><br>' +
+      '<a href="/?gate=instrument" style="display:inline-block;margin-top:10px;padding:8px 16px;border-radius:9px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#03111f;font-weight:800;text-decoration:none;font-size:12.5px;">' + tx('Aktifkan VIP — $29 USDT / 30 hari', 'Activate VIP — $29 USDT / 30 days') + '</a></div>';
+  }
+
   function renderRotation() {
+    if (state.data && state.data.locked) {
+      el('rotationGrid').innerHTML = lockCardHtml();
+      return;
+    }
     var groups = (state.data.groups || []).filter(function (g) {
       return state.data.rows.some(function (r) { return r.group === g.id; });
     });
@@ -252,6 +275,11 @@
   }
 
   function renderAllocation() {
+    if (state.data && state.data.locked) {
+      var allocBody = el('allocTable').querySelector('tbody');
+      if (allocBody) allocBody.innerHTML = '<tr><td colspan="6">' + lockCardHtml() + '</td></tr>';
+      return;
+    }
     var capital = Number(el('capital').value) || 0;
     var profile = el('profile').value;
     var picks = allocationRows(profile, capital);

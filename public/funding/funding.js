@@ -46,7 +46,10 @@
       riskBody: '• Funding berbalik negatif — carry berubah menjadi biaya. Keluar bila rata-rata 3 periode negatif.\n• Risiko likuidasi pada leg perp bila margin tipis; jaga rasio margin ≥ 3× dan tambahkan margin saat volatil.\n• Risiko bursa (penarikan dibekukan, hack) — pecah dana ke minimal dua bursa.\n• Biaya & slippage — masuk-keluar dua leg menggerus hasil, terutama untuk modal kecil.\n• Basis risk — spot dan perp tidak selalu bergerak identik; hedge harus dinominalkan sama (delta ≈ 0).',
       footer: 'Data publik bursa, disajikan tanpa perantara. Bukan nasihat keuangan — keputusan dan risiko sepenuhnya milik Anda.',
       navRisk: 'Risiko', footerTerminal: 'buka terminal', footerScreener: 'screener instrumen', footerRisk: 'risiko', footerLegal: 'syarat & risiko',
-      waitPay: 'menunggu pembayaran', hUnit: 'j', mUnit: 'm', fundingWord: 'Funding'
+      waitPay: 'menunggu pembayaran', hUnit: 'j', mUnit: 'm', fundingWord: 'Funding',
+      vipLockTitle: 'Daftar penuh khusus Member VIP',
+      vipLockBody: 'Menampilkan {shown} dari {total} instrumen. {hidden} instrumen lainnya (BNB, XRP, DOGE, ADA, LINK, AVAX, SUI) terbuka untuk Member VIP ($29 USDT / 30 hari) — kalkulator carry tetap bisa Anda pakai dengan angka pasar yang tampil di atas.',
+      vipLockCta: 'Aktifkan VIP — $29 USDT / 30 hari'
     },
     en: {
       subtitle: 'Harvest funding rates without guessing direction — delta-neutral',
@@ -74,7 +77,10 @@
       riskBody: '• Funding turns negative — carry becomes a cost. Exit when the 3-period average is negative.\n• Liquidation risk on the perp leg if margin is thin; keep a margin ratio ≥ 3× and add margin during volatility.\n• Exchange risk (withdrawals frozen, hack) — split funds across at least two exchanges.\n• Fees & slippage — entering and exiting two legs erodes returns, especially on small capital.\n• Basis risk — spot and perp do not always move identically; hedge with equal notional (delta ≈ 0).',
       footer: 'Public exchange data, served without intermediaries. Not financial advice — the decision and the risk are entirely yours.',
       navRisk: 'Risk', footerTerminal: 'open terminal', footerScreener: 'instrument screener', footerRisk: 'risk', footerLegal: 'terms & risk',
-      waitPay: 'awaiting payout', hUnit: 'h', mUnit: 'm', fundingWord: 'Funding'
+      waitPay: 'awaiting payout', hUnit: 'h', mUnit: 'm', fundingWord: 'Funding',
+      vipLockTitle: 'Full list is VIP-only',
+      vipLockBody: 'Showing {shown} of {total} instruments. The other {hidden} (BNB, XRP, DOGE, ADA, LINK, AVAX, SUI) unlock with a VIP membership ($29 USDT / 30 days) — the carry calculator above still works with the market numbers shown.',
+      vipLockCta: 'Activate VIP — $29 USDT / 30 days'
     }
   };
 
@@ -87,7 +93,21 @@
 
   var FUNDING_PER_DAY = 3;
   var DAYS_PER_YEAR = 365;
-  var state = { rows: [], medianApr: 0, bestApr: 0, updatedAt: 0 };
+  /* Free/Guest mendapat 3 instrumen pertama (data benar-benar diambil hanya
+     untuk 3 itu), daftar penuh 10 instrumen untuk Member VIP. Gate dilakukan
+     sebelum fetch, bukan sekadar menutupi baris yang sudah dimuat. */
+  var FREE_ROWS = 3;
+  var state = { rows: [], medianApr: 0, bestApr: 0, updatedAt: 0, vip: false };
+
+  function gateTier() {
+    return fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var u = j && j.user;
+        state.vip = !!(u && (u.tier === 'VIP' || u.tier === 'OWNER_VIP'));
+      })
+      .catch(function () { state.vip = false; });
+  }
 
   function byId(id) { return document.getElementById(id); }
   function setText(id, text) { var el = byId(id); if (el) el.textContent = text; }
@@ -191,6 +211,15 @@
         '</tr>';
     }).join('');
 
+    if (!state.vip) {
+      var hidden = Math.max(0, SWAPS.length - sorted.length);
+      body.innerHTML += '<tr><td colspan="6" class="empty" style="background:rgba(251,191,36,.08);border:1px dashed rgba(251,191,36,.45);">' +
+        '<b style="color:#fbbf24;">🔒 ' + t('vipLockTitle') + '</b><br>' +
+        '<span class="sub">' + fill(t('vipLockBody'), { shown: sorted.length, total: SWAPS.length, hidden: hidden }) + '</span><br>' +
+        '<a href="/?gate=instrument" style="display:inline-block;margin-top:8px;padding:7px 14px;border-radius:8px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#03111f;font-weight:800;text-decoration:none;font-size:12px;">' + t('vipLockCta') + '</a>' +
+        '</td></tr>';
+    }
+
     state.medianApr = median(sorted.map(function (r) { return r.apr; }));
     state.bestApr = sorted[0] && Number.isFinite(sorted[0].apr) ? sorted[0].apr : 0;
     var positive = sorted.filter(function (r) { return r.apr > 0; }).length;
@@ -242,7 +271,8 @@
     var dot = byId('dotStatus');
     if (dot) dot.className = 'dot busy';
     setText('lblStatus', t('loading'));
-    Promise.all(SWAPS.map(loadSymbol)).then(function (all) {
+    var universe = state.vip ? SWAPS : SWAPS.slice(0, FREE_ROWS);
+    Promise.all(universe.map(loadSymbol)).then(function (all) {
       var rows = all.filter(Boolean);
       state.rows = rows;
       state.updatedAt = Date.now();
@@ -277,5 +307,5 @@
 
   setInterval(tickCountdowns, 30000);
   setInterval(refresh, 180000);
-  refresh();
+  gateTier().then(refresh);
 })();

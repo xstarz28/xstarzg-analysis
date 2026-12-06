@@ -320,23 +320,57 @@ export async function onRequest(context) {
     const vipUntil = isOwner ? 9999999999999 : (d1Until || user.vipUntil || 0);
 
     // Buat kode aktivasi ringkas (< 64 karakter, aman untuk parameter ?start= Telegram)
+    /* Kode aktivasi disimpan di D1. Dulu INSERT-nya menulis kolom `lang` yang
+       belum tentu ada (tabel dibuat versi lama tanpa kolom itu) dan kegagalannya
+       ditelan `catch (e) {}`. Akibatnya tautan /start dibuat, tetapi baris kode
+       tidak pernah tersimpan — Member VIP baru menekan START dan bot menjawab
+       "akses ditolak" seolah dia belum bayar. Sekarang kolom dipastikan ada,
+       ada percobaan tanpa `lang`, dan kegagalan sungguhan dilaporkan (503),
+       bukan lagi disamarkan. */
     const activationCode = crypto.randomUUID().replace(/-/g, '');
+    let activationSaved = false;
     if (env && env.DB) {
+      try {
+        await env.DB.prepare(`
+          CREATE TABLE IF NOT EXISTS telegram_activations (
+            code TEXT PRIMARY KEY, email TEXT NOT NULL, tier TEXT NOT NULL,
+            vip_until INTEGER, is_owner INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0,
+            expires_at INTEGER NOT NULL, lang TEXT DEFAULT 'id'
+          )
+        `).run();
+      } catch (e) {}
+      try { await env.DB.prepare("ALTER TABLE telegram_activations ADD COLUMN lang TEXT DEFAULT 'id'").run(); } catch (e) {}
       try {
         await env.DB.prepare(`
           INSERT OR REPLACE INTO telegram_activations (code, email, tier, vip_until, is_owner, is_affiliate, expires_at, lang)
           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
         `).bind(
-          activationCode,
-          user.email,
-          tier,
-          vipUntil,
-          isOwner ? 1 : 0,
-          isAffiliate ? 1 : 0,
+          activationCode, user.email, tier, vipUntil,
+          isOwner ? 1 : 0, isAffiliate ? 1 : 0,
           Date.now() + 86400000, // Berlaku 24 jam
           botLang(paramLang)
         ).run();
-      } catch (e) {}
+        activationSaved = true;
+      } catch (e1) {
+        try {
+          await env.DB.prepare(`
+            INSERT OR REPLACE INTO telegram_activations (code, email, tier, vip_until, is_owner, is_affiliate, expires_at)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+          `).bind(
+            activationCode, user.email, tier, vipUntil,
+            isOwner ? 1 : 0, isAffiliate ? 1 : 0,
+            Date.now() + 86400000
+          ).run();
+          activationSaved = true;
+        } catch (e2) {}
+      }
+    }
+    if (!activationSaved) {
+      return Response.json({
+        ok: false,
+        error: 'ACTIVATION_STORE_FAILED',
+        message: 'Kode aktivasi bot tidak bisa disimpan ke database. Hubungi owner XStarZG; jangan menekan START berulang karena kodenya tidak akan dikenali.'
+      }, { status: 503, headers: CORS });
     }
 
     // vipUntil WAJIB ikut ditandatangani: tanpa itu webhook memberi masa aktif

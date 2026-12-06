@@ -5,5 +5,7 @@ workers_dev = true
 
 # Setiap 5 menit: dispatch market-sentinel.yml.
 # Menit ke-0/15/30/45 juga men-dispatch screener-refresh.yml (lihat index.js).
+# Setiap dispatch = satu run GitHub Actions berbayar/menghabiskan kuota, jadi
+# interval 1 menit tidak dipakai di sini. Lihat CATATAN-LATENSI di index.js.
 [triggers]
 crons = ["*/5 * * * *"]

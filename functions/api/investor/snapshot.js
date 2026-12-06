@@ -16,6 +16,13 @@
 import { fetchMarketCandles, fetchYahooCandles } from '../../lib/quant-core.js';
 import { computeInvestorMetrics } from '../../lib/investor-metrics.js';
 import { INVESTOR_UNIVERSE, INVESTOR_GROUPS } from '../../lib/investor-universe.js';
+import { resolvePrivilegedAccess } from '../../lib/auth.js';
+
+/* Free/Guest hanya melihat 3 baris pertama — sama seperti teaser screener
+   instrumen. Daftar lengkap, rotasi sektor, dan alokasi adalah fitur VIP.
+   Pemotongan dilakukan di SERVER, bukan disembunyikan di CSS: baris yang tidak
+   berhak tidak pernah dikirim ke browser. */
+const FREE_ROWS = 3;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -132,6 +139,28 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS });
 }
 
+function respond(context, data, extra) {
+  return resolvePrivilegedAccess(context.request, context.env || {}).then((access) => {
+    if (access && access.ok) {
+      return Response.json({ ...data, ...extra, access: 'full' }, {
+        headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' }
+      });
+    }
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    return Response.json({
+      ...data,
+      ...extra,
+      rows: rows.slice(0, FREE_ROWS),
+      access: 'preview',
+      locked: rows.length > FREE_ROWS,
+      freeRows: FREE_ROWS,
+      totalRows: rows.length,
+      lockTitle: 'Katalog investor penuh khusus Member VIP',
+      lockMessage: `Menampilkan ${Math.min(FREE_ROWS, rows.length)} dari ${rows.length} instrumen. Daftar lengkap, rotasi sektor, dan simulator alokasi terbuka untuk Member VIP ($29 USDT / 30 hari).`
+    }, { headers: { ...CORS, 'Cache-Control': 'private, no-store' } });
+  });
+}
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const force = url.searchParams.get('refresh') === '1';
@@ -141,14 +170,14 @@ export async function onRequestGet(context) {
 
   if (!force) {
     if (memory.data && Date.now() - memory.at < D1_TTL_MS) {
-      return Response.json({ ...memory.data, cache: 'memory' }, { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+      return respond(context, memory.data, { cache: 'memory' });
     }
     if (cache) {
       const hit = await cache.match(cacheKey);
       if (hit) {
         const cached = await hit.json();
         memory = { at: Date.now(), data: cached };
-        return Response.json({ ...cached, cache: 'edge' }, { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+        return respond(context, cached, { cache: 'edge' });
       }
     }
     const stored = await d1Read(env);
@@ -159,7 +188,7 @@ export async function onRequestGet(context) {
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=21600' }
         })));
       }
-      return Response.json({ ...stored, cache: 'd1' }, { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+      return respond(context, stored, { cache: 'd1' });
     }
   }
 
@@ -174,7 +203,7 @@ export async function onRequestGet(context) {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=21600' }
     })));
   }
-  return Response.json({ ...data, cache: 'fresh' }, { headers: { ...CORS, 'Cache-Control': 'public, max-age=21600' } });
+  return respond(context, data, { cache: 'fresh' });
 }
 
 export const __testHooks = { buildSnapshot, d1Read, d1Write, loadCandles };

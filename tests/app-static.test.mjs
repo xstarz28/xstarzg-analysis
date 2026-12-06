@@ -36,16 +36,19 @@ const chk = (n, c) => { if (c) { passed++; } else { failed++; console.log('FAIL:
 // keduanya aman di-cache browser; yang penting URL-nya selalu berversi.
 chk('index.html memakai versi aset ber-hash (styles)', /styles\.css\?v=[a-z0-9]{6,}/i.test(html));
 chk('index.html memuat app.js ber-versi secara defer', /<script defer src="\/app\.js\?v=[a-z0-9]{6,}">/i.test(html));
-chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.103'") && app.includes('ensureQuantEnginesLoaded();'));
-chk('index.html memakai v=2027.103 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027.103">/.test(html));
-chk('engine-boot import shared v=2027.103 (2x)', /quant-core\.js\?v=2027.103/.test(boot) && /signal-engine\.js\?v=2027.103/.test(boot));
-chk('i18n index import locale v=2027.103', /locales\/\$\{currentLang\}\.js\?v=2027.103/.test(i18nIndex));
+chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('index.html memakai v=2027.104 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027.104">/.test(html));
+chk('engine-boot import shared v=2027.104 (2x)', /quant-core\.js\?v=2027.104/.test(boot) && /signal-engine\.js\?v=2027.104/.test(boot));
+chk('i18n index import locale v=2027.104', /locales\/\$\{currentLang\}\.js\?v=2027.104/.test(i18nIndex));
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
 chk('label TP tidak mencetak R statis (1.5R/2.5R/4.0R)', !/lblTP1[^\n]*1\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP2[^\n]*2\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP3[^\n]*4\.0R/.test(html + R('../public/i18n/locales/en.js')));
 chk('R tiap TP dihitung dari level sebenarnya', app.includes('var riskUnit = Math.abs(num(L.sl) - num(L.entry));') && app.includes("Math.abs(lv - num(L.entry)) / riskUnit"));
-chk('engine menjaga jarak TP2/TP3 minimal 0.5R/0.8R', eng.includes('tp2 >= tp1 - 0.5 * r') && eng.includes('tp3 >= tp2 - 0.8 * r') && eng.includes('tp2 <= tp1 + 0.5 * r'));
+chk('target TP dikunci 1R/2R/3R (1:1, 1:2, 1:3) tanpa target mikro', eng.includes('tp1 = entry + 1.0 * r;') && eng.includes('tp2 = entry + 2.0 * r;') && eng.includes('tp3 = entry + 3.0 * r;') && eng.includes('rrRatio: (tp1 - entry) / r'));
 chk('lock yang sudah tidak lolos gerbang tidak menulis perintah order', app.includes('var liveEligibleBeforeLock = a.signalEligible === true;') && app.includes('a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;') && app.includes('a.lockedSignal && a.signalEligibleLive !== true'));
 chk('screener CEX menyimpan riwayat 24 jam untuk simbol yang keluar daftar', R('../public/instrument/screener.js').includes("hist[sym].assetClass === 'CRYPTO'") && R('../public/instrument/screener.js').includes('KELUAR DAFTAR — BUKAN SINYAL'));
+chk('screener menahan label M5 READY sampai trigger bertahan 2 menit', R('../public/instrument/screener.js').includes('readyConfirmMs: 120000') && R('../public/instrument/screener.js').includes('stableMs >= CFG.readyConfirmMs'));
+chk('screener menulis peringatan radar-bukan-sinyal di halaman', R('../public/instrument/index.html').includes('screener = radar, BUKAN sinyal'));
+chk('kode aktivasi bot gagal disimpan dilaporkan, bukan ditelan diam-diam', R('../functions/api/notify/telegram-link.js').includes('ACTIVATION_STORE_FAILED') && R('../functions/api/notify/telegram-webhook.js').includes('expiredCode'));
 
 // --- Isolasi kalkulator (aturan #3.3) ---
 const calcInputBindings = (app.match(/\['inpCalcBalance', 'inpCalcRiskPct'\][\s\S]{0,220}/g) || []).join('');
@@ -58,13 +61,13 @@ chk('input kalkulator hanya memicu updateRiskSizing', calcInputBindings.includes
 chk('kalkulator menolak menghitung saat tidak ada sinyal terkunci', app.includes("valCalcLotSize', '--'"));
 
 
-chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.103') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.103'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.104') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('pemindaian Best TF otomatis dinonaktifkan', /function scheduleBestTfScan\(\) \{\s*return;/.test(app));
 chk('cache candle radar memakai URL stabil tanpa timestamp unik', !/api\/market\/analyze\?symbol=' \+ encodeURIComponent\(symbol\) \+ '&tf=' \+ encodeURIComponent\(tf \|\| 'H1'\) \+ '&_t='/.test(app));
 chk('expanded crypto catalog hanya dimuat saat kategori CRYPTO dipilih', app.includes("if (catSel.value === 'CRYPTO')") && app.includes('lazyLoadCryptoPairs()'));
 
 
-chk('library chart hanya dimuat saat workspace dibuka', !/<script src="\/vendor\/lightweight-charts\.js/.test(html) && app.includes("chartScript.src = '/vendor/lightweight-charts.js?v=2027.103'") && app.includes('ensureChartVendorLoaded();'));
+chk('library chart hanya dimuat saat workspace dibuka', !/<script src="\/vendor\/lightweight-charts\.js/.test(html) && app.includes("chartScript.src = '/vendor/lightweight-charts.js?v=2027.104'") && app.includes('ensureChartVendorLoaded();'));
 
 
 chk('timeframe switch retains last valid chart and cancels prior analysis fetch', (() => { const a = app.indexOf('/* ---- Timeframe bar ---- */'); const b = app.indexOf('/* ---- Tab filter & sort DEX Meme Radar */', a); const block = a >= 0 ? app.slice(a, b > a ? b : a + 2500) : ''; return block.includes('state.tf = tf') && !block.includes('state.candles = []') && app.includes('activeAnalysisController.abort()'); })());
@@ -353,7 +356,7 @@ chk('pindah workspace tidak mengecilkan kanvas chart menjadi 0x0 (chart kosong)'
   app.includes('chartInstance.applyOptions({ width: w, height: h || 470 });') &&
   app.includes("height: chartBox.clientHeight || 470"));
 chk('modul analisis kelompok dimuat lewat engine-boot berversi baru',
-  engineBoot.includes('/js/shared/group-analysis.js?v=2027.103') && engineBoot.includes('window.XSGroup'));
+  engineBoot.includes('/js/shared/group-analysis.js?v=2027.104') && engineBoot.includes('window.XSGroup'));
 /* JURNAL SINYAL REAL-TIME MONITORING MENUJU TP/SL & COTTON M5 FIX */
 chk('jurnal sinyal memantau pergerakan harga real-time menuju TP/SL',
   app.includes('function monitorLiveSignalProgress(') &&
@@ -413,8 +416,8 @@ chk('sinkronisasi mutlak chart & keterangan panel via effectiveLevels oc.lock + 
   app.includes('if (oc && oc.lock && RELEASED_STATUS[oc.status])') &&
   app.includes('ui.verdictReleased') &&
   app.includes("formatPrice(tp1, symbol)") &&
-  eng.includes("const minTp1R = brainMode === 'SCALP' ? 2.0 : 1.0;") &&
-  eng.includes("const tp1Pad = brainMode === 'SCALP' ? 2.0 : 1.1;"));
+  eng.includes('tp1 = entry + 1.0 * r;') &&
+  eng.includes('rrRatio: (tp1 - entry) / r'));
 
 chk('institutional confluence matrix & sentiment flow terminal widgets',
   html.includes('id="confluenceMatrixBox"') &&
