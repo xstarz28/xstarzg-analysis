@@ -7,6 +7,12 @@
 // lalu mengirimkan notifikasi instan langsung ke Telegram trader.
 // 100% BEBAS BROWSER — Berjalan di latar belakang tanpa perlu buka laptop/HP.
 // 0 KUOTA CLOUDFLARE — Mengambil data pasar langsung dari public exchange feed.
+//
+// CATATAN PENTING (dulu sumber keluhan "notif cuma muncul kalau web dibuka"):
+// sentinel ini dulu HANYA memantau posisi jurnal & alarm lonceng yang sudah
+// dibuat pengguna dari dashboard — tidak pernah mencari peluang baru sendiri.
+// Sejak blok PEMINDAI PASAR OTONOM di bawah, katalog dipindai di cloud sehingga
+// peluang skor besar tetap diumumkan walau HP tidak membuka web sama sekali.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1781,6 +1787,122 @@ async function scanInstrument(inst, cache, { monitorOnly = false, journalLockKey
   }
 }
 
+/* ==================== PEMINDAI PASAR OTONOM (NOTIF TANPA MEMBUKA WEB) ====================
+   Tanpa blok ini, bot "24/7" hanya bereaksi pada apa yang sudah dibuat pengguna
+   di dashboard (posisi jurnal, alarm lonceng, pengingat news). Kalau web ditutup
+   dan tidak ada posisi tersimpan, tidak ada satu pun pesan yang keluar — itulah
+   sebabnya notifikasi terasa hanya muncul saat web dibuka.
+
+   Pemindai ini memakai gerbang yang SAMA PERSIS dengan dashboard, tanpa
+   pelonggaran ambang: skor ≥ MIN_SCORE, sinyal FRESH/signalEligible, top-down
+   selaras, doktrin PASS, dan pemicu M5/M1 searah. Yang ditambahkan hanya
+   jadwal pemindaian, bukan kelonggaran mutu.
+
+   Katalog penuh (300+ kombinasi simbol×TF) tidak mungkin dipindai tiap 5 menit
+   dalam batas 10 menit workflow, jadi tiap putaran memindai potongan yang
+   berputar (SCAN_BASKET selesai dalam beberapa putaran). Sinyal untuk
+   pasangan+TF yang sama tidak dikirim ulang selama SCAN_COOLDOWN_MS supaya
+   tidak terjadi "entry telat" — harga sudah separuh jalan ke TP. */
+export const SCAN_BASKET = [
+  // Kripto paling likuid: pemicu entry M5 (doktrin: M5 yang mengeksekusi)
+  { sym: 'BTC/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'ETH/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'SOL/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'BNB/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'XRP/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'DOGE/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'LINK/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'AVAX/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'SUI/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  { sym: 'TON/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' },
+  // Kripto besar: bias H1, eksekusi tetap digerbang M5/M1
+  { sym: 'BTC/USDT', tf: 'H1', type: 'crypto', hz: 'intraday' },
+  { sym: 'ETH/USDT', tf: 'H1', type: 'crypto', hz: 'intraday' },
+  { sym: 'SOL/USDT', tf: 'H1', type: 'crypto', hz: 'intraday' },
+  // Emas (instrumen utama kompetisi): M5 & H1
+  { sym: 'XAU/USD', tf: 'M5', type: 'commodity', hz: 'scalping' },
+  { sym: 'XAU/USD', tf: 'H1', type: 'commodity', hz: 'intraday' },
+  // Forex major: M15 & H1 (katalog resmi memakai M15 untuk scalping forex;
+  // pemicu eksekusi tetap digerbang M5/M1 di processInstrumentAnalysis).
+  { sym: 'EUR/USD', tf: 'M15', type: 'forex', hz: 'scalping' },
+  { sym: 'GBP/USD', tf: 'M15', type: 'forex', hz: 'scalping' },
+  { sym: 'USD/JPY', tf: 'M15', type: 'forex', hz: 'scalping' },
+  { sym: 'EUR/USD', tf: 'H1', type: 'forex', hz: 'intraday' },
+  { sym: 'GBP/USD', tf: 'H1', type: 'forex', hz: 'intraday' },
+  { sym: 'USD/JPY', tf: 'H1', type: 'forex', hz: 'intraday' }
+];
+const SCAN_SLICE = 10;
+const SCAN_COOLDOWN_MS = 4 * 3600 * 1000;
+
+/* Memindai satu potongan katalog yang berputar. Mengembalikan jumlah sinyal
+   baru yang benar-benar terkirim (0 kalau tidak ada setup matang). Opsi
+   injeksi (basket/size/loadCandlesFn/analyzeFn/sendFn) hanya dipakai tes. */
+export async function scanWatchlistSlice(cache, options = {}) {
+  if (!cache || typeof cache !== 'object') return 0;
+  const basket = (Array.isArray(options.basket) && options.basket.length) ? options.basket : SCAN_BASKET;
+  if (!basket.length) return 0;
+  const size = Math.max(1, Number(options.size) || SCAN_SLICE);
+  const loadFn = options.loadCandlesFn || loadCandles;
+  const analyzeFn = options.analyzeFn || runFullAnalysis;
+  const baseSend = options.sendFn || sendTelegramMessage;
+  const btcTrend = options.btcTrend !== undefined ? options.btcTrend : await resolveBtcMacroTrend();
+  const now = Date.now();
+
+  cache.scanRuns = (Number(cache.scanRuns) || 0) + 1;
+  cache.scanCooldown = (cache.scanCooldown && typeof cache.scanCooldown === 'object') ? cache.scanCooldown : {};
+  for (const [key, at] of Object.entries(cache.scanCooldown)) {
+    if (!(now - Number(at) < 24 * 3600 * 1000)) delete cache.scanCooldown[key];
+  }
+
+  const start = ((cache.scanRuns - 1) * size) % basket.length;
+  const slice = [];
+  for (let i = 0; i < Math.min(size, basket.length); i++) slice.push(basket[(start + i) % basket.length]);
+
+  let scanned = 0;
+  let sent = 0;
+  const concurrency = 4;
+
+  for (let i = 0; i < slice.length; i += concurrency) {
+    await Promise.all(slice.slice(i, i + concurrency).map(async (base) => {
+      const sym = base.sym;
+      const tf = base.tf;
+      const cooldownKey = `${sym}|${tf}`;
+      const lastSentAt = Number(cache.scanCooldown[cooldownKey]) || 0;
+      if (lastSentAt && (now - lastSentAt) < SCAN_COOLDOWN_MS) {
+        console.log(`  [${sym} ${tf}] Sinyal terakhir ${Math.round((now - lastSentAt) / 60000)} mnt lalu — belum dipindai ulang (anti entry telat).`);
+        return;
+      }
+      if (!isAssetMarketOpen(sym)) return;
+
+      const inst = { ...base, btcTrend };
+      let fired = false;
+      const sendFn = async (text, payload) => {
+        const result = await baseSend(text, payload);
+        if (result) fired = true;
+        return result;
+      };
+
+      try {
+        const candles = await loadFn(inst);
+        if (!candles || candles.length < 35) return;
+        const a = analyzeFn({ symbol: sym, timeframe: tf, candles });
+        if (!a || a.error) return;
+        await processInstrumentAnalysis({ inst, candles, a, cache, sendFn, minScore: MIN_SCORE, monitorOnly: false });
+        scanned++;
+        if (fired) {
+          cache.scanCooldown[cooldownKey] = Date.now();
+          sent++;
+        }
+      } catch (err) {
+        console.log(`  [${sym} ${tf}] Pemindaian dilewati: ${err && err.message}`);
+      }
+    }));
+  }
+
+  console.log(`🔎 [SCAN] ${scanned}/${slice.length} instrumen dipindai (putaran ${cache.scanRuns}, basket ${basket.length}); ${sent} sinyal baru dikirim.`);
+  return sent;
+}
+
 // Alarm lonceng yang dipasang dari dashboard: kirim notifikasi saat setup baru
 // terbuka (kind 'signal') atau saat harga menyentuh zona entry (kind 'touch').
 export async function processAlarm(inst, candles, a, cache, alarmId, alarm, sendFn = sendTelegramMessage) {
@@ -1948,12 +2070,23 @@ async function runSentinel() {
   const cache = loadCache();
   const cloudSynced = await syncActiveLocksFromCloud(cache);
   const alarmsSynced = await syncActiveAlarmsFromCloud(cache);
-  if (!cloudSynced && !alarmsSynced) {
-    console.log('⚠️ [XSTARZG SENTINEL] Cloud journal/alarm tidak terjangkau; pemantauan dilewati agar cache lama tidak dipakai.');
-    return;
-  }
   cache.newAlertsThisRun = 0;
   cache.slHitsThisRun = 0;
+
+  /* 0a. Pemindaian pasar otonom — SENGAJA dijalankan sebelum gerbang cloud.
+     Peluang baru tidak boleh ikut mati hanya karena endpoint jurnal/alarm tidak
+     terjangkau; sinyal ini dihitung dari feed publik, bukan dari data pengguna. */
+  try {
+    await scanWatchlistSlice(cache);
+    saveCache(cache);
+  } catch (scanErr) {
+    console.log('⚠️ [XSTARZG SENTINEL] Pemindaian pasar otonom gagal:', scanErr && scanErr.message);
+  }
+
+  if (!cloudSynced && !alarmsSynced) {
+    console.log('⚠️ [XSTARZG SENTINEL] Cloud journal/alarm tidak terjangkau; pemantauan posisi dilewati agar cache lama tidak dipakai. Pemindaian pasar di atas tetap berjalan.');
+    return;
+  }
 
   // 0. Pengingat 1 jam sebelum rilis news dampak tinggi (Web Push).
   try { await alertUpcomingNews(cache); saveCache(cache); } catch (e) {
@@ -2020,6 +2153,13 @@ async function runSentinel() {
   }
 
   saveCache(cache);
+  /* Peringatan jujur di akhir run: kalau tidak ada token bot DAN tidak ada
+     relay sentinel, semua pesan di atas hanya masuk log — HP tidak berbunyi.
+     Dulu kondisi ini tidak pernah terlihat karena run tetap hijau. */
+  const activeBotToken = BOT_TOKEN || RESOLVED_BOT_TOKEN;
+  if (!activeBotToken && !getSentinelSecret()) {
+    console.log('❌ [XSTARZG SENTINEL] TIDAK ADA KANAL PENGIRIMAN: TELEGRAM_BOT_TOKEN dan SENTINEL_SECRET kosong. Semua notifikasi di atas hanya tertulis di log ini. Isi GitHub Secrets lalu jalankan ulang dengan test_mode.');
+  }
   console.log(`🏁 [XSTARZG SENTINEL] Selesai: ${monitorTargets.length} posisi jurnal, ${alarmEntries.length} alarm lonceng.`);
 }
 

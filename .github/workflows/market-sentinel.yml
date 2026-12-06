@@ -46,6 +46,21 @@ jobs:
       - name: Install Web Push sender
         run: npm install --no-save --no-fund web-push@3.6.7
 
+      # Gerbang kejujuran: dulu run bisa berstatus HIJAU padahal tidak ada
+      # token/relay sama sekali, sehingga pesan hanya dicetak ke log dan HP
+      # tetap sunyi. Sekarang run langsung MERAH dengan sebab yang jelas.
+      - name: Verifikasi kanal notifikasi (gagal nyaring, bukan diam-diam)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] && [ -z "$TG_BOT_TOKEN" ] && [ -z "$SENTINEL_SECRET" ]; then
+            echo "::error::Tidak ada kanal pengiriman notifikasi. Isi GitHub Secrets TELEGRAM_BOT_TOKEN (paling langsung) atau SENTINEL_SECRET (relay Cloudflare). Tanpa salah satunya, sinyal hanya tertulis di log."
+            exit 1
+          fi
+          echo "Kanal pengiriman: token bot ${TELEGRAM_BOT_TOKEN:+ADA}${TG_BOT_TOKEN:+ADA}; relay sentinel ${SENTINEL_SECRET:+ADA}."
+
       - name: Run Market Sentinel
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
