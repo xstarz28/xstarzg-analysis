@@ -1,6 +1,7 @@
 // Endpoint login OWNER — daftar email owner & kode rahasia HANYA hidup di server
 // (tidak ada di bundle JS publik, sehingga tidak bisa di-intip dari DevTools/View-Source).
 import { OWNER_EMAILS, signJwt, authSecret, sessionCookie } from '../../lib/auth.js';
+import { matchTempOwnerCode, activeTempOwnerCodes } from '../../lib/owner-temp.js';
 
 // Rate-limit lembut per-IP per-isolate edge (menaikkan biaya brute-force kode).
 const attempts = new Map();
@@ -48,11 +49,14 @@ export async function onRequestPost(context) {
   const email = String(body.email || '').trim().toLowerCase();
   const code = String(body.code || '');
   const name = String(body.name || '').trim().slice(0, 40) || 'Owner';
-  // Kode rahasia HANYA dari environment Cloudflare. Tidak ada kode default di kode
-  // sumber: jika OWNER_ACCESS_CODE belum dipasang, login owner ditutup total
-  // (fail-closed) — bukan diam-diam memakai kode yang bisa dibaca siapa pun.
+  /* Kode rahasia utama HANYA dari environment Cloudflare. Satu-satunya tambahan
+     adalah kode SEMENTARA berbatas waktu (hash di functions/lib/owner-temp.js)
+     untuk menguji pasar sebelum OWNER_ACCESS_CODE dipasang. Kode sementara itu
+     tidak pernah berlaku setelah expiresAt dan bisa dicabut dengan menghapus
+     entrinya. Tidak ada kode default yang hidup terus. */
   const expectedCode = String((context.env && context.env.OWNER_ACCESS_CODE) || '').trim();
-  if (!expectedCode) {
+  const tempCodes = activeTempOwnerCodes();
+  if (!expectedCode && !tempCodes.length) {
     return new Response(JSON.stringify({ ok: false, error: 'Owner login is not configured on the server (OWNER_ACCESS_CODE is empty).' }), { status: 503, headers });
   }
   // Fail-closed: tanpa JWT_SECRET, sesi owner akan ditandatangani dengan nilai
@@ -63,7 +67,9 @@ export async function onRequestPost(context) {
   }
 
   const emailOk = OWNER_EMAILS.includes(email);
-  const codeOk = await safeEqual(code, expectedCode);
+  const envOk = expectedCode ? await safeEqual(code, expectedCode) : false;
+  const tempMatch = envOk ? null : await matchTempOwnerCode(code);
+  const codeOk = envOk || !!tempMatch;
   if (!emailOk || !codeOk) {
     // Pesan seragam: tidak membocorkan apakah email terdaftar atau kode salah
     // -> anti enumeration dari luar.
@@ -73,6 +79,10 @@ export async function onRequestPost(context) {
   return new Response(JSON.stringify({
     ok: true,
     user: { email, name, tier: 'OWNER_VIP' },
+    /* `tempAccess` memberi tahu UI bahwa sesi ini memakai kode sementara yang
+       akan mati sendiri; bukan rahasia dan tidak membocorkan kode. */
+    tempAccess: !!tempMatch,
+    tempAccessUntil: tempMatch ? new Date(Number(tempMatch.expiresAt)).toISOString() : null,
     token
   }), { status: 200, headers: { ...headers, 'Set-Cookie': sessionCookie(token) } });
 }

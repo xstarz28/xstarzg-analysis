@@ -1,6 +1,8 @@
 /* Health check yang bisa dipercaya: memeriksa binding dan konfigurasi yang
    benar-benar dibutuhkan produk, tanpa pernah membocorkan nilainya.
    Dipakai untuk memastikan situs siap dipromosikan (bukan sekadar "ok:true"). */
+import { activeTempOwnerCodes } from '../lib/owner-temp.js';
+
 export async function onRequestGet(context) {
   const env = (context && context.env) || {};
   const checks = {};
@@ -32,6 +34,14 @@ export async function onRequestGet(context) {
       if (keys.has('telegram_webhook_secret')) checks.telegramWebhookSecret = 'configured';
     } catch (e) {}
   }
+  /* Login owner: kode dari environment adalah jalur utama. Kode SEMENTARA
+     (hash berbatas waktu, lihat functions/lib/owner-temp.js) dilaporkan sebagai
+     status tersendiri supaya audit bisa melihat bahwa akses sementara sedang
+     hidup dan kapan mati — tanpa pernah menampilkan kodenya. */
+  const tempOwner = activeTempOwnerCodes();
+  checks.ownerLogin = env.OWNER_ACCESS_CODE ? 'env' : (tempOwner.length ? 'temp' : 'missing');
+  checks.ownerTempUntil = tempOwner.length ? new Date(Number(tempOwner[0].expiresAt)).toISOString() : null;
+
   checks.googleLogin = env.GOOGLE_CLIENT_ID ? 'configured' : 'missing';
   checks.jwt = env.JWT_SECRET ? 'configured' : 'missing';
   checks.sentinelSecret = env.SENTINEL_SECRET ? 'configured' : 'missing';
