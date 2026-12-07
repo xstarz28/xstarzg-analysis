@@ -559,7 +559,7 @@ function enrichTriggers(rows) {
       if (readyNow) {
         if (latch) {
           latch.bad = 0;
-        } else if (matured) {
+        } else if (matured && levelsNow && isFinite(levelsNow.entry)) {
           /* READY pertama: level dibekukan di sini dan TIDAK ikut berubah tiap
              siklus. Satu level, satu alarm — bukan level baru tiap 15 detik. */
           latch = { since: Date.now(), dir: row.direction, score: m5.confluenceScore, levels: levelsNow, bad: 0 };
