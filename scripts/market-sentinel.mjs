@@ -967,11 +967,17 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
 
   /* GERBANG EKSEKUSI M5/M1 (lintas TF). TF besar hanya memberi arah; pemicu entry
      wajib datang dari M5/M1. Bila pemicu sudah berbalik arah, sinyal dibatalkan. */
+  /* Dulu, kalau feed M5/M1 tidak tersedia, sinyal DITERUSKAN tanpa konfirmasi.
+     Itulah sumber sinyal palsu: skor TF besar (mis. 88 dari snapshot H4) lolos ke
+     Telegram sebagai "peluang baru", lalu beberapa detik kemudian terminal
+     menghitung M5 sungguhan = 57 WATCH. Sekarang tanpa konfirmasi eksekusi M5/M1
+     yang terbaca, TIDAK ADA pengumuman sinyal — titik. */
+  let execUnverified = false;
   if (!monitorOnly && inst.type && a.topDown && a.signalEligible
       && (dir === 'LONG' || dir === 'SHORT') && a.topDown.execConfirmed !== true) {
     const lower = await confirmLowerTimeframes(inst, dir);
     if (lower.available) {
-      a.topDown.lowerTimeframe = lower;
+      a.topDown.lowerTimeframe = lower.timeframe;
       a.topDown.execBias = lower.bias;
       a.topDown.execConfirmed = lower.confirmed;
       if (!lower.confirmed) {
@@ -980,8 +986,15 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
       }
       console.log(`  [${sym} ${tf}] ✅ [${lower.timeframe || 'M5/M1'}] Eksekusi terkonfirmasi ${lower.bias} — setup boleh dieksekusi.`);
     } else {
-      console.log(`  [${sym} ${tf}] ℹ️ [M5/M1] Feed eksekusi belum tersedia — sinyal diteruskan tanpa klaim konfirmasi.`);
+      execUnverified = true;
+      console.log(`  [${sym} ${tf}] ⛔ [M5/M1] Feed eksekusi tidak terbaca — sinyal TIDAK diumumkan (skor TF besar bukan izin entry).`);
     }
+  }
+  /* Sinyal harus berasal dari feed nyata; data estimasi/seed tidak boleh menjadi
+     "peluang skor besar" karena angkanya tidak bisa dipertanggungjawabkan. */
+  if (a.fallback === true || a.feedUnverified === true) {
+    execUnverified = true;
+    console.log(`  [${sym} ${tf}] ⛔ Feed estimasi/tidak terverifikasi — sinyal tidak diumumkan.`);
   }
 
   /* DOKTRIN INTERNAL (tidak pernah dirender di dashboard).
@@ -1047,10 +1060,38 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     console.log(`  [${sym} ${tf}] 🔒 Posisi masih berjalan — sinyal baru tidak diumumkan ulang (anti entry telat).`);
   }
 
-  if (!doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible && (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned) {
+  /* Cooldown per pasangan: satu sinyal per 4 jam. Dulu anchor candle berganti
+     tiap bar M5, jadi setup yang sama dipancarkan berulang dengan entry baru
+     (user menerima 4 pesan dengan angka berbeda) — itu bukan sinyal baru. */
+  cache.signalCooldown = cache.signalCooldown || {};
+  const cooldownAt = Number(cache.signalCooldown[sym] || 0);
+  const coolingDown = cooldownAt && (Date.now() - cooldownAt) < 4 * 3600 * 1000;
+  if (!monitorOnly && coolingDown && !runningLive) {
+    console.log(`  [${sym} ${tf}] ⏳ Cooldown sinyal 4 jam untuk pasangan ini — kandidat baru tidak diumumkan.`);
+  }
+
+  const officialGate = !doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible &&
+    (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned;
+  if (officialGate && !execUnverified && !coolingDown) {
     const L = a.levels || {};
     const anchorTime = a.anchorClosedTime || lastBar.time;
     const setupKey = `${sym}|${tf}|${dir}|${anchorTime}`;
+
+    /* Kandidat harus BERTAHAN: level yang sama lolos gerbang dua putaran
+       berturut-turut (±10 menit). Skor 88 yang muncul satu siklus lalu hilang
+       (M5 57) tidak akan pernah terkirim. */
+    const pendingKey = `${sym}|${tf}|${dir}|${Math.round(Number(L.entry || livePrice) * 1000)}`;
+    cache.pendingSetups = cache.pendingSetups || {};
+    const pending = cache.pendingSetups[pendingKey] || { seen: 0, firstAt: Date.now() };
+    pending.seen += 1;
+    cache.pendingSetups[pendingKey] = pending;
+    for (const key of Object.keys(cache.pendingSetups)) {
+      if (Date.now() - Number(cache.pendingSetups[key].firstAt || 0) > 30 * 60 * 1000) delete cache.pendingSetups[key];
+    }
+    if (!cache.notified[setupKey] && pending.seen < 2) {
+      console.log(`  [${sym} ${tf}] 🕰️ Kandidat ${score}% menunggu konfirmasi putaran kedua (1/2) — belum dikirim ke Telegram.`);
+      return;
+    }
 
     if (!cache.notified[setupKey]) {
       const isGoldSetup = sym === 'XAU/USD';
@@ -1059,6 +1100,8 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         return;
       }
       cache.notified[setupKey] = Date.now();
+      cache.signalCooldown[sym] = Date.now();
+      delete cache.pendingSetups[pendingKey];
       cache.newAlertsThisRun = (cache.newAlertsThisRun || 0) + 1;
 
       /* Satu metode: SNIPER (entry di TF kecil). Label horizon SCALPING/INTRADAY

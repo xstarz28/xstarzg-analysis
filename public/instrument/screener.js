@@ -196,6 +196,7 @@ const state = {
   catalogError: false,
   publicTeaser: false,
   m5ReadySince: new Map(),   // symbol -> waktu pertama trigger M5 searah (untuk kematangan)
+  m5Lost: new Map(),         // symbol -> jejak READY yang gugur (level dibatalkan)
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
@@ -533,6 +534,17 @@ function enrichTriggers(rows) {
         vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
       let readySince = state.m5ReadySince.get(row.symbol) || 0;
       if (!readyNow) {
+        /* Simpan jejak READY yang gugur: pedagang harus tahu level yang tadi
+           tayang DIBATALKAN, bukan sekadar melihat baris berubah jadi WAIT
+           tanpa penjelasan (dulu terasa seperti sinyal palsu). */
+        if (readySince) {
+          state.m5Lost.set(row.symbol, {
+            at: Date.now(),
+            dir: row.direction,
+            score: m5.confluenceScore,
+            levels: m5.levels ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null } : null
+          });
+        }
         state.m5ReadySince.delete(row.symbol);
         readySince = 0;
       } else if (!readySince) {
@@ -851,6 +863,17 @@ function tfCell(row) {
         : tf('Bias H1 hanya acuan. Entry belum siap: M5 {dir} {score}/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.',
           'H1 bias only. The entry is not ready: M5 {dir} {score}/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.', { dir: row.m5.direction, score: row.m5.score }));
     span.appendChild(trig);
+    if (!row.m5.ready) {
+      const lost = state.m5Lost.get(row.symbol);
+      if (lost && Date.now() - lost.at < 10 * 60 * 1000) {
+        const badge = document.createElement('span');
+        badge.className = 'trig wait';
+        badge.style.color = '#fbbf24';
+        badge.textContent = tf('READY gugur {min}m lalu', 'READY lost {min}m ago', { min: Math.max(1, Math.round((Date.now() - lost.at) / 60000)) });
+        badge.title = tx('Trigger M5 sempat READY lalu berbalik — level entry yang tadi tayang sudah dibatalkan. Jangan pasang order dari level itu.', 'The M5 trigger was READY and then reversed — the entry level shown earlier is cancelled. Do not place an order from that level.');
+        span.appendChild(badge);
+      }
+    }
   } else if (row.pass) {
     const trig = document.createElement('span');
     trig.className = 'trig wait';
@@ -952,6 +975,16 @@ function planCell(row) {
       '<span class="sub">' + why + ' · ' + tx('trigger M5 belum searah', 'M5 trigger is not aligned yet') + '</span>' +
       '<span class="sub">' + tx('acuan saja', 'reference only') + ': ' + tx('zona', 'zone') + ' ' + fmtPrice(refEntry) +
       ' · SL ' + fmtPrice(refSl) + ' (' + tx('bukan order', 'not an order') + ')</span>';
+    const lost = state.m5Lost.get(row.symbol);
+    if (lost && Date.now() - lost.at < 10 * 60 * 1000) {
+      const note = document.createElement('span');
+      note.className = 'sub';
+      note.style.color = '#fbbf24';
+      note.textContent = tf('M5 READY gugur {at} UTC — level {entry} dibatalkan; tunggu setup baru.',
+        'M5 READY lost at {at} UTC — level {entry} cancelled; wait for a new setup.',
+        { at: wibTime(lost.at), entry: fmtPrice(lost.levels && lost.levels.entry) });
+      td.appendChild(note);
+    }
   }
   td.appendChild(detailLink(row.symbol));
   return td;

@@ -160,6 +160,8 @@ test('TOP-DOWN MULTI-TIMEFRAME & INSTITUTIONAL SESSION ARCHITECTURE', async (t) 
       levels: { entry: 2650, sl: 2635, tp1: 2675, tp2: 2690 },
       topDown: {
         isAligned: true,
+        execConfirmed: true,
+        execBias: 'BULLISH',
         macroBias: 'BULLISH',
         structBias: 'BULLISH',
         sessionFlow: { story: 'London reclaim Asia Low' }
@@ -171,6 +173,16 @@ test('TOP-DOWN MULTI-TIMEFRAME & INSTITUTIONAL SESSION ARCHITECTURE', async (t) 
       }
     };
 
+    /* Dua putaran: kandidat harus bertahan sebelum diumumkan. */
+    await processInstrumentAnalysis({
+      inst: { sym: 'XAU/USD', tf: 'H1', hz: 'intraday' },
+      candles: mockCandles,
+      a: mockAnalysis,
+      cache,
+      sendFn: dummySend,
+      minScore: 60
+    });
+    assert.strictEqual(sentMsg.length, 0, 'putaran pertama hanya kandidat');
     await processInstrumentAnalysis({
       inst: { sym: 'XAU/USD', tf: 'H1', hz: 'intraday' },
       candles: mockCandles,

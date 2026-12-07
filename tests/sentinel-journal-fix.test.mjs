@@ -65,7 +65,19 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     }
   };
 
-  // Run cycle 1: Sinyal baru ditemukan
+  /* Putaran 1: sinyal baru ditemukan → hanya kandidat (belum boleh diumumkan).
+     Putaran 2: setup sama terlihat lagi → baru terbit. Ini yang menghentikan
+     pesan "peluang 88%" dari skor yang sedetik kemudian jatuh ke 57 WATCH. */
+  await processInstrumentAnalysis({
+    inst,
+    candles,
+    a: mockAnalysis,
+    cache,
+    sendFn: mockSend,
+    minScore: 75
+  });
+  chk('Putaran pertama hanya menahan kandidat (0 pesan)', sentMessages.length === 0);
+
   await processInstrumentAnalysis({
     inst,
     candles,
@@ -76,7 +88,7 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
   });
 
   // Verifikasi hanya 1 pesan (Sinyal Entry), BUKAN 2 pesan (Sinyal + SL+)
-  chk('Hanya 1 pesan terkirim pada cycle awal (sinyal entry baru)', sentMessages.length === 1);
+  chk('Hanya 1 pesan terkirim pada cycle penerbitan (sinyal entry baru)', sentMessages.length === 1);
   chk('Pesan memuat instruksi eksekusi BUY LIMIT', sentMessages[0].includes('BUY LIMIT') && sentMessages[0].includes('2650.00'));
   chk('Lock terdaftar dengan status PENDING_FILL', cache.slPlusLocks['XAU/USD'].status === 'PENDING_FILL');
   chk('Order belum berstatus filled', cache.slPlusLocks['XAU/USD'].filled === false);
@@ -429,7 +441,17 @@ await asyncChk('Kasus Nyata EUR/USD: Mencegah Premature Fill & False SL+ pada Ca
     }
   };
 
-  // Siklus 1: Sinyal EUR/USD diterbitkan
+  // Siklus 1: kandidat EUR/USD muncul dua putaran berturut-turut → terbit.
+  await processInstrumentAnalysis({
+    inst,
+    candles,
+    a: eurAnalysis,
+    cache,
+    sendFn: mockSend,
+    minScore: 78
+  });
+  chk('Putaran pertama EUR/USD hanya kandidat (0 pesan)', sentMessages.length === 0);
+
   await processInstrumentAnalysis({
     inst,
     candles,
@@ -439,7 +461,7 @@ await asyncChk('Kasus Nyata EUR/USD: Mencegah Premature Fill & False SL+ pada Ca
     minScore: 78
   });
 
-  chk('Hanya sinyal BUY LIMIT yang terkirim pada siklus 1', sentMessages.length === 1);
+  chk('Hanya sinyal BUY LIMIT yang terkirim pada siklus penerbitan', sentMessages.length === 1);
   chk('Pesan memuat instruksi BUY LIMIT @ 1.0978', sentMessages[0].includes('BUY LIMIT') && sentMessages[0].includes('1.0978'));
   chk('Order EUR/USD berstatus PENDING_FILL', cache.slPlusLocks['EUR/USD'].status === 'PENDING_FILL');
   chk('Order EUR/USD filled adalah false', cache.slPlusLocks['EUR/USD'].filled === false);

@@ -7510,6 +7510,21 @@ function paFire(alarm, price) {
   var body = (paTx('Harga ', 'Price ') + formatPrice(price, sym) + paTx(' menyentuh level ', ' reached your level ') + formatPrice(alarm.price, sym) +
     paTx(' — buka terminal sekarang dan lihat putusan M5. Alarm ini bukan perintah order.', ' — open the terminal now and read the M5 verdict. This alarm is not an order instruction.'));
   triggerAlarmAlert(title, body, sym, alarm.tf);
+  /* Level tersentuh = saatnya memutuskan. Dulu panel tetap menampilkan skor lama
+     sampai halaman di-refresh, jadi notifikasi datang tetapi setup entry/SL/TP
+     tidak pernah muncul. Sekarang analisis simbol ini dijalankan ulang otomatis. */
+  try {
+    var rerunAnalysis = (typeof window['runFullAnalysis'] === 'function') ? window['runFullAnalysis'] : null;
+    if (rerunAnalysis && String(state.symbol || '').toUpperCase() === String(sym).toUpperCase()) {
+      setTimeout(function () {
+        try { rerunAnalysis.call(window, true); } catch (e) {}
+        try {
+          showAlarmToast(paTx('🔄 Analisis ulang', '🔄 Re-analysing'),
+            paTx('Alarm ' + sym + ' tersentuh — skor & setup dihitung ulang sekarang.', sym + ' alarm hit — score & setup recomputed now.'));
+        } catch (e) {}
+      }, 900);
+    }
+  } catch (e) {}
   var tg = paTx(
     '🔔 <b>[ALARM HARGA TERSENTUH — ' + sym + ']</b>\n\nHarga: <b>' + formatPrice(price, sym) + '</b>\nLevel ditunggu: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Buka terminal dan lihat putusan M5 sebelum memasang order.</i>',
     '🔔 <b>[PRICE ALARM HIT — ' + sym + ']</b>\n\nPrice: <b>' + formatPrice(price, sym) + '</b>\nWatched level: <b>' + formatPrice(alarm.price, sym) + '</b>\n\n⚡ <i>Open the terminal and read the M5 verdict before placing an order.</i>');
@@ -8302,9 +8317,24 @@ function checkTelegramHighScoreSignal(a, item) {
   var score = num(a.confluenceScore, a.confidence || 0);
   if (score < minThresh) return;
 
+  /* GERBANG SINYAL RESMI — ini yang mencegah "sinyal palsu 88%" masuk Telegram.
+     Sebelumnya cukup skor >= 78 + top-down selaras, sehingga skor TF besar (mis.
+     snapshot H4 88) langsung dikirim sebagai peluang, padahal M5 sungguhan baru
+     57 WATCH. Sekarang pesan hanya boleh keluar untuk sinyal yang BENAR-BENAR
+     terbit: gate engine lolos, tier PRO/ELITE, pemicu eksekusi M5/M1 sudah
+     terkonfirmasi dua candle, dan lock resmi sudah tersimpan (artinya kandidat
+     sudah bertahan dua siklus). Skor TF besar tanpa itu tetap bias, bukan sinyal. */
+  if (a.signalEligible !== true) return;
+  if (!(a.signalTier === 'PRO' || a.signalTier === 'ELITE')) return;
+  if (!a.topDown || a.topDown.isAligned !== true) return;
+  if (a.topDown.execConfirmed !== true) return;
+  if (!(a.lockedSignal && a.lockedSignal.status === 'ACTIVE')) return;
+
   var sym = a.symbol || (item && item.sym) || state.symbol;
   var tf = a.timeframe || (item && item.tf) || state.tf || 'H1';
   var hz = (typeof hzOfTf === 'function') ? hzOfTf(tf) : 'intraday';
+  /* Doktrin: sinyal hanya lahir di TF eksekusi M5. Skor H1/H4 adalah bias. */
+  if (String(tf).toUpperCase() !== 'M5') return;
 
   // STRICT GUARD 1: Jika instrumen sudah memiliki active lock yang sedang berjalan:
   // DILARANG KERAS mengirim notifikasi "PELUANG SKOR BESAR (BARU)"! Ini adalah posisi yang sedang aktif/berjalan!

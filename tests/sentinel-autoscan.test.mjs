@@ -105,6 +105,19 @@ await asyncChk('sinyal matang dikirim walau tidak ada posisi jurnal/alarm (web d
   const messages = [];
   const sendFn = async (text) => { messages.push(text); return true; };
 
+  /* Doktrin anti fake signal: satu putaran skor tinggi hanya menjadi KANDIDAT.
+     Sinyal baru diumumkan setelah setup yang sama terlihat lagi di putaran
+     berikutnya. */
+  const prime = await scanWatchlistSlice(cache, {
+    basket: [inst],
+    size: 1,
+    loadCandlesFn: async () => makeCandles(),
+    analyzeFn: () => ({ ...HIGH_SCORE }),
+    sendFn,
+    btcTrend: 'NEUTRAL'
+  });
+  chk('kandidat putaran pertama TIDAK dikirim (antre konfirmasi)', prime === 0 && messages.length === 0);
+
   const sent = await scanWatchlistSlice(cache, {
     basket: [inst],
     size: 1,
@@ -114,7 +127,7 @@ await asyncChk('sinyal matang dikirim walau tidak ada posisi jurnal/alarm (web d
     btcTrend: 'NEUTRAL'
   });
 
-  chk('satu sinyal baru terkirim', sent === 1 && messages.length === 1);
+  chk('satu sinyal baru terkirim setelah dua putaran', sent === 1 && messages.length === 1);
   chk('pesan berisi instruksi limit entry + level', messages[0].includes('PELUANG SKOR BESAR') && messages[0].includes('BUY LIMIT'));
   chk('cooldown pasangan+TF dicatat setelah kirim', Number(cache.scanCooldown['BTC/USDT|M5']) > 0);
 
@@ -134,6 +147,15 @@ await asyncChk('sinyal matang dikirim walau tidak ada posisi jurnal/alarm (web d
 
   // Cooldown kedaluwarsa -> setup baru boleh diumumkan lagi.
   cache.scanCooldown['BTC/USDT|M5'] = Date.now() - (5 * 3600 * 1000);
+  cache.signalCooldown = {};
+  await scanWatchlistSlice(cache, {
+    basket: [inst],
+    size: 1,
+    loadCandlesFn: async () => makeCandles(),
+    analyzeFn: () => ({ ...HIGH_SCORE, anchorClosedTime: 9900 }),
+    sendFn,
+    btcTrend: 'NEUTRAL'
+  });
   const sentAfter = await scanWatchlistSlice(cache, {
     basket: [inst],
     size: 1,
