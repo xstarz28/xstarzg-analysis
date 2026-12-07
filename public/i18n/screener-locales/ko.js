@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n}개의 풀이 게이트를 통과했습니다. • 28필러 엔진이 {scored}점을 기록했습니다. • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "{n} 스캔됨 • TF {tf} • {pass} 통과됨 • 스냅샷 {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "{n} 스캔됨 • {pass}이(가) H1 게이트 통과 • {cand} 느슨한 후보 • {ready} M5 항목 준비 완료 • {failed} 실패 • {ago}",
-  "💸 Funding & Carry": "💸 자금 조달 및 운반",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼 투자자",
   "block.howtoTitle": "⚠️ 먼저 읽어 보세요. 스크리너는 신호가 아니라 레이더입니다.",
   "block.howtoHtml": "<strong>한 가지 질문: 어느 것을 신뢰하시나요?</strong> 주문이 유지됩니다 <strong>저널/텔레그램(실제로 게시된 신호) → 터미널(M5 결정) → 스크리너(레이더 전용)</strong>. 스크리너 행은 15초마다 다시 계산되며 다음을 수행할 수 있습니다. <strong>몇 분 후에 그만둬</strong> — 점수가 떨어지거나, TF 합의가 깨지거나, M5 역전됩니다. 그것은 버그가 아닙니다. 레이더가 바로 그것이다. 그렇기 때문에 <strong>M5 ✓ READY</strong> 배지는 트리거가 지속된 후에만 나타납니다. <strong>2분</strong> 행으로, 항목/SL/TP 수준은 그 이후에만 기록됩니다. 터미널에 이미 이 행과 다른 신호가 표시되는 경우 <strong>터미널이 승리한다</strong>: 스크리너 번호로 주문하지 마세요. 게시된 후 목록에서 떠난 레벨은 운명과 함께 24시간 내역에 계속 기록되므로(SL / TP1 조회 / 변경되지 않음) 흔적 없이는 신호가 사라지지 않습니다. 숫자가 발명되지 않았습니다. 누락된 데이터는 다음과 같이 기록됩니다. <strong>—</strong> 이유와 함께.",

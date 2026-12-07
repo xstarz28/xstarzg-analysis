@@ -158,6 +158,8 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /* Istilah pendek yang keliru tanpa konteks (\"Instrument\" → alat musik,
    \"Age\" → usia manusia). Sumbernya diperjelas dulu; kunci kamus tetap aslinya. */
+const PASSTHROUGH = new Set(['💸 Funding & Carry']);
+
 const GLOSSARY = {
   'Instrument': 'Trading instrument',
   'Token': 'Crypto token',
@@ -246,6 +248,9 @@ async function translateTexts(texts, target) {
   const out = new Array(texts.length);
   const pending = [];
   texts.forEach((text, i) => {
+    /* Istilah pasar yang lazim tetap Inggris di semua bahasa; diterjemahkan
+       harfiah justru salah ("Funding & Carry" → "Finanzierung und Transport"). */
+    if (PASSTHROUGH.has(text)) { out[i] = text; return; }
     const source = GLOSSARY[text] || text;
     const key = CACHE_VERSION + target + '|' + source;
     if (Object.prototype.hasOwnProperty.call(CACHE, key) && placeholdersIntact(text, CACHE[key])) out[i] = CACHE[key];

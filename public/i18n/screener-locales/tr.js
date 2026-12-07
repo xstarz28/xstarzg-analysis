@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n} havuz kapıyı geçti • 28 sütunlu motor tarafından atılan {scored} • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "{n} tarandı • TF {tf} • {pass} geçti • anlık görüntü {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "{n} tarandı • {pass}, H1 kapısını geçti • {cand} gevşek aday • {ready}, M5 girişi için hazır • {failed} başarısız oldu • {ago}",
-  "💸 Funding & Carry": "💸 Finansman ve Taşıma",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼 Yatırımcı",
   "block.howtoTitle": "⚠️ Önce şunu okuyun: ayırıcı bir radardır, sinyal DEĞİL",
   "block.howtoHtml": "<strong>Bir soru: Hangisine güveniyorsun?</strong> Sipariş kalıyor <strong>günlük/Telegram (gerçekte yayınlanmış bir sinyal) → terminal (M5 kararı) → ayırıcı (yalnızca radar)</strong>. Bir eleme satırı her 15 saniyede bir yeniden hesaplanır ve <strong>dakikalar sonra ayrılmak</strong> — puan düşer, TF fikir birliği bozulur veya M5 tersine döner. Bu bir hata değil; radar budur. Bu yüzden <strong>M5 ✓ READY</strong> rozet yalnızca tetikleyici tutulduktan sonra görünür <strong>2 dakika</strong> arka arkaya ve giriş/SL/TP düzeyleri yalnızca bundan sonra yazılır. Terminal zaten bu satırdan farklı bir sinyal gösteriyorsa, <strong>terminal kazanır</strong>: Eleme numaralarından sipariş vermeyiniz. Yayınlanan ve daha sonra listeden ayrılan bir seviye, kaderiyle birlikte 24 saatlik geçmişe kayıtlı kalır (SL / TP1 isabeti / dokunulmaz), böylece hiçbir sinyal iz bırakmadan kaybolmaz. Hiçbir sayı icat edilmedi: eksik veriler şu şekilde yazılır: <strong>—</strong> nedeni ile.",

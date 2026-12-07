@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n} 个泳池通过了大门 • {scored} 由 28 柱引擎得分 • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "{n} 已扫描 • TF {tf} • {pass} 通过 • 快照 {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "{n} 已扫描 • {pass} 通过了 H1 门 • {cand} 个松散候选者 • {ready} 已准备好进入 M5 条目 • {failed} 失败 • {ago}",
-  "💸 Funding & Carry": "💸 融资与持有",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼 投资者",
   "block.howtoTitle": "⚠️ 首先阅读此内容：筛查仪是雷达，而不是信号",
   "block.howtoHtml": "<strong>一个问题：你相信哪一个？</strong> 订单保持不变 <strong>日志/电报（实际发布的信号）→ 终端（M5 决策）→ 筛选器（仅雷达）</strong>。每 15 秒重新计算一次筛选行，并且可以 <strong>几分钟后退出</strong> — 分数下降，TF 共识被打破，或 M5 逆转。这不是一个错误；而是一个错误。这就是雷达。这就是为什么 <strong>M5 ✓ READY</strong> 徽章仅在触发持续后出现 <strong>2分钟</strong> 连续，并且仅在此之后写入入口/SL/TP 级别。如果终端已显示与该行不同的信号， <strong>终端获胜</strong>：请勿通过筛选号码下订单。已发布然后离开列表的关卡及其命运会保留在 24 小时历史记录中（点击 SL / TP1 / 未受影响），因此不会有任何信号消失得无影无踪。没有发明数字：缺失的数据写为 <strong>—</strong> 与原因。",

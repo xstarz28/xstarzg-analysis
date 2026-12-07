@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n} 個泳池通過了大門 • {scored} 由 28 柱引擎得分 • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "{n} 已掃描 • TF {tf} • {pass} 透過 • 快照 {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "{n} 已掃描 • {pass} 通過了 H1 閘 • {cand} 個鬆散候選者 • {ready} 已準備好進入 M5 條目 • {failed} 失敗 • {ago}",
-  "💸 Funding & Carry": "💸 融資與持有",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼 投資者",
   "block.howtoTitle": "⚠️ 首先閱讀此內容：篩檢儀是雷達，而不是訊號",
   "block.howtoHtml": "<strong>一個問題：你相信哪一個？</strong> 訂單不變 <strong>日誌/電報（實際發布的訊號）→ 終端（M5 決策）→ 篩選器（僅雷達）</strong>。每 15 秒重新計算一次篩選行，並且可以 <strong>幾分鐘後退出</strong> — 分數下降，TF 共識被打破，或 M5 逆轉。這不是一個錯誤；而是一個錯誤。這就是雷達。這就是為什麼 <strong>M5 ✓ READY</strong> 徽章僅在觸發持續後出現 <strong>2分鐘</strong> 連續，並且僅在此之後寫入入口/SL/TP 等級。如果終端已顯示與該行不同的訊號， <strong>終端獲勝</strong>：請勿透過篩選號碼下訂單。已發布然後離開清單的關卡及其命運會保留在 24 小時歷史記錄中（點擊 SL / TP1 / 未受影響），因此不會有任何訊號消失得無影無蹤。沒有發明數字：缺少的資料寫為 <strong>—</strong> 與原因。",

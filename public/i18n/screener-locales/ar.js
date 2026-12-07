@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n} مسابح مرت بالبوابة • {scored} سجلها المحرك ذو 28 عمود • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "تم مسح {n} ضوئيًا • TF {tf} • تم تمرير {pass} • لقطة {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "تم مسح {n} ضوئيًا • اجتاز {pass} البوابة H1 • {cand} المرشحين السائبين • {ready} جاهز لإدخال M5 • {failed} فاشل • {ago}",
-  "💸 Funding & Carry": "💸 التمويل والحمل",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼 مستثمر",
   "block.howtoTitle": "⚠️ اقرأ هذا أولاً: جهاز الفحص رادار وليس إشارة",
   "block.howtoHtml": "<strong>سؤال واحد: أيهما تثق؟</strong> يبقى الأمر <strong>Journal/Telegram (إشارة تم نشرها فعليًا) ← المحطة الطرفية (قرار M5) ← فاحص (رادار فقط)</strong>. يتم إعادة حساب صف الغربلة كل 15 ثانية ويمكن ذلك <strong>ترك بعد دقائق</strong> — تنخفض النتيجة، أو ينكسر الإجماع TF، أو تنعكس M5. هذا ليس خطأ. هذا هو الرادار. ولهذا السبب <strong>M5 ✓ READY</strong> تظهر الشارة فقط بعد تعليق المشغل <strong>2 دقيقة</strong> على التوالي، ولا تتم كتابة مستويات الإدخال/SL/TP إلا بعد ذلك. إذا أظهرت المحطة بالفعل إشارة مختلفة من هذا الصف، <strong>المحطة تفوز</strong>: لا تضع طلبًا من أرقام الفرز. المستوى الذي تم نشره ثم ترك القائمة يبقى مسجلاً في سجل الـ 24 ساعة مع مصيره (اضغط SL / TP1 / دون تغيير)، لذلك لا تختفي أي إشارة دون أثر. لم يتم اختراع أي رقم: تتم كتابة البيانات المفقودة كـ <strong>—</strong> مع السبب.",

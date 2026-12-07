@@ -130,7 +130,7 @@ export default {
   "{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}": "{n} プールがゲートを通過しました • {scored} が 28 ピラー エンジンによって得点されました • {ago}",
   "{n} scanned • TF {tf} • {pass} passed • snapshot {at} UTC": "{n} がスキャンされました • TF {tf} • {pass} が合格しました • スナップショット {at} UTC",
   "{n} scanned • {pass} passed the H1 gate • {cand} loose candidates • {ready} ready for an M5 entry • {failed} failed • {ago}": "{n} がスキャンされました • {pass} が H1 ゲートを通過しました • {cand} の候補者が決まりません • {ready} M5 エントリーの準備完了 • {failed} が失敗しました • {ago}",
-  "💸 Funding & Carry": "💸 資金調達とキャリー",
+  "💸 Funding & Carry": "💸 Funding & Carry",
   "💼 Investor": "💼投資家",
   "block.howtoTitle": "⚠️ 最初にお読みください: スクリーナーはレーダーであり、信号ではありません",
   "block.howtoHtml": "<strong>1 つの質問: どちらを信頼しますか?</strong> 注文はそのまま <strong>ジャーナル/テレグラム (実際に発行された信号) → ターミナル (M5 の決定) → スクリーナー (レーダーのみ)</strong>。スクリーナー行は 15 秒ごとに再計算され、 <strong>数分後にドロップアウトする</strong> — スコアが低下するか、TF のコンセンサスが破られるか、または M5 が逆転します。それはバグではありません。それがレーダーというものです。だからこそ、 <strong>M5 ✓ READY</strong> バッジはトリガーが一定時間保持された後にのみ表示されます <strong>2分</strong> 連続して入力し、その後にのみエントリ/SL/TP レベルが書き込まれます。端末がすでにこの行とは異なる信号を示している場合、 <strong>端末が勝ちます</strong>: スクリーナー番号から注文しないでください。公開されてリストから外されたレベルは、その運命 (ヒット SL / TP1 / 未タッチ) とともに 24 時間履歴に記録されたままとなるため、信号が跡形もなく消えることはありません。数値が発明されることはありません。欠落しているデータは次のように書き込まれます。 <strong>—</strong> 理由付きで。",
