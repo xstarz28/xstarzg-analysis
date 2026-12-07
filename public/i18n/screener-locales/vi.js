@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "tín hiệu không còn cùng hướng",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY mất lúc {at} UTC ({why}) — mức {entry} đã hủy; chờ thiết lập mới.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY giữ được {min} phút — mức vào lệnh cố định tại {entry} và KHÔNG đổi mỗi chu kỳ. Cảnh báo/lệnh từ mức này còn hiệu lực cho đến khi bị hủy: M5 đảo chiều, giá phá stop, hoặc cổng từ chối 2 chu kỳ liên tiếp.",
+  "price broke the stop of the level that was shown": "giá đã phá stop của mức đã hiển thị",
+  "M5 direction flipped": "hướng M5 đã đảo",
+  "the gate rejected it for 2 consecutive cycles": "cổng từ chối 2 chu kỳ liên tiếp",
+  "the score fell for 2 consecutive cycles": "điểm giảm 2 chu kỳ liên tiếp",
   " (not computed this cycle).": " (không tính chu kỳ này).",
   " ({min} min ago)": " ({min} phút trước)",
   " markets closed (skipped)": " thị trường đóng cửa (bỏ qua)",

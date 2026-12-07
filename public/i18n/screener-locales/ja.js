@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "トリガーの方向が揃わなくなりました",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY は {at} UTC に失効（{why}）— レベル {entry} は取り消されました。新しいセットアップを待ってください。",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY を {min} 分間維持 — エントリー価格は {entry} に固定され、サイクルごとに変わりません。この価格からのアラーム/注文は取り消されるまで有効です：M5 の方向転換、価格がストップを割る、またはゲートが 2 サイクル連続で拒否した場合。",
+  "price broke the stop of the level that was shown": "表示された価格のストップを価格が割りました",
+  "M5 direction flipped": "M5 の方向が反転しました",
+  "the gate rejected it for 2 consecutive cycles": "ゲートが 2 サイクル連続で拒否しました",
+  "the score fell for 2 consecutive cycles": "スコアが 2 サイクル連続で低下しました",
   " (not computed this cycle).": " (このサイクルでは計算されません)。",
   " ({min} min ago)": " ({min}分前)",
   " markets closed (skipped)": " 市場は閉鎖されました（スキップされました）",

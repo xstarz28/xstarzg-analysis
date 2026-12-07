@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "направление триггера больше не совпадает",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY снят в {at} UTC ({why}) — уровень {entry} отменён; ждите новую формацию.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY держится {min} мин — уровень входа зафиксирован на {entry} и не меняется каждый цикл. Алерт/ордер от этого уровня действует до отмены: разворот M5, пробой стопа ценой или отказ гейта 2 цикла подряд.",
+  "price broke the stop of the level that was shown": "цена пробила стоп показанного уровня",
+  "M5 direction flipped": "направление M5 развернулось",
+  "the gate rejected it for 2 consecutive cycles": "гейт отказал 2 цикла подряд",
+  "the score fell for 2 consecutive cycles": "оценка падала 2 цикла подряд",
   " (not computed this cycle).": " (не вычисляется в этом цикле).",
   " ({min} min ago)": " ({min} мин. назад)",
   " markets closed (skipped)": " рынки закрыты (пропускаются)",

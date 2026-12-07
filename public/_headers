@@ -31,6 +31,9 @@
 /investor/investor.js
   Cache-Control: no-cache, must-revalidate
 
+/investor/investor-i18n.js
+  Cache-Control: no-cache, must-revalidate
+
 /funding/index.html
   Cache-Control: no-cache, must-revalidate
 

@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "o gatilho não está mais alinhado",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY perdido às {at} UTC ({why}) — nível {entry} cancelado; aguarde um novo setup.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY mantido por {min} min — o nível de entrada está congelado em {entry} e NÃO muda a cada ciclo. O alarme/ordem deste nível vale até ser cancelado: o M5 vira, o preço rompe o stop ou o gate rejeita por 2 ciclos seguidos.",
+  "price broke the stop of the level that was shown": "o preço rompeu o stop do nível mostrado",
+  "M5 direction flipped": "a direção do M5 virou",
+  "the gate rejected it for 2 consecutive cycles": "o gate rejeitou por 2 ciclos seguidos",
+  "the score fell for 2 consecutive cycles": "a pontuação caiu por 2 ciclos seguidos",
   " (not computed this cycle).": " (não computado neste ciclo).",
   " ({min} min ago)": " ({min} minutos atrás)",
   " markets closed (skipped)": " mercados fechados (ignorados)",

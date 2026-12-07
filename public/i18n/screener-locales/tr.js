@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "tetik artık aynı yönde değil",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY {at} UTC itibarıyla düştü ({why}) — {entry} seviyesi iptal edildi; yeni kurulum bekleyin.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY {min} dk korundu — giriş seviyesi {entry} olarak sabitlendi ve her döngüde DEĞİŞMEZ. Bu seviyeden alarm/emir iptal edilene kadar geçerlidir: M5 yönü döner, fiyat stopu kırar veya kapı 2 döngü üst üste reddeder.",
+  "price broke the stop of the level that was shown": "fiyat gösterilen seviyenin stopunu kırdı",
+  "M5 direction flipped": "M5 yönü döndü",
+  "the gate rejected it for 2 consecutive cycles": "kapı 2 döngü üst üste reddetti",
+  "the score fell for 2 consecutive cycles": "puan 2 döngü üst üste düştü",
   " (not computed this cycle).": " (bu döngü hesaplanmamıştır).",
   " ({min} min ago)": " ({min} dakika önce)",
   " markets closed (skipped)": " piyasalar kapatıldı (atlandı)",

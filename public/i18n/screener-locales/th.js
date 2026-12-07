@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "สัญญาณไม่สอดคล้องทิศทางเดิมแล้ว",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY หลุดเมื่อ {at} UTC ({why}) — ยกเลิกระดับ {entry} แล้ว รอรูปแบบใหม่",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY คงอยู่ {min} นาที — ระดับเข้าคงที่ที่ {entry} และไม่เปลี่ยนทุกวงรอบ การแจ้งเตือน/คำสั่งจากระดับนี้ใช้ได้จนกว่าจะถูกยกเลิก: M5 กลับทิศ ราคาทะลุ stop หรือเกตปฏิเสธ 2 วงรอบติดกัน",
+  "price broke the stop of the level that was shown": "ราคาทะลุ stop ของระดับที่แสดง",
+  "M5 direction flipped": "ทิศทาง M5 กลับตัว",
+  "the gate rejected it for 2 consecutive cycles": "เกตปฏิเสธ 2 วงรอบติดกัน",
+  "the score fell for 2 consecutive cycles": "คะแนนลดลง 2 วงรอบติดกัน",
   " (not computed this cycle).": " (ไม่ได้คำนวณรอบนี้)",
   " ({min} min ago)": " ({min} นาทีที่แล้ว)",
   " markets closed (skipped)": " ตลาดปิด (ข้าม)",

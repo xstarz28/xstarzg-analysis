@@ -169,6 +169,14 @@ const CFG = {
      trigger searah bertahan 2 menit. Tanpa ini, READY bisa muncul satu siklus
      (15 detik) lalu hilang — trader sempat entry di sinyal yang sudah gugur. */
   readyConfirmMs: 120000,
+  /* Pelepasan READY memakai histeresis, bukan pembatalan seketika. Dulu satu
+     siklus 15 detik yang skornya turun sedikit langsung mencabut READY dan level
+     entry, lalu muncul lagi beberapa detik kemudian — terasa seperti sinyal
+     palsu. Sekarang READY hanya dilepas kalau benar-benar rusak: arah M5
+     berbalik, harga menembus SL level yang tayang, atau gate/skor bertahan
+     buruk selama 2 siklus. */
+  releaseScore: 54,         // di bawah ini selama releaseBadCycles -> READY dilepas
+  releaseBadCycles: 2,
   dexPerCycle: 4,           // pool yang dianalisis penuh per siklus (rotasi)
   dexNets: ['solana', 'base', 'bsc'],
   dexGate: { minLiquidityUsd: 50000, minVolume24hUsd: 100000, minAgeHours: 24, minBuySellRatio: 0.85 },
@@ -196,6 +204,7 @@ const state = {
   catalogError: false,
   publicTeaser: false,
   m5ReadySince: new Map(),   // symbol -> waktu pertama trigger M5 searah (untuk kematangan)
+  m5Latch: new Map(),        // symbol -> READY yang sudah tayang (level dibekukan)
   m5Lost: new Map(),         // symbol -> jejak READY yang gugur (level dibatalkan)
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
@@ -530,38 +539,78 @@ function enrichTriggers(rows) {
       const vetoes = m5.direction === 'SHORT'
         ? ((m5.gating && m5.gating.vetoShort) || [])
         : ((m5.gating && m5.gating.vetoLong) || []);
+      const levelsNow = m5.levels
+        ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null }
+        : null;
+      const lastClose = Number(candles && candles.length ? candles[candles.length - 1].close : NaN);
       const readyNow = m5.direction === row.direction && m5.signalEligible === true &&
         vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
+
       let readySince = state.m5ReadySince.get(row.symbol) || 0;
-      if (!readyNow) {
-        /* Simpan jejak READY yang gugur: pedagang harus tahu level yang tadi
-           tayang DIBATALKAN, bukan sekadar melihat baris berubah jadi WAIT
-           tanpa penjelasan (dulu terasa seperti sinyal palsu). */
-        if (readySince) {
-          state.m5Lost.set(row.symbol, {
-            at: Date.now(),
-            dir: row.direction,
-            score: m5.confluenceScore,
-            levels: m5.levels ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null } : null
-          });
-        }
-        state.m5ReadySince.delete(row.symbol);
-        readySince = 0;
-      } else if (!readySince) {
+      let latch = state.m5Latch.get(row.symbol) || null;
+
+      if (readyNow && !readySince) {
         readySince = Date.now();
         state.m5ReadySince.set(row.symbol, readySince);
       }
       const stableMs = readyNow && readySince ? Date.now() - readySince : 0;
+      const matured = stableMs >= CFG.readyConfirmMs;
+
+      if (readyNow) {
+        if (latch) {
+          latch.bad = 0;
+        } else if (matured) {
+          /* READY pertama: level dibekukan di sini dan TIDAK ikut berubah tiap
+             siklus. Satu level, satu alarm — bukan level baru tiap 15 detik. */
+          latch = { since: Date.now(), dir: row.direction, score: m5.confluenceScore, levels: levelsNow, bad: 0 };
+          state.m5Latch.set(row.symbol, latch);
+        }
+      } else if (latch) {
+        let why = '';
+        if (m5.direction !== latch.dir) {
+          why = 'dir';
+        } else if (latch.levels && isFinite(latch.levels.sl) && isFinite(lastClose)) {
+          const sl = latch.levels.sl;
+          if (latch.dir === 'LONG' ? lastClose < sl : lastClose > sl) why = 'sl';
+        }
+        if (!why && (vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
+          latch.bad = (latch.bad || 0) + 1;
+          if (latch.bad >= CFG.releaseBadCycles) why = vetoes.length ? 'veto' : 'score';
+        } else if (!why) {
+          latch.bad = 0;
+        }
+        if (why) {
+          /* READY dilepas hanya dengan sebab yang bisa ditunjuk, dan sebabnya
+             ikut disimpan supaya kolom rencana menyebut alasan pembatalan. */
+          state.m5Lost.set(row.symbol, {
+            at: Date.now(),
+            dir: latch.dir,
+            score: latch.score,
+            levels: latch.levels,
+            reason: why
+          });
+          state.m5Latch.delete(row.symbol);
+          state.m5ReadySince.delete(row.symbol);
+          latch = null;
+          readySince = 0;
+        }
+      } else {
+        state.m5ReadySince.delete(row.symbol);
+        readySince = 0;
+      }
+
       row.m5 = {
         score: m5.confluenceScore,
         direction: m5.direction,
         eligible: m5.signalEligible === true,
-        levels: m5.levels ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null } : null,
+        levels: latch ? latch.levels : levelsNow,
         readyNow,
         readySince,
         stableMs,
-        /* ready = trigger searah DAN sudah bertahan readyConfirmMs. */
-        ready: readyNow && stableMs >= CFG.readyConfirmMs
+        heldMs: latch ? Date.now() - latch.since : 0,
+        /* ready = trigger searah bertahan readyConfirmMs, lalu DITAHAN sampai
+           batal secara sah (arah berbalik / SL tembus / rusak 2 siklus). */
+        ready: !!latch
       };
     }).catch(() => { row.m5 = null; });
   });
@@ -854,9 +903,11 @@ function tfCell(row) {
       : (row.m5.readyNow
         ? tf('M5 searah {sec} dtk — tunggu 2 mnt', 'M5 aligned {sec}s — hold for 2 min', { sec: waited })
         : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
+    const heldMin = Math.max(1, Math.round((row.m5.heldMs || 0) / 60000));
     trig.title = row.m5.ready
-      ? tx('Trigger M5 searah dengan setup dan lolos gate — entry limit boleh dipasang di kolom rencana.',
-        'The M5 trigger is aligned with the setup and passed the gate — you may place the limit entry shown in the plan column.')
+      ? tf('READY bertahan {min} mnt — level entry dibekukan di {entry} dan TIDAK berubah tiap siklus. Alarm/order dari level ini berlaku sampai batal: arah M5 berbalik, harga menembus SL, atau gate menolak 2 siklus berturut-turut.',
+        'READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.',
+        { min: heldMin, entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
       : (row.m5.readyNow
         ? tf('Trigger M5 sudah searah tetapi belum matang (baru {sec} dtk, syarat 2 menit). Level entry belum ditulis dan order belum boleh dipasang — sinyal yang berubah beberapa menit kemudian lebih berbahaya daripada sinyal yang telat.',
           'The M5 trigger is aligned but not mature yet ({sec}s, requires 2 minutes). No entry level is printed and no order should be placed — a signal that dies minutes later is worse than a late one.', { sec: waited })
@@ -903,6 +954,16 @@ function markSeen(row) {
    sehingga pembaca tidak pernah tahu apakah harus memasang limit, atau justru
    tidak boleh memasang order sama sekali. Sekarang dua keadaan itu ditulis
    sebagai perintah yang berbeda dan tidak bisa tertukar. */
+/* Sebab pembatalan READY, ditulis apa adanya. Tanpa ini kolom rencana hanya
+   bilang "READY gugur" dan pembaca menebak-nebak apa yang berubah. */
+function lostReasonText(reason) {
+  if (reason === 'sl') return tx('harga menembus SL level yang tayang', 'price broke the stop of the level that was shown');
+  if (reason === 'dir') return tx('arah M5 berbalik', 'M5 direction flipped');
+  if (reason === 'veto') return tx('gate menolak 2 siklus berturut-turut', 'the gate rejected it for 2 consecutive cycles');
+  if (reason === 'score') return tx('skor jatuh 2 siklus berturut-turut', 'the score fell for 2 consecutive cycles');
+  return tx('trigger tidak lagi searah', 'the trigger is no longer aligned');
+}
+
 function planCell(row) {
   const td = document.createElement('td');
   td.className = 'plan';
@@ -980,9 +1041,9 @@ function planCell(row) {
       const note = document.createElement('span');
       note.className = 'sub';
       note.style.color = '#fbbf24';
-      note.textContent = tf('M5 READY gugur {at} UTC — level {entry} dibatalkan; tunggu setup baru.',
-        'M5 READY lost at {at} UTC — level {entry} cancelled; wait for a new setup.',
-        { at: wibTime(lost.at), entry: fmtPrice(lost.levels && lost.levels.entry) });
+      note.textContent = tf('M5 READY gugur {at} UTC ({why}) — level {entry} dibatalkan; tunggu setup baru.',
+        'M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.',
+        { at: wibTime(lost.at), entry: fmtPrice(lost.levels && lost.levels.entry), why: lostReasonText(lost.reason) });
       td.appendChild(note);
     }
   }

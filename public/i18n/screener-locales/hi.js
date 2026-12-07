@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "ट्रिगर अब एक दिशा में नहीं है",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY {at} UTC पर गया ({why}) — स्तर {entry} रद्द; नए सेटअप की प्रतीक्षा करें।",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY {min} मिनट से बना हुआ — एंट्री स्तर {entry} पर स्थिर है और हर चक्र में नहीं बदलता। इस स्तर से अलार्म/ऑर्डर रद्द होने तक लागू रहता है: M5 दिशा बदले, कीमत स्टॉप तोड़ दे, या गेट लगातार 2 चक्र अस्वीकार करे।",
+  "price broke the stop of the level that was shown": "कीमत ने दिखाए गए स्तर का स्टॉप तोड़ दिया",
+  "M5 direction flipped": "M5 दिशा बदल गई",
+  "the gate rejected it for 2 consecutive cycles": "गेट ने लगातार 2 चक्र अस्वीकार किया",
+  "the score fell for 2 consecutive cycles": "स्कोर लगातार 2 चक्र गिरा",
   " (not computed this cycle).": " (इस चक्र की गणना नहीं की गई)।",
   " ({min} min ago)": " ({min} मिनट पहले)",
   " markets closed (skipped)": " बाज़ार बंद (छोड़ दिए गए)",

@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "isyarat tidak lagi sehaluan",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY gugur pada {at} UTC ({why}) — tahap {entry} dibatalkan; tunggu persediaan baharu.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY bertahan {min} min — tahap masuk dibekukan pada {entry} dan TIDAK berubah setiap kitaran. Penggera/order dari tahap ini kekal sehingga dibatalkan: M5 berbalik arah, harga menembusi stop, atau get menolak 2 kitaran berturut-turut.",
+  "price broke the stop of the level that was shown": "harga menembusi stop tahap yang dipaparkan",
+  "M5 direction flipped": "arah M5 berbalik",
+  "the gate rejected it for 2 consecutive cycles": "get menolak 2 kitaran berturut-turut",
+  "the score fell for 2 consecutive cycles": "skor jatuh 2 kitaran berturut-turut",
   " (not computed this cycle).": " (tidak dikira kitaran ini).",
   " ({min} min ago)": " ({min} min yang lalu)",
   " markets closed (skipped)": " pasaran ditutup (dilangkau)",

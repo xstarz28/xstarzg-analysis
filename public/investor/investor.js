@@ -5,16 +5,13 @@
   var CACHE_KEY = 'xstarzg_investor_snapshot_v3';
   var CACHE_TTL = 30 * 60 * 1000;
 
-  function lang() {
-    try {
-      var v = localStorage.getItem('xstarzg_lang');
-      if (v === 'id' || v === 'en') return v;
-    } catch (e) {}
-    var nav = (navigator.language || 'en').toLowerCase();
-    return nav.indexOf('id') === 0 ? 'id' : 'en';
-  }
-  var L = lang();
-  function tx(id, en) { return L === 'id' ? id : en; }
+  /* Bahasa halaman berasal dari SATU tempat: /investor/investor-i18n.js
+     (20 bahasa; dipilih dari pengaturan terminal atau bahasa sistem). Dulu
+     halaman ini hanya mengenal id/en sementara label statis di HTML selalu
+     Indonesia — itu sebabnya judul Indonesia bercampur paragraf Inggris. */
+  var INV = window.XSINV || null;
+  var L = INV ? INV.lang() : 'en';
+  function tx(id, en) { return L === 'id' ? id : (INV ? INV.translate(en) : en); }
   /* Server mengirim alasan dalam bahasa Indonesia (mis. "ETF/indeks tidak
      melaporkan laporan keuangan perusahaan…"). Dulu teks itu ditampilkan apa
      adanya di UI berbahasa Inggris sehingga halaman tercampur Indonesia–Inggris.
@@ -33,7 +30,7 @@
     if (!reason) return '';
     var s = String(reason);
     for (var i = 0; i < REASON_MAP.length; i++) {
-      if (REASON_MAP[i][0].test(s)) return L === 'id' ? REASON_MAP[i][1] : REASON_MAP[i][2];
+      if (REASON_MAP[i][0].test(s)) return L === 'id' ? REASON_MAP[i][1] : (INV ? INV.translate(REASON_MAP[i][2]) : REASON_MAP[i][2]);
     }
     return s;
   }

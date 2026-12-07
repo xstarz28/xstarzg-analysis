@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "لم يعد اتجاه الإشارة متوافقًا",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "انتهت صلاحية M5 READY عند {at} UTC ({why}) — أُلغي المستوى {entry}؛ انتظر إعدادًا جديدًا.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY مثبت منذ {min} دقيقة — سعر الدخول مثبت عند {entry} ولا يتغير كل دورة. يبقى التنبيه/الأمر من هذا السعر حتى يُلغى: انعكاس اتجاه M5، أو كسر السعر للوقف، أو رفض البوابة دورتين متتاليتين.",
+  "price broke the stop of the level that was shown": "كسر السعر وقف المستوى المعروض",
+  "M5 direction flipped": "انعكس اتجاه M5",
+  "the gate rejected it for 2 consecutive cycles": "رفضت البوابة دورتين متتاليتين",
+  "the score fell for 2 consecutive cycles": "هبطت النتيجة دورتين متتاليتين",
   " (not computed this cycle).": " (لم يتم حساب هذه الدورة).",
   " ({min} min ago)": " (منذ {min} دقيقة)",
   " markets closed (skipped)": " الأسواق مغلقة (تخطي)",

@@ -87,46 +87,46 @@
     <div class="brand">
       <img src="/assets/favicon.svg" alt="XStarZG" />
       <div>
-        <h1>Investor Workspace</h1>
-        <p id="subtitle">Alokasi &amp; rotasi aset jangka panjang — bukan sinyal intraday.</p>
+        <h1 data-i18n="Investor Workspace">Investor Workspace</h1>
+        <p id="subtitle" data-i18n="Long-horizon allocation &amp; rotation — not intraday signals.">Alokasi &amp; rotasi aset jangka panjang — bukan sinyal intraday.</p>
       </div>
     </div>
-    <a class="cta ghost" href="/?mode=trader" id="ctaTraderTerminal">← Kembali ke terminal trader</a>
-    <a class="cta" href="/?mode=investor" id="ctaSpotTerminal">Buka terminal spot investor ↗</a>
+    <a class="cta ghost" href="/?mode=trader" id="ctaTraderTerminal" data-i18n="← Back to the trader terminal">← Kembali ke terminal trader</a>
+    <a class="cta" href="/?mode=investor" id="ctaSpotTerminal" data-i18n="Open the investor spot terminal ↗">Buka terminal spot investor ↗</a>
   </header>
 
   <div class="statusbar">
     <span class="pill" id="pillCoverage">Cakupan: <b>—</b></span>
     <span class="pill" id="pillUpdated">Snapshot: <b>—</b></span>
-    <span class="pill" id="pillSource">Sumber: candle harian (bursa &amp; Yahoo)</span>
-    <span class="pill"><a href="/instrument/">Screener trader</a></span>
+    <span class="pill" id="pillSource" data-i18n="Source: daily candles (exchange &amp; Yahoo)">Sumber: candle harian (bursa &amp; Yahoo)</span>
+    <span class="pill"><a href="/instrument/" data-i18n="Trader screener">Screener trader</a></span>
   </div>
 
   <div class="tabs" role="tablist">
-    <button class="tab active" data-view="catalog" role="tab">Katalog</button>
-    <button class="tab" data-view="rotation" role="tab">Rotasi</button>
-    <button class="tab" data-view="allocation" role="tab">Alokasi</button>
+    <button class="tab active" data-view="catalog" role="tab" data-i18n="Catalog">Katalog</button>
+    <button class="tab" data-view="rotation" role="tab" data-i18n="Rotation">Rotasi</button>
+    <button class="tab" data-view="allocation" role="tab" data-i18n="Allocation">Alokasi</button>
   </div>
 
   <section class="card" id="viewCatalog">
     <div class="card-head">
-      <h2>Katalog Investor <small id="catalogCount" style="font-weight:400;color:var(--muted);font-size:11.5px;"></small></h2>
-      <span class="meta" id="catalogMeta">Metrik: tren SMA50/200, momentum 12-1, volatilitas, drawdown, RSI</span>
+      <h2><span data-i18n="Investor Catalog">Katalog Investor</span> <small id="catalogCount" style="font-weight:400;color:var(--muted);font-size:11.5px;"></small></h2>
+      <span class="meta" id="catalogMeta" data-i18n="Metrics: SMA50/200 trend, 12-1 momentum, volatility, drawdown, RSI">Metrik: tren SMA50/200, momentum 12-1, volatilitas, drawdown, RSI</span>
     </div>
     <div class="chips" id="groupChips"></div>
     <div style="overflow-x:auto;">
       <table id="catalogTable">
         <thead>
           <tr>
-            <th data-sort="symbol">Instrumen</th>
-            <th>Grafik</th>
-            <th data-sort="price">Harga</th>
-            <th data-sort="chg1m">1 Bln</th>
-            <th data-sort="chg1y">1 Thn</th>
-            <th data-sort="trend">Tren</th>
-            <th data-sort="vol">Vol (20d)</th>
-            <th data-sort="maxDD">Max DD</th>
-            <th data-sort="score">Skor</th>
+            <th data-sort="symbol" data-i18n="Instrument">Instrumen</th>
+            <th data-i18n="Chart">Grafik</th>
+            <th data-sort="price" data-i18n="Price">Harga</th>
+            <th data-sort="chg1m" data-i18n="1M">1 Bln</th>
+            <th data-sort="chg1y" data-i18n="1Y">1 Thn</th>
+            <th data-sort="trend" data-i18n="Trend">Tren</th>
+            <th data-sort="vol" data-i18n="Vol (20d)">Vol (20d)</th>
+            <th data-sort="maxDD" data-i18n="Max DD">Max DD</th>
+            <th data-sort="score" data-i18n="Score">Skor</th>
             <th>P/E</th>
             <th>P/B</th>
             <th>Div</th>
@@ -136,52 +136,59 @@
       </table>
     </div>
     <div class="note" id="catalogNote"></div>
-    <div class="note">Kolom P/E, P/B, dan Dividen hanya terisi untuk emiten yang melaporkan laporan keuangan ke SEC (mis. KO, PG, JNJ). ETF, indeks, obligasi, emas, dan kripto tidak punya laporan perusahaan — sel tetap "—" dan tidak diisi angka karangan.</div>
+    <div class="note" data-i18n="P/E, P/B and Dividend columns are only filled for issuers that file financial statements with the SEC (e.g. KO, PG, JNJ). ETFs, indexes, bonds, gold and crypto have no company filings — those cells stay “—” and are not filled with invented numbers.">Kolom P/E, P/B, dan Dividen hanya terisi untuk emiten yang melaporkan laporan keuangan ke SEC (mis. KO, PG, JNJ). ETF, indeks, obligasi, emas, dan kripto tidak punya laporan perusahaan — sel tetap "—" dan tidak diisi angka karangan.</div>
   </section>
 
   <section class="card" id="viewRotation" hidden>
     <div class="card-head">
-      <h2>Rotasi Sektor &amp; Kelas Aset</h2>
-      <span class="meta">Rata-rata skor per kelompok; hanya kelompok dengan data nyata</span>
+      <h2 data-i18n="Sector &amp; Asset-Class Rotation">Rotasi Sektor &amp; Kelas Aset</h2>
+      <span class="meta" data-i18n="Average score per group; only groups with real data">Rata-rata skor per kelompok; hanya kelompok dengan data nyata</span>
     </div>
     <div class="grid" id="rotationGrid"></div>
-    <div class="note">Skor kelompok = rata-rata skor instrumen yang datanya tersedia. Ini alat bantu rotasi jangka menengah, bukan rekomendasi beli.</div>
+    <div class="note" data-i18n="Group score = the average score of instruments with available data. This is a medium-term rotation aid, not a buy recommendation.">Skor kelompok = rata-rata skor instrumen yang datanya tersedia. Ini alat bantu rotasi jangka menengah, bukan rekomendasi beli.</div>
   </section>
 
   <section class="card" id="viewAllocation" hidden>
     <div class="card-head">
-      <h2>Perencana Alokasi</h2>
-      <span class="meta">Bobot kelompok menurut profil risiko, dipilih dari skor tertinggi tiap kelompok</span>
+      <h2 data-i18n="Allocation Planner">Perencana Alokasi</h2>
+      <span class="meta" data-i18n="Group weights by risk profile, picked from the highest score in each group">Bobot kelompok menurut profil risiko, dipilih dari skor tertinggi tiap kelompok</span>
     </div>
     <div class="controls">
-      <label class="field">Modal (USD)
+      <label class="field"><span data-i18n="Capital (USD)">Modal (USD)</span>
         <input id="capital" type="number" min="0" step="100" value="10000" />
       </label>
-      <label class="field">Profil risiko
+      <label class="field"><span data-i18n="Risk profile">Profil risiko</span>
         <select id="profile">
-          <option value="conservative">Konservatif</option>
-          <option value="balanced" selected>Seimbang</option>
-          <option value="aggressive">Agresif</option>
+          <option value="conservative" data-i18n="Conservative">Konservatif</option>
+          <option value="balanced" selected data-i18n="Balanced">Seimbang</option>
+          <option value="aggressive" data-i18n="Aggressive">Agresif</option>
         </select>
       </label>
-      <button class="tab" id="recalc" type="button" style="padding:9px 16px;">Hitung alokasi</button>
+      <button class="tab" id="recalc" type="button" style="padding:9px 16px;" data-i18n="Calculate allocation">Hitung alokasi</button>
     </div>
     <div style="overflow-x:auto;">
       <table id="allocTable">
         <thead>
-          <tr><th>Instrumen</th><th>Kelompok</th><th>Bobot</th><th>Nilai (USD)</th><th>Harga</th><th>Skor</th></tr>
+          <tr><th data-i18n="Instrument">Instrumen</th><th data-i18n="Group">Kelompok</th><th data-i18n="Weight">Bobot</th><th data-i18n="Value (USD)">Nilai (USD)</th><th data-i18n="Price">Harga</th><th data-i18n="Score">Skor</th></tr>
         </thead>
         <tbody></tbody>
       </table>
     </div>
-    <div class="note">Bobot dihitung dari keranjang tetap per profil, lalu dipecah ke instrumen dengan skor tertinggi di kelompok itu. Ini bukan nasihat investasi; verifikasi sendiri sebelum bertransaksi.</div>
+    <div class="note" data-i18n="Weights come from a fixed basket per profile, then split across the highest-scoring instruments in that group. This is not investment advice; verify before trading.">Bobot dihitung dari keranjang tetap per profil, lalu dipecah ke instrumen dengan skor tertinggi di kelompok itu. Ini bukan nasihat investasi; verifikasi sendiri sebelum bertransaksi.</div>
   </section>
 
   <section class="card" id="viewMissing" hidden>
-    <div class="card-head"><h2>Data tidak tersedia</h2></div>
+    <div class="card-head"><h2 data-i18n="Data unavailable">Data tidak tersedia</h2></div>
     <div class="note" id="missingBody"></div>
   </section>
 </div>
-<script src="/investor/investor.js?v=808cfda567"></script>
+<script src="/investor/investor-i18n.js?v=1"></script>
+<script>
+if (window.XSINV) {
+  window.XSINV.boot();
+  document.title = window.XSINV.translate('Investor Workspace') + ' — XStarZG';
+}
+</script>
+<script src="/investor/investor.js?v=0e572f5d81"></script>
 </body>
 </html>

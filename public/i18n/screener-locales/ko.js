@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "트리거 방향이 더 이상 일치하지 않습니다",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY가 {at} UTC에 무효화됨({why}) — {entry} 레벨이 취소되었습니다. 새 셋업을 기다리세요.",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY가 {min}분 유지됨 — 진입 가격은 {entry}에 고정되며 사이클마다 바뀌지 않습니다. 이 가격의 알람/주문은 취소될 때까지 유효합니다: M5 방향 반전, 가격이 손절을 이탈, 또는 게이트가 2사이클 연속 거부.",
+  "price broke the stop of the level that was shown": "가격이 표시된 가격의 손절을 이탈했습니다",
+  "M5 direction flipped": "M5 방향이 반전되었습니다",
+  "the gate rejected it for 2 consecutive cycles": "게이트가 2사이클 연속 거부했습니다",
+  "the score fell for 2 consecutive cycles": "점수가 2사이클 연속 하락했습니다",
   " (not computed this cycle).": " (이 사이클은 계산되지 않음)",
   " ({min} min ago)": " ({min}분 전)",
   " markets closed (skipped)": " 시장 폐쇄(건너뛰기)",

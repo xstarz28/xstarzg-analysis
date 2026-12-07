@@ -2,6 +2,13 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "the trigger is no longer aligned": "觸發方向已不再一致",
+  "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY 於 {at} UTC 失效（{why}）—— 價位 {entry} 已取消；等待新的形態。",
+  "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY 已維持 {min} 分鐘 — 進場價位凍結在 {entry}，不會每個週期改變。來自該價位的警報/訂單持續有效，直到被取消：M5 方向反轉、價格突破停損，或閘門連續 2 個週期拒絕。",
+  "price broke the stop of the level that was shown": "價格突破了所示價位的停損",
+  "M5 direction flipped": "M5 方向反轉",
+  "the gate rejected it for 2 consecutive cycles": "閘門連續 2 個週期拒絕",
+  "the score fell for 2 consecutive cycles": "評分連續 2 個週期下降",
   " (not computed this cycle).": " （本週期未計算）。",
   " ({min} min ago)": " （{min} 分鐘前）",
   " markets closed (skipped)": " 市場休市（跳過）",
