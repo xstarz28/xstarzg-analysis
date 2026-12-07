@@ -15,6 +15,28 @@
   }
   var L = lang();
   function tx(id, en) { return L === 'id' ? id : en; }
+  /* Server mengirim alasan dalam bahasa Indonesia (mis. "ETF/indeks tidak
+     melaporkan laporan keuangan perusahaan…"). Dulu teks itu ditampilkan apa
+     adanya di UI berbahasa Inggris sehingga halaman tercampur Indonesia–Inggris.
+     Sekarang setiap alasan yang dikenal diterjemahkan ke bahasa antarmuka; alasan
+     tak dikenal ditampilkan apa adanya (tanpa mengarang). */
+  var REASON_MAP = [
+    [/ETF\/indeks/i, 'ETF/indeks tidak melaporkan laporan keuangan perusahaan, jadi valuasi tidak dihitung.', 'ETFs and indexes do not file company financials, so valuation is not computed.'],
+    [/histori bursa & Yahoo/i, 'Histori bursa & Yahoo tidak tersedia untuk instrumen ini.', 'Exchange and Yahoo history is unavailable for this instrument.'],
+    [/Yahoo tidak mengembalikan histori/i, 'Yahoo tidak mengembalikan histori.', 'Yahoo returned no history.'],
+    [/sumber data tidak didefinisikan/i, 'Sumber data tidak didefinisikan.', 'Data source is not defined.'],
+    [/kurang dari 60 candle/i, 'Histori kurang dari 60 candle.', 'History is under 60 candles.'],
+    [/tidak ada laporan SEC/i, 'Tidak ada laporan SEC.', 'No SEC filing.'],
+    [/menunggu laporan SEC/i, 'Menunggu laporan SEC.', 'Waiting for SEC filing.']
+  ];
+  function reasonText(reason) {
+    if (!reason) return '';
+    var s = String(reason);
+    for (var i = 0; i < REASON_MAP.length; i++) {
+      if (REASON_MAP[i][0].test(s)) return L === 'id' ? REASON_MAP[i][1] : REASON_MAP[i][2];
+    }
+    return s;
+  }
 
   var GROUP_LABEL = {
     CORE: tx('Inti Pasar', 'Core Market'),
@@ -79,7 +101,7 @@
   function fundCell(r, key, suffix) {
     var f = fundOf(r);
     if (!f || !f.available || f[key] == null || !isFinite(f[key])) {
-      var why = f && f.reason ? f.reason : tx('menunggu laporan SEC', 'waiting for SEC filing');
+      var why = f && f.reason ? reasonText(f.reason) : tx('menunggu laporan SEC', 'waiting for SEC filing');
       return '<td title="' + String(why).replace(/"/g, '&quot;') + '">—</td>';
     }
     return '<td>' + Number(f[key]).toFixed(1) + (suffix || '') + '</td>';
@@ -103,7 +125,7 @@
           if (!j) return;
           state.fund[r.symbol] = j.available && j.metrics
             ? { available: true, per: j.metrics.per, pb: j.metrics.pb, divYield: j.metrics.divYield, reason: null }
-            : { available: false, reason: j.reason || tx('tidak ada laporan SEC', 'no SEC filing') };
+            : { available: false, reason: reasonText(j.reason) || tx('tidak ada laporan SEC', 'no SEC filing') };
           writeFundCache();
           renderCatalog();
         })
@@ -136,7 +158,7 @@
     var at = d.updatedAt ? new Date(d.updatedAt) : null;
     el('pillUpdated').innerHTML = tx('Snapshot', 'Snapshot') + ' (UTC): <b>' + (at ? at.toLocaleString('en-GB', { timeZone: 'UTC', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC' : '—') + '</b>';
     el('missingBody').innerHTML = (d.failed && d.failed.length)
-      ? d.failed.map(function (f) { return '<div><b>' + f.symbol + '</b> — ' + f.reason + '</div>'; }).join('')
+      ? d.failed.map(function (f) { return '<div><b>' + f.symbol + '</b> — ' + reasonText(f.reason) + '</div>'; }).join('')
       : tx('Semua instrumen berhasil dihitung.', 'All instruments were computed.');
     el('viewMissing').hidden = !(d.failed && d.failed.length);
     el('subtitle').textContent = tx('Alokasi & rotasi aset jangka panjang — bukan sinyal intraday.',
