@@ -46,7 +46,10 @@ await test('skrip kamus dimuat sebelum investor.js dan bahasa diterapkan', () =>
   const i18nAt = html.indexOf('/investor/investor-i18n.js');
   const clientAt = html.indexOf('/investor/investor.js');
   assert.ok(i18nAt > 0 && clientAt > i18nAt, 'investor-i18n.js harus dimuat lebih dulu');
-  assert.ok(html.includes('XSINV.boot()'), 'bahasa harus diterapkan sebelum render');
+  /* CSP situs memblokir skrip inline; bahasa harus diterapkan oleh berkas
+     kamus itu sendiri, bukan oleh inline script di HTML. */
+  assert.ok(!/<script>\s*[^<]*XSINV/.test(html), 'HTML tidak boleh bergantung pada inline script (diblokir CSP)');
+  assert.ok(/\nboot\(\);/.test(dict), 'kamus harus memanggil boot() saat dimuat');
   assert.ok(client.includes('window.XSINV'), 'investor.js harus memakai kamus yang sama');
   assert.ok(!/if \(v === 'id' \|\| v === 'en'\)/.test(client), 'investor.js tidak boleh lagi hanya mengenal id/en');
 });

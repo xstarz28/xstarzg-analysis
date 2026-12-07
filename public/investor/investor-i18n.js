@@ -178,4 +178,13 @@ window.XSINV = {
   translate: translate,
   dictSize: dictSize
 };
+
+/* Terapkan bahasa SAAT berkas ini dimuat. Dulu pemanggilan boot() ditaruh di
+   skrip inline di index.html, dan CSP situs memblokir skrip inline — jadi
+   terjemahan tidak pernah dijalankan dan halaman tetap Indonesia. Sekarang
+   berkas ini menerapkan sendiri; tidak bergantung pada inline script. */
+boot();
+try {
+  document.title = translate('Investor Workspace') + ' — XStarZG';
+} catch (e) {}
 })();
