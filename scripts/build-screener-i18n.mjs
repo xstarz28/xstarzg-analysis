@@ -113,9 +113,9 @@ function readBlocks() {
 
 /* -------------------------------------------------------------- penerjemah */
 
-/* v2: format token placeholder berubah dari XZPHnXZ ke {n}. Tanpa versi, hasil
-   lama (yang tokennya dirusak penerjemah, mis. bahasa Vietnam) akan dipakai ulang. */
-const CACHE_VERSION = 'v2|';
+/* v3: spasi di awal/akhir teks ikut dipertahankan (pemisah " • "). Tanpa versi,
+   hasil lama yang spasinya dipangkas penerjemah akan dipakai ulang. */
+const CACHE_VERSION = 'v3|';
 const CACHE = (() => {
   try { return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch (e) { return {}; }
 })();
@@ -172,6 +172,7 @@ function placeholdersIntact(source, translated) {
   const wanted = String(source).match(/\{\w+\}/g) || [];
   return wanted.every((ph) => String(translated).includes(ph));
 }
+
 
 async function fetchTranslate(url) {
   let lastError = null;
@@ -233,7 +234,10 @@ async function translateTexts(texts, target) {
     const current = batch;
     batch = [];
     length = 0;
-    const protectedList = current.map((i) => protect(GLOSSARY[texts[i]] || texts[i]));
+    /* Penerjemah memangkas spasi di awal/akhir. Teks sumber memakai spasi itu
+       sebagai pemisah (" • "), jadi spasinya dipisahkan dulu lalu dikembalikan. */
+    const spaces = current.map((i) => splitSpaces(GLOSSARY[texts[i]] || texts[i]));
+    const protectedList = spaces.map((s) => protect(s.core));
     let values = null;
     try {
       const data = await fetchTranslate(endpoint(protectedList.map((p) => p.out), target));
@@ -246,7 +250,8 @@ async function translateTexts(texts, target) {
       const raw = values[k] || '';
       const translated = restore(raw, protectedList[k].tokens);
       const english = GLOSSARY[texts[index]] || texts[index];
-      out[index] = (translated && placeholdersIntact(texts[index], translated)) ? translated : english;
+      const spaced = translated ? spaces[k].lead + translated + spaces[k].trail : '';
+      out[index] = (spaced.trim() && placeholdersIntact(texts[index], spaced)) ? spaced : (GLOSSARY[texts[index]] || texts[index]);
       CACHE[CACHE_VERSION + target + '|' + english] = out[index];
       cacheDirty = true;
     });
