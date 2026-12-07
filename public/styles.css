@@ -121,6 +121,18 @@ select option, select optgroup { background: #0f172a; color: #e2e8f0; }
   padding: 3px 9px; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 99px;
   background: rgba(56, 189, 248, 0.09);
 }
+/* Jam UTC berjalan di samping logo workspace. Angka memakai tabular-nums supaya
+   lebar tidak bergetar tiap detik; di layar sempit disembunyikan agar topbar
+   tidak melipat. */
+.utc-clock {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono); font-size: 12px; font-weight: 800;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.4px;
+  color: #7dd3fc; padding: 4px 10px; border-radius: 99px;
+  border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.09);
+  white-space: nowrap;
+}
+@media (max-width: 720px) { .utc-clock { font-size: 10.5px; padding: 3px 8px; } }
 .front-hero { max-width: 940px; margin: 0 auto; text-align: center; padding: 52px 18px 34px; }
 .hero-pill {
   display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1.2px;

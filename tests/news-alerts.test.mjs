@@ -1,6 +1,8 @@
 // tests/news-alerts.test.mjs
-// Pemilihan news untuk notifikasi HP: hanya dampak HIGH, rilis 0-60 menit lagi,
-// mata uang yang ada di katalog, dan belum pernah dikirim.
+// Pemilihan news untuk notifikasi HP: SEMUA tingkat dampak (HIGH/MEDIUM/LOW),
+// rilis 0-60 menit lagi, mata uang yang ada di katalog, dan belum pernah dikirim.
+// Filter HIGH-only dulu membuat agenda LOW/MEDIUM yang tampil di panel (mis.
+// Foreign Exchange Reserves, Consumer Confidence) lewat tanpa notifikasi apa pun.
 
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -21,13 +23,13 @@ test('event HIGH dalam 1 jam dipilih beserta sisa menitnya', () => {
   assert.ok(due[0].key.startsWith('news|'));
 });
 
-test('event medium/low, sudah lewat, atau masih >1 jam tidak dikirim', () => {
-  const events = [
-    ev({ id: 'a', impact: 'MEDIUM' }),
-    ev({ id: 'b', impact: 'LOW' }),
-    ev({ id: 'c', ts: now - 5 * MIN }),
-    ev({ id: 'd', ts: now + 61 * MIN })
-  ];
+test('event MEDIUM dan LOW dalam 1 jam tetap dikirim, lengkap dengan dampaknya', () => {
+  const due = upcomingNewsToAlert([ev({ id: 'a', impact: 'MEDIUM' }), ev({ id: 'b', impact: 'LOW' })], now, {});
+  assert.deepStrictEqual(due.map((d) => d.impact), ['MEDIUM', 'LOW']);
+});
+
+test('event yang sudah lewat atau masih >1 jam tidak dikirim', () => {
+  const events = [ev({ id: 'c', ts: now - 5 * MIN }), ev({ id: 'd', ts: now + 61 * MIN })];
   assert.deepStrictEqual(upcomingNewsToAlert(events, now, {}), []);
 });
 

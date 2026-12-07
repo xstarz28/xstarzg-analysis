@@ -68,14 +68,20 @@ export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, window
   const seen = (cache && cache.newsNotified) || {};
   for (const event of Array.isArray(events) ? events : []) {
     if (!event) continue;
-    if (String(event.impact || '').toUpperCase() !== 'HIGH') continue;
+    /* SEMUA tingkat dampak dikirim, bukan hanya HIGH.
+       Dulu filter `impact === 'HIGH'` membuat agenda yang benar-benar tampil di
+       panel (Foreign Exchange Reserves, Consumer Confidence, berita OCC) lewat
+       tanpa satu pun notifikasi — pemilik akun melihatnya sudah berstatus DONE
+       tanpa pernah diberi tahu. Dampaknya ditulis di judul/pesan supaya trader
+       bisa menilai sendiri; yang tetap disaring hanya mata uang di luar katalog. */
+    const impact = String(event.impact || '').toUpperCase() || 'MEDIUM';
     const ccy = String(event.ccy || '').toUpperCase();
     if (!NEWS_CURRENCIES.has(ccy)) continue;
     const ts = Number(event.ts);
     if (!Number.isFinite(ts) || ts <= now || ts - now > windowMs) continue;
     const key = 'news|' + (event.id || (ts + '|' + ccy + '|' + String(event.title || '').slice(0, 30)));
     if (seen[key]) continue;
-    out.push({ key, event, minutes: Math.max(1, Math.round((ts - now) / 60000)) });
+    out.push({ key, event, impact, minutes: Math.max(1, Math.round((ts - now) / 60000)) });
   }
   return out;
 }
@@ -119,11 +125,12 @@ async function alertUpcomingNews(cache) {
   for (const item of due) {
     const event = item.event;
     const ccy = String(event.ccy).toUpperCase();
+    const impact = String(item.impact || event.impact || 'MEDIUM').toUpperCase();
     const timeUtc = new Date(Number(event.ts)).toISOString().slice(11, 16);
-    const textId = `📅 NEWS ${item.minutes} MENIT LAGI — ${ccy}\n${event.title}\nRilis ${timeUtc} UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.`;
-    const textEn = `📅 NEWS IN ${item.minutes} MIN — ${ccy}\n${event.title}\nRelease ${timeUtc} UTC. Prepare related pairs/assets; avoid entry right at release.`;
+    const textId = `📅 NEWS ${item.minutes} MENIT LAGI — ${ccy} (${impact})\n${event.title}\nRilis ${timeUtc} UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.`;
+    const textEn = `📅 NEWS IN ${item.minutes} MIN — ${ccy} (${impact})\n${event.title}\nRelease ${timeUtc} UTC. Prepare related pairs/assets; avoid entry right at release.`;
     const result = await sendPushToAll({
-      title: `📅 News ${item.minutes}m: ${ccy}`,
+      title: `📅 News ${item.minutes}m: ${ccy} • ${impact}`,
       textId,
       textEn,
       url: '/?mode=news',
@@ -132,11 +139,11 @@ async function alertUpcomingNews(cache) {
     /* Kabar yang sama juga masuk Telegram anggota VIP/Owner; push sudah dikirim
        di atas, jadi jalur Telegram memakai skipPush agar tidak dobel di HP. */
     try {
-      const tgId = `📅 <b>[NEWS ${item.minutes} MENIT LAGI — ${escTg(ccy)}]</b>\n\n` +
+      const tgId = `📅 <b>[NEWS ${item.minutes} MENIT LAGI — ${escTg(ccy)} • ${escTg(impact)}]</b>\n\n` +
         `${escTg(event.title)}\n` +
         `Rilis: <b>${timeUtc} UTC</b>\n\n` +
         `<i>Siapkan pair/aset terkait dan hindari entry tepat saat rilis. Notifikasi ini bukan perintah order.</i>`;
-      const tgEn = `📅 <b>[NEWS IN ${item.minutes} MIN — ${escTg(ccy)}]</b>\n\n` +
+      const tgEn = `📅 <b>[NEWS IN ${item.minutes} MIN — ${escTg(ccy)} • ${escTg(impact)}]</b>\n\n` +
         `${escTg(event.title)}\n` +
         `Release: <b>${timeUtc} UTC</b>\n\n` +
         `<i>Prepare related pairs/assets and avoid entry right at release. This is not an order instruction.</i>`;
@@ -2083,14 +2090,18 @@ async function runSentinel() {
     console.log('⚠️ [XSTARZG SENTINEL] Pemindaian pasar otonom gagal:', scanErr && scanErr.message);
   }
 
-  if (!cloudSynced && !alarmsSynced) {
-    console.log('⚠️ [XSTARZG SENTINEL] Cloud journal/alarm tidak terjangkau; pemantauan posisi dilewati agar cache lama tidak dipakai. Pemindaian pasar di atas tetap berjalan.');
-    return;
-  }
-
-  // 0. Pengingat 1 jam sebelum rilis news dampak tinggi (Web Push).
+  /* 0b. Pengingat news 1 jam sebelum rilis — JUGA dijalankan sebelum gerbang
+     cloud. Dulu blok ini berada setelah `return` ketika jurnal/alarm cloud tidak
+     terjangkau, sehingga kalender ekonomi tidak pernah dibaca sama sekali dan
+     HP sunyi sampai event berstatus DONE. Kalender berasal dari feed publik,
+     jadi tidak boleh bergantung pada data pengguna. */
   try { await alertUpcomingNews(cache); saveCache(cache); } catch (e) {
     console.log('[news] gagal menyiapkan pengingat:', e && e.message);
+  }
+
+  if (!cloudSynced && !alarmsSynced) {
+    console.log('⚠️ [XSTARZG SENTINEL] Cloud journal/alarm tidak terjangkau; pemantauan posisi dilewati agar cache lama tidak dipakai. Pemindaian pasar & pengingat news di atas tetap berjalan.');
+    return;
   }
 
   const activeLocks = Object.entries(cache.slPlusLocks || {});

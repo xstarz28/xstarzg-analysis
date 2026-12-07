@@ -106,6 +106,14 @@ function translateDom() {
     const text = el.getAttribute('data-en');
     if (text) el.textContent = text;
   });
+  /* Kotak "screener = radar, BUKAN sinyal" berisi <strong> dan beberapa simpul
+     teks. Dulu kotak ini tetap Bahasa Indonesia di halaman berbahasa Inggris /
+     bahasa sistem lain karena tidak punya padanan. data-en-html memasang versi
+     bahasa Inggris utuh, jadi tidak ada lagi paragraf campur bahasa. */
+  document.querySelectorAll('[data-en-html]').forEach(function (el) {
+    const html = el.getAttribute('data-en-html');
+    if (html) el.innerHTML = html;
+  });
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);

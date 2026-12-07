@@ -1144,26 +1144,43 @@ function updateLandingCounts() {
        statis 225 di HTML sampai katalog nyata (QC.DEFAULT_INSTRUMENTS) tersedia. */
     var realCatalog = (QC && QC.DEFAULT_INSTRUMENTS && QC.DEFAULT_INSTRUMENTS.length) ? QC.DEFAULT_INSTRUMENTS : null;
     if (!realCatalog) return;
-    var c = catalogTotals(realCatalog);
+    /* Angka di layar harus menyebut apa yang benar-benar ditampilkan.
+       Workspace spot investor hanya menampilkan aset yang bisa dibeli nyata
+       (saham + crypto spot, lihat investableUniverse). Dulu label "Semua
+       Kategori" dan lencana jumlah tetap memakai TOTAL katalog trader (225),
+       padahal daftar investor lebih pendek dan berubah mengikuti katalog —
+       angka itu salah dan membuat orang mengira ada aset yang hilang. */
+    var traderTotals = catalogTotals(realCatalog);
+    if (!traderTotals.total) return;
+    var investorMode = state.mode === 'investor';
+    var c = investorMode ? catalogTotals(investableUniverse()) : traderTotals;
     if (!c.total) return;
-    window.__xsInstrumentTotal = c.total;
+    window.__xsInstrumentTotal = traderTotals.total;
     /* Opsi "Semua Kategori" dulu menulis "(225 Aset Aktif)" dari HTML/locale.
        Kini angkanya mengikuti katalog nyata yang sedang dimuat. */
     try {
       var catAllSel = $id('selCategory');
       if (catAllSel && catAllSel.options && catAllSel.options.length) {
-        catAllSel.options[0].textContent = fillTpl(T('ui.catAll', '🌐 Semua Kategori ({total} Aset Aktif)'), { total: c.total });
+        catAllSel.options[0].textContent = investorMode
+          ? fillTpl(T('ui.catAllInvestor', '🏛️ Semua Aset Investor ({total} bisa dibeli)'), { total: c.total })
+          : fillTpl(T('ui.catAll', '🌐 Semua Kategori ({total} Aset Aktif)'), { total: c.total });
       }
     } catch (eCat) {}
-    if (elTotal) elTotal.textContent = String(c.total);
-    if (elCrypto) elCrypto.textContent = String(c.crypto);
+    if (elTotal) elTotal.textContent = String(traderTotals.total);
+    if (elCrypto) elCrypto.textContent = String(traderTotals.crypto);
     var elNote = $id('heroUniverseNote');
-    if (elNote) elNote.textContent = universeNoteText(c);
+    if (elNote) elNote.textContent = universeNoteText(traderTotals);
     if (elBadge) {
-      elBadge.textContent = fillTpl(T('ui.catalogTotal', '{n} instrumen'), { n: c.total });
-      elBadge.title = fillTpl(T('ui.catalogBreakdown', '{total} instrumen aktif: {crypto} crypto · {forex} forex · {metals} logam · {commodities} komoditas · {stocks} saham'), {
-        total: c.total, crypto: c.crypto, forex: c.forex, metals: c.metals, commodities: c.commodities, stocks: c.stocks
-      }) + ' · ' + universeNoteText(c);
+      elBadge.textContent = investorMode
+        ? fillTpl(T('ui.catalogTotalInvestor', '{n} aset investor'), { n: c.total })
+        : fillTpl(T('ui.catalogTotal', '{n} instrumen'), { n: c.total });
+      elBadge.title = investorMode
+        ? fillTpl(T('ui.catalogInvestorBreakdown', '{total} aset yang bisa dibeli nyata: {crypto} crypto spot · {stocks} saham (IDX & global). Forex, logam kontrak, dan komoditas bukan aset investasi spot.'), {
+          total: c.total, crypto: c.crypto, stocks: c.stocks
+        })
+        : fillTpl(T('ui.catalogBreakdown', '{total} instrumen aktif: {crypto} crypto · {forex} forex · {metals} logam · {commodities} komoditas · {stocks} saham'), {
+          total: c.total, crypto: c.crypto, forex: c.forex, metals: c.metals, commodities: c.commodities, stocks: c.stocks
+        }) + ' · ' + universeNoteText(c);
     }
   } catch (e) {}
 }
@@ -10419,9 +10436,24 @@ function selectSymbol(sym) {
 var radarAutoLastForce = 0;
 function startRadarAutoPilot() { return; }
 var __xsBootCoreStarted = false;
+/* Jam UTC berjalan di samping logo. Semua waktu XStarZG memakai UTC, sehingga
+   trader tidak perlu menghitung sendiri selisih zona waktu lokal. */
+function startUtcClock() {
+  var el = $id('utcClock');
+  if (!el || el.__utcStarted) return;
+  el.__utcStarted = true;
+  var tick = function () {
+    var iso = new Date().toISOString();
+    el.textContent = 'UTC ' + iso.slice(11, 19);
+    el.title = 'Jam UTC berjalan — tanggal ' + iso.slice(0, 10) + ' (semua waktu XStarZG memakai UTC)';
+  };
+  tick();
+  setInterval(tick, 1000);
+}
 function bootCore() {
   if (__xsBootCoreStarted) return;
   __xsBootCoreStarted = true;
+  try { startUtcClock(); } catch (e) {}
   try { bindUiEvents(); } catch (e) {}
   try { initFirstRunGuide(); } catch (e) {}
   try {
