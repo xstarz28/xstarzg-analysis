@@ -54,12 +54,24 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
           SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ] && [ -z "$TG_BOT_TOKEN" ] && [ -z "$SENTINEL_SECRET" ]; then
             echo "::error::Tidak ada kanal pengiriman notifikasi. Isi GitHub Secrets TELEGRAM_BOT_TOKEN (paling langsung) atau SENTINEL_SECRET (relay Cloudflare). Tanpa salah satunya, sinyal hanya tertulis di log."
             exit 1
           fi
           echo "Kanal pengiriman: token bot ${TELEGRAM_BOT_TOKEN:+ADA}${TG_BOT_TOKEN:+ADA}; relay sentinel ${SENTINEL_SECRET:+ADA}."
+          # Web Push DIKIRIM DARI SINI (GitHub Actions), bukan dari Cloudflare.
+          # Kunci di Cloudflare hanya untuk membuat langganan perangkat. Kalau
+          # pasangan kunci tidak ada di secrets repo ini, situs tetap bilang
+          # "aktif" tapi tidak ada satu pun notifikasi yang berangkat.
+          if [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then
+            echo "::warning::Web Push tidak akan terkirim: VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY harus ada di Settings → Secrets and variables → Actions repo ini (bukan hanya di Cloudflare). Kunci di Cloudflare hanya untuk langganan perangkat."
+          else
+            echo "Web Push: pasangan kunci VAPID ADA di secrets repo ini (subject: ${VAPID_SUBJECT:+ADA}${VAPID_SUBJECT:-default})."
+          fi
 
       - name: Run Market Sentinel
         env:

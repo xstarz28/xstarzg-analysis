@@ -209,5 +209,48 @@ await test('pengirim push jujur: tanpa VAPID ia melewati pengiriman, bukan menga
   assert.strictEqual(mod.plainPushText('<b>Halo</b> &amp; selamat'), 'Halo & selamat');
 });
 
+await test('subject VAPID dirapikan dan kunci GitHub yang beda dari situs ditolak dengan sebab jelas', async () => {
+  const mod = await import('../scripts/push-send.mjs');
+  assert.strictEqual(mod.normaliseVapidSubject('admin@xstarzg.com'), 'mailto:admin@xstarzg.com');
+  assert.strictEqual(mod.normaliseVapidSubject('mailto:a@b.c'), 'mailto:a@b.c');
+  assert.strictEqual(mod.normaliseVapidSubject(''), 'mailto:admin@xstarzganalysis.pages.dev');
+
+  const realFetch = globalThis.fetch;
+  Object.assign(process.env, {
+    VAPID_PUBLIC_KEY: 'BKeyFromGithub',
+    VAPID_PRIVATE_KEY: 'PrivateKeyGithub',
+    SENTINEL_SECRET: 'sentinel-secret'
+  });
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes('/api/push/public-key')) {
+      return new Response(JSON.stringify({ ok: true, key: 'BKeyFromCloudflare' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    throw new Error('tidak seharusnya memanggil ' + url);
+  };
+  try {
+    const result = await mod.sendPushToAll({ textId: 'halo', textEn: 'hello' });
+    assert.strictEqual(result.skipped, 'VAPID_MISMATCH');
+    assert.strictEqual(result.sent, 0);
+    assert.ok(!calls.some((u) => u.includes('/api/push/subscriptions')), 'kiriman harus berhenti sebelum mengambil daftar perangkat');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    delete process.env.SENTINEL_SECRET;
+  }
+});
+
+await test('alur pengumuman tidak berhenti di Cloudflare: kunci pengirim dibaca dari secrets CI', () => {
+  const wf = fs.readFileSync(path.join(process.cwd(), '.github/workflows/market-sentinel.yml'), 'utf8');
+  assert.ok(/VAPID_PRIVATE_KEY:\s*\$\{\{\s*secrets\.VAPID_PRIVATE_KEY\s*\}\}/.test(wf), 'workflow wajib meneruskan VAPID_PRIVATE_KEY dari secrets');
+  assert.ok(wf.includes('VAPID_PUBLIC_KEY') && wf.includes('VAPID_SUBJECT'), 'workflow wajib meneruskan public key dan subject');
+  assert.ok(/Settings → Secrets and variables → Actions/.test(wf), 'workflow wajib menjelaskan letak kunci pengirim');
+});
+
 console.log(`\nWEB PUSH SUITE: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -34,13 +34,46 @@ export function plainPushText(html, max = 200) {
   return text.slice(0, Math.max(0, max - 1)).trimEnd() + '…';
 }
 
+/* VAPID_SUBJECT wajib berupa URL (mailto:... atau https://...). Kalau yang
+   diisi hanya alamat email polos — kasus yang paling sering — web-push
+   melempar error dan SETIAP kiriman gagal walau kunci sudah benar. Jadi
+   dirapikan di sini, bukan dibiarkan menggagalkan pengiriman. */
+export function normaliseVapidSubject(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return 'mailto:admin@xstarzganalysis.pages.dev';
+  if (/^(mailto:|https:\/\/)/i.test(raw)) return raw;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) return 'mailto:' + raw;
+  return raw;
+}
+
 function credentials() {
   return {
     publicKey: String(process.env.VAPID_PUBLIC_KEY || '').trim(),
     privateKey: String(process.env.VAPID_PRIVATE_KEY || '').trim(),
-    subject: String(process.env.VAPID_SUBJECT || 'mailto:admin@xstarzganalysis.pages.dev').trim(),
+    subject: normaliseVapidSubject(process.env.VAPID_SUBJECT),
     sentinel: String(process.env.SENTINEL_SECRET || '').trim()
   };
+}
+
+/* Kunci publik dipakai DUA tempat: Cloudflare menyajikannya ke browser untuk
+   membuat langganan, dan GitHub Actions memakainya untuk menandatangani
+   kiriman. Kalau keduanya beda, langganan terbuat dengan kunci situs lalu
+   setiap kiriman ditolak 403 (VapidPkHashMismatch) — dulu ini hanya tampil
+   sebagai "gagal" biasa sehingga tidak ketahuan. */
+function sameVapidKey(a, b) {
+  const norm = (v) => String(v || '').trim().replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  return !!a && !!b && norm(a) === norm(b);
+}
+
+async function serverPublicKey(host) {
+  try {
+    const res = await fetch(`${host}/api/push/public-key`, { cache: 'no-store' });
+    if (!res.ok) return { key: '', status: res.status };
+    const data = await res.json();
+    return { key: String((data && data.key) || '').trim(), status: res.status };
+  } catch (error) {
+    return { key: '', status: 0, error: error && error.message };
+  }
 }
 
 async function loadWebPush() {
@@ -62,6 +95,15 @@ export async function sendPushToAll({ title = 'XSTARZG', textId = '', textEn = '
   if (!creds.sentinel) {
     console.log('[push] dilewati: SENTINEL_SECRET belum diset, daftar perangkat tidak bisa dibaca.');
     return { ok: false, sent: 0, skipped: 'NO_SENTINEL_SECRET' };
+  }
+
+  const siteKey = await serverPublicKey(host);
+  if (siteKey.key && !sameVapidKey(siteKey.key, creds.publicKey)) {
+    console.log('[push] ⚠️ VAPID_PUBLIC_KEY di GitHub Secrets BERBEDA dari kunci yang dipakai situs (Cloudflare). Perangkat berlangganan memakai kunci situs, jadi kiriman pasti ditolak 403. Samakan kedua kunci.');
+    return { ok: false, sent: 0, skipped: 'VAPID_MISMATCH' };
+  }
+  if (!siteKey.key) {
+    console.log('[push] ⚠️ Situs belum menyajikan kunci publik VAPID (' + (siteKey.status || 'jaringan') + '). Perangkat baru tidak bisa berlangganan; kiriman ke perangkat lama tetap dicoba.');
   }
 
   let subscriptions = [];
@@ -102,6 +144,8 @@ export async function sendPushToAll({ title = 'XSTARZG', textId = '', textEn = '
       const code = Number(error && error.statusCode);
       if (code === 404 || code === 410) {
         dead.push(sub.endpoint);
+      } else if (code === 403) {
+        console.log('[push] ditolak 403 — kunci VAPID tidak cocok dengan langganan perangkat (atau langganan sudah kedaluwarsa):', error && error.message);
       } else {
         console.log(`[push] gagal (${code || 'net'}):`, error && error.message);
       }

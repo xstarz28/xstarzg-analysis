@@ -45,9 +45,15 @@ export async function onRequestGet(context) {
   checks.googleLogin = env.GOOGLE_CLIENT_ID ? 'configured' : 'missing';
   checks.jwt = env.JWT_SECRET ? 'configured' : 'missing';
   checks.sentinelSecret = env.SENTINEL_SECRET ? 'configured' : 'missing';
+  /* Web Push punya DUA sisi dan hanya satu yang hidup di Cloudflare:
+     kunci PUBLIK (dipakai browser saat berlangganan) ada di sini, sedangkan
+     kunci PRIVAT dibaca pengirim di GitHub Actions. Dulu health tidak pernah
+     menyebut push sama sekali, jadi "sudah dipasang" tidak bisa dibuktikan. */
+  checks.pushPublicKey = env.VAPID_PUBLIC_KEY ? 'configured' : 'missing';
+  checks.pushSender = 'github-actions';
   checks.vipPrice = env.VIP_PRICE_USDT ? 'configured' : 'default';
 
-  ['telegramBot', 'telegramWebhookSecret', 'googleLogin', 'jwt', 'sentinelSecret'].forEach((key) => {
+  ['telegramBot', 'telegramWebhookSecret', 'googleLogin', 'jwt', 'sentinelSecret', 'pushPublicKey'].forEach((key) => {
     if (checks[key] === 'missing') missing.push(key);
   });
 

@@ -2137,11 +2137,24 @@ async function runSentinel() {
       console.log('[test] Telegram error:', tgErr && tgErr.message);
     }
     console.log('[test] Telegram:', tgOk ? 'terkirim' : 'TIDAK terkirim (lihat log di atas)');
+    /* Ringkasan per kanal. Dulu kesimpulan hanya "minimal satu kanal berhasil",
+       sehingga Telegram yang hidup menutupi Web Push yang mati dan hasil tes
+       terbaca seolah semuanya beres. Sekarang sebab push yang dilewati (
+       NO_VAPID / VAPID_MISMATCH / NO_SENTINEL_SECRET / tidak ada perangkat)
+       disebut di baris kesimpulan. */
+    const pushWhy = push && push.ok
+      ? `terkirim ke ${push.sent} perangkat`
+      : `TIDAK terkirim (${(push && (push.skipped || (push.error && 'error'))) || 'gagal'}` +
+        `${push && push.total === 0 ? ', tidak ada perangkat terdaftar' : ''})`;
+    console.log(`[test] Ringkasan kanal — Telegram: ${tgOk ? 'OK' : 'GAGAL'} | Web Push: ${pushWhy}`);
     if (!(push && push.ok) && !tgOk) {
-      console.log('❌ [test] Tidak ada kanal notifikasi yang berhasil. Periksa VAPID_PRIVATE_KEY/SENTINEL_SECRET (Web Push) dan TELEGRAM_BOT_TOKEN (Telegram) di GitHub Secrets, lalu jalankan test_mode lagi.');
+      console.log('❌ [test] Tidak ada kanal notifikasi yang berhasil. Web Push membaca VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY dari GitHub Secrets repo ini (bukan dari Cloudflare — Cloudflare hanya menyajikan kunci publik untuk langganan), plus SENTINEL_SECRET yang sama dengan situs. Telegram membaca TELEGRAM_BOT_TOKEN. Perbaiki lalu jalankan test_mode lagi.');
+      process.exitCode = 1;
+    } else if (!(push && push.ok)) {
+      console.log('⚠️ [test] Telegram OK, Web Push TIDAK. Notifikasi HP tetap sunyi walau situs menampilkan "aktif". Lihat sebab di baris ringkasan di atas.');
       process.exitCode = 1;
     } else {
-      console.log('✅ [test] Minimal satu kanal berhasil. Notifikasi siap diterima di HP.');
+      console.log('✅ [test] Kedua kanal berhasil. Notifikasi siap diterima di HP.');
     }
     return;
   }
