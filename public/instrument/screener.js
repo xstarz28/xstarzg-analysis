@@ -104,6 +104,8 @@ const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to ente
 
 /* Terjemahkan teks statis di DOM sekali saat boot. */
 function translateDom() {
+  /* Judul tab juga ikut bahasa halaman (dua puluh bahasa, bukan hanya dua). */
+  try { document.title = tx('Screener Instrumen Live — XStarZG', 'Instrument Screener Live — XStarZG'); } catch (e) {}
   if (IS_ID) return;
   const dict = screenerDict();
   const foot = document.querySelector('footer.note');

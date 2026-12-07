@@ -34,6 +34,17 @@ function englishKeys() {
     }
     if (out) keys.add(out);
   }
+  /* Teks pendek ber-data-en (judul halaman, tautan nav) — nilai atribut sudah
+     di-decode seperti getAttribute di browser. */
+  const marker = /data-en="([^"]*)"/g;
+  let dm;
+  while ((dm = marker.exec(INDEX))) {
+    const start = INDEX.lastIndexOf('<', dm.index);
+    const tag = INDEX.slice(start, INDEX.indexOf('>', dm.index) + 1);
+    if (tag.includes('data-i18n-block=')) continue;
+    const value = dm[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    if (value) keys.add(value);
+  }
   return keys;
 }
 

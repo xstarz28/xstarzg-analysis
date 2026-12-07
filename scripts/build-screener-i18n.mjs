@@ -60,6 +60,7 @@ function readEnglishKeys() {
     const value = readJsString(line.slice(i + 3));
     if (value) keys.add(value);
   }
+  for (const key of readInlineEnglishKeys()) keys.add(key);
   return keys;
 }
 
@@ -94,6 +95,32 @@ function elementTagAt(html, index) {
     if (c === '>') return html.slice(start, i + 1);
   }
   return html.slice(start);
+}
+
+/* Teks pendek di index.html yang memakai data-en (judul, tautan nav) tanpa
+   data-i18n-block. Nilai atributnya di-decode dulu karena getAttribute di
+   browser juga mengembalikan hasil decode (mis. &amp; → &). */
+function decodeEntities(value) {
+  return String(value)
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function readInlineEnglishKeys() {
+  const html = fs.readFileSync(INDEX, 'utf8');
+  const keys = new Set();
+  const marker = /data-en="([^"]*)"/g;
+  let m;
+  while ((m = marker.exec(html))) {
+    const tag = elementTagAt(html, m.index);
+    if (/data-i18n-block=/.test(tag)) continue;
+    const value = decodeEntities(m[1]);
+    if (value) keys.add(value);
+  }
+  return keys;
 }
 
 function readBlocks() {
