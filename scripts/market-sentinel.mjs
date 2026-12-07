@@ -136,6 +136,7 @@ async function alertUpcomingNews(cache) {
       url: '/?mode=news',
       tag: 'xstarzg-news-' + String(event.id || event.ts)
     });
+    let tgOk = false;
     /* Kabar yang sama juga masuk Telegram anggota VIP/Owner; push sudah dikirim
        di atas, jadi jalur Telegram memakai skipPush agar tidak dobel di HP. */
     try {
@@ -147,12 +148,17 @@ async function alertUpcomingNews(cache) {
         `${escTg(event.title)}\n` +
         `Release: <b>${timeUtc} UTC</b>\n\n` +
         `<i>Prepare related pairs/assets and avoid entry right at release. This is not an order instruction.</i>`;
-      await sendTelegramMessage(tgId, { id: tgId, en: tgEn, skipPush: true, url: '/?mode=news' });
+      tgOk = await sendTelegramMessage(tgId, { id: tgId, en: tgEn, skipPush: true, url: '/?mode=news' });
     } catch (tgErr) {
       console.log('[news] gagal mengirim ke Telegram:', tgErr && tgErr.message);
     }
     cache.newsNotified[item.key] = now;
     if (result && result.ok) sent++;
+    /* Jangan diam-diam hijau: kalau push DAN Telegram sama-sama tidak terkirim,
+       sebabnya ditulis di log (dulu event ditandai terkirim lalu HP tetap sunyi). */
+    if ((!result || !result.ok) && !tgOk) {
+      console.log(`[news] ❌ ${ccy} ${event.title}: tidak ada kanal yang berhasil (push: ${(result && (result.skipped || 'gagal')) || 'gagal'}, Telegram: gagal/tidak ada penerima).`);
+    }
   }
   console.log(`[news] ${sent}/${due.length} pengingat news dikirim ke perangkat.`);
   return sent;
@@ -2070,7 +2076,30 @@ async function runSentinel() {
       `Halo Trader! Mesin pemantau 24/7 di cloud (GitHub Actions) telah aktif.\n` +
       `Peluang Skor Besar (≥ ${MIN_SCORE}%), peringatan <b>SL+ (0-Risk)</b>, notifikasi <b>TP1/TP2/TP3</b>, dan <b>alarm lonceng</b> akan otomatis dikirim ke HP Anda tanpa perlu membuka web atau laptop lagi!\n\n` +
       `<i>Waktu Server: ${new Date().toUTCString()}</i>`;
-    await sendTelegramMessage(testMsg);
+    /* Uji juga kanal Web Push secara terpisah supaya hasil test_mode menyebut
+       kanal mana yang benar-benar sampai ke HP, bukan hanya "selesai". */
+    const { sendPushToAll } = await import('./push-send.mjs');
+    const push = await sendPushToAll({
+      title: '🧪 XStarZG test',
+      textId: 'Tes notifikasi XStarZG: Web Push aktif. Kalau pesan ini muncul, notifikasi news & sinyal akan sampai walau web ditutup.',
+      textEn: 'XStarZG notification test: Web Push is active. If you see this, news and signal alerts will reach you even with the site closed.',
+      url: '/',
+      tag: 'xstarzg-test-' + Date.now()
+    }).catch((pushErr) => ({ ok: false, sent: 0, error: pushErr && pushErr.message }));
+    console.log('[test] Web Push:', JSON.stringify(push));
+    let tgOk = false;
+    try {
+      tgOk = await sendTelegramMessage(testMsg, { skipPush: true });
+    } catch (tgErr) {
+      console.log('[test] Telegram error:', tgErr && tgErr.message);
+    }
+    console.log('[test] Telegram:', tgOk ? 'terkirim' : 'TIDAK terkirim (lihat log di atas)');
+    if (!(push && push.ok) && !tgOk) {
+      console.log('❌ [test] Tidak ada kanal notifikasi yang berhasil. Periksa VAPID_PRIVATE_KEY/SENTINEL_SECRET (Web Push) dan TELEGRAM_BOT_TOKEN (Telegram) di GitHub Secrets, lalu jalankan test_mode lagi.');
+      process.exitCode = 1;
+    } else {
+      console.log('✅ [test] Minimal satu kanal berhasil. Notifikasi siap diterima di HP.');
+    }
     return;
   }
 

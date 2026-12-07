@@ -5,3 +5,6 @@ node_modules/
 # Screenshot verifikasi lokal (besar, tidak dipakai runtime)
 artifacts/
 
+
+# Cache generator terjemahan screener (bisa dibuat ulang)
+.screener-i18n-cache.json

@@ -678,7 +678,7 @@ chk('screener menandai skor TF besar sebagai BIAS untuk SEMUA kelas aset dan men
   screener.includes('{ H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }') &&
   screenerHtml.includes('tier-bias'));
 chk('baris snapshot TradFi menyuruh PASANG ALARM + cek terminal, bukan langsung PASANG LIMIT',
-  screener.includes("tx('PASANG ALARM DI '") &&
+  screener.includes("tf('PASANG ALARM DI {price}', 'SET AN ALARM AT {price}'") &&
   screener.includes('terminal price alarm — order only when the terminal shows M5 ready') &&
   screenerHtml.includes('PASANG ALARM di level entry') &&
   screener.includes('&alert=') &&
@@ -702,14 +702,15 @@ chk('skrip diagnosa gerbang sinyal ada dan memakai engine asli',
 chk('baris CEX tidak menyuruh PASANG LIMIT — hanya PASANG ALARM lalu putuskan di terminal',
   !screener.includes("'PASANG ' + dirWord + ' LIMIT'") &&
   !screener.includes("'PLACE ' + dirWord + ' LIMIT'") &&
-  screener.includes("tx('PASANG ALARM DI '") &&
+  screener.includes("tf('PASANG ALARM DI {price}', 'SET AN ALARM AT {price}'") &&
   screener.includes('terminal price alarm — not an order'));
 chk('bahasa screener tidak campur: paragraf panjang dipasang dari data-en, bukan dicocokkan per simpul teks',
   // Teks seperti "<level>" dibaca HTML sebagai tag, memecah simpul teks sehingga
   // paragraf itu tidak pernah cocok dan tetap Indonesia di halaman Inggris.
   !/<level>/.test(screenerHtml) &&
-  (screenerHtml.match(/data-en=/g) || []).length >= 3 &&
+  (screenerHtml.match(/data-i18n-block=/g) || []).length >= 5 &&
   screener.includes("document.querySelectorAll('[data-en]')") &&
+  screener.includes("document.querySelectorAll('[data-en-html]')") &&
   !screener.includes("'Binance Vision → engine 28 pilar di browser"));
 chk('baris DEX menaut ke pool asli dan menulis kenapa lolos (nilai gate, bukan label kosong)',
   screener.includes('function dexPoolUrl(') &&
