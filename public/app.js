@@ -2202,6 +2202,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 try { checkTelegramHighScoreSignal(a, { sym: symbol, tf: tfA }); } catch (e) {}
                 a.signalEligibleLive = true;
                 a.signalConfirmed = true;
+                a.signalJustPublished = true;
               }
             }
           }
@@ -7323,6 +7324,10 @@ function checkSignalAlarm(analysis) {
        kemudian netral lagi. Doktrin: sinyal hanya lahir di TF eksekusi M5. */
     if (String(tf).toUpperCase() !== 'M5') return;
     if (analysis.signalConfirmed !== true) return;
+    /* Hanya siklus yang MENERBITKAN sinyal (signalJustPublished) yang membunyikan
+       alarm. Posisi yang sudah berjalan dipantau panel/jurnal; jangan beri alarm
+       "setup baru" setiap candle baru tutup. */
+    if (analysis.signalJustPublished !== true) return;
     // 4c. Satu posisi per instrumen+TF: jangan bunyikan alarm baru saat masih berjalan.
     var lockOnPair = (typeof getSignalLock === 'function') ? getSignalLock(sym, tf) : null;
     if (lockOnPair && analysis.signalConfirmed !== true) return;

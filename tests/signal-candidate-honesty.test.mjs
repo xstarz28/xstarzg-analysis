@@ -47,6 +47,7 @@ test('alarm ponsel tidak berbunyi untuk bacaan yang belum terbit', () => {
   const alarm = app.slice(start, end);
   assert.ok(alarm.includes("if (String(tf).toUpperCase() !== 'M5') return;"), 'alarm hanya di TF eksekusi M5');
   assert.ok(alarm.includes('if (analysis.signalConfirmed !== true) return;'), 'alarm menuntut sinyal sudah terbit');
+  assert.ok(alarm.includes('if (analysis.signalJustPublished !== true) return;'), 'alarm hanya di siklus penerbitan, bukan tiap candle');
 });
 
 test('terjemahan kandidat tersedia di locale id dan en', async () => {
