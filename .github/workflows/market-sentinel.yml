@@ -73,6 +73,32 @@ jobs:
             echo "Web Push: pasangan kunci VAPID ADA di secrets repo ini (subject: ${VAPID_SUBJECT:+ADA}${VAPID_SUBJECT:-default})."
           fi
 
+      # Jawaban langsung untuk pertanyaan "kenapa HP tidak berbunyi": kunci yang
+      # dicetak hanya kunci PUBLIK (memang dikirim ke browser). Nilai privat
+      # tidak pernah ditulis. Tanpa langkah ini, kegagalan kunci hanya tampak
+      # sebagai run hijau tanpa notifikasi.
+      - name: Diagnosa kanal notifikasi (tanpa mencetak secret)
+        env:
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+        run: |
+          HOST=https://xstarzganalysis.pages.dev
+          code=$(curl -s -o /tmp/push.json -w '%{http_code}' -H "X-Sentinel-Key: $SENTINEL_SECRET" "$HOST/api/push/subscriptions")
+          devices=$(python3 -c "import json;print(json.load(open('/tmp/push.json')).get('count',0))" 2>/dev/null || echo 0)
+          echo "Web Push: HTTP $code • perangkat terdaftar: $devices"
+          if [ "$code" = "401" ]; then
+            echo "::error::SENTINEL_SECRET di GitHub tidak cocok dengan yang dipakai situs (HTTP 401). Daftar perangkat tidak terbaca, jadi tidak ada notifikasi HP yang bisa dikirim."
+          fi
+          if [ "$devices" = "0" ]; then
+            echo "::warning::Belum ada perangkat terdaftar. Buka situs di HP, masuk akun VIP, lalu tekan Aktifkan notifikasi HP."
+          fi
+          site_key=$(curl -sS "$HOST/api/push/public-key" | python3 -c "import sys,json;print(json.load(sys.stdin).get('key',''))" 2>/dev/null)
+          if [ -n "$site_key" ] && [ "$site_key" != "$VAPID_PUBLIC_KEY" ]; then
+            echo "::error::VAPID_PUBLIC_KEY di GitHub berbeda dengan kunci publik yang dipakai situs — setiap kiriman akan ditolak 403 VapidPkHashMismatch."
+          else
+            echo "VAPID: kunci publik GitHub cocok dengan kunci situs."
+          fi
+
       - name: Run Market Sentinel
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}

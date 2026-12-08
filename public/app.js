@@ -140,8 +140,11 @@ function setChartStatus(stateName, message) {
   if (stateName === 'hidden') {
     sk.style.display = 'none';
     sk.removeAttribute('data-state');
+    clearChartLoadingWatchdog();
     return;
   }
+  /* Setiap keadaan selain "loading" membatalkan pengawas di bawah. */
+  if (stateName !== 'loading') clearChartLoadingWatchdog();
   var spin = $id('tvChartSkeletonSpinner');
   var txt = $id('tvChartSkeletonText');
   var btn = $id('btnChartRetry');
@@ -157,6 +160,31 @@ function setChartStatus(stateName, message) {
   }
 }
 try { if (typeof window !== 'undefined') window.setChartStatus = setChartStatus; } catch (e) {}
+
+/* ==================== PENGAWAS SPINNER GRAFIK ====================
+   Dulu spinner "Menyiapkan grafik kuantitatif real-time..." bisa berputar
+   selamanya: beberapa jalur di runFullAnalysis berhenti lebih awal (simbol tidak
+   cocok, harga tidak kompatibel, permintaan digantikan) tanpa pernah memanggil
+   setChartStatus. Pengguna hanya melihat loading tanpa akhir setelah mengklik
+   instrumen dari scanner. Pengawas ini memastikan spinner selalu berakhir:
+   kalau 15 detik tidak ada hasil, tampil pesan gagal + tombol Coba lagi. */
+var chartLoadingWatchdog = null;
+function clearChartLoadingWatchdog() {
+  if (chartLoadingWatchdog) { try { clearTimeout(chartLoadingWatchdog); } catch (e) {}
+    chartLoadingWatchdog = null; }
+}
+function armChartLoadingWatchdog(seq) {
+  clearChartLoadingWatchdog();
+  chartLoadingWatchdog = setTimeout(function () {
+    chartLoadingWatchdog = null;
+    if (typeof analysisRequestSeq !== 'undefined' && seq !== analysisRequestSeq) return;
+    var sk = $id('tvChartLoadingSkeleton');
+    if (!sk || sk.style.display === 'none') return;
+    setChartStatus('error', T('ui.chartFailed', 'Chart belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.'));
+    setTxt('lblEngineStatus', '⚠ Chart tidak selesai dimuat dalam 15 detik — feed simbol/TF ini tidak menjawab. Tekan Coba lagi atau pilih TF lain.');
+  }, 15000);
+}
+try { if (typeof window !== 'undefined') { window.clearChartLoadingWatchdog = clearChartLoadingWatchdog; window.armChartLoadingWatchdog = armChartLoadingWatchdog; } } catch (e) {}
 function retryChartLoad() {
   setChartStatus('loading');
   try { ensureQuantEnginesLoaded(); } catch (e) {}
@@ -11011,6 +11039,7 @@ if (document.readyState === 'loading') {
     }
     setChartStatus('loading', T('ui.chartLoading', 'Menyiapkan grafik kuantitatif real-time...'));
     const mySeq = ++analysisRequestSeq;
+    armChartLoadingWatchdog(mySeq);
     const reqSymbol = state.symbol;
     const reqTf = state.tf;
     if (activeAnalysisController) {

@@ -152,12 +152,18 @@ async function alertUpcomingNews(cache) {
     } catch (tgErr) {
       console.log('[news] gagal mengirim ke Telegram:', tgErr && tgErr.message);
     }
-    cache.newsNotified[item.key] = now;
+    const delivered = (result && result.ok) || tgOk;
+    /* BARU ditandai terkirim kalau benar-benar ada kanal yang sampai. Dulu
+       penandaan dilakukan tanpa syarat, sehingga satu kegagalan (kunci sentinel
+       tidak cocok, tidak ada perangkat) membuat agenda itu dianggap sudah
+       diberitahukan selamanya — pengguna baru sadar setelah melihat statusnya
+       "done" di dalam aplikasi. Sekarang yang gagal dicoba lagi pada putaran
+       berikutnya sampai jam rilisnya lewat. */
+    if (delivered) cache.newsNotified[item.key] = now;
     if (result && result.ok) sent++;
-    /* Jangan diam-diam hijau: kalau push DAN Telegram sama-sama tidak terkirim,
-       sebabnya ditulis di log (dulu event ditandai terkirim lalu HP tetap sunyi). */
-    if ((!result || !result.ok) && !tgOk) {
-      console.log(`[news] ❌ ${ccy} ${event.title}: tidak ada kanal yang berhasil (push: ${(result && (result.skipped || 'gagal')) || 'gagal'}, Telegram: gagal/tidak ada penerima).`);
+    if (!delivered) {
+      console.log(`[news] ❌ ${ccy} ${event.title}: tidak ada kanal yang berhasil (push: ${(result && (result.skipped || 'gagal')) || 'gagal'}, Telegram: gagal/tidak ada penerima) — dicoba lagi putaran berikutnya.`);
+      console.log(`::warning title=News ${ccy} belum terkirim::${event.title.slice(0, 80)} — push: ${(result && (result.skipped || 'gagal')) || 'gagal'}; Telegram gagal.`);
     }
   }
   console.log(`[news] ${sent}/${due.length} pengingat news dikirim ke perangkat.`);
