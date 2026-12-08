@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "اجتاز بوابة H1 — الدخول جاهز (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "اجتاز بوابة H1 — M5 بنفس الاتجاه، بانتظار نضوج دقيقتين",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "اجتاز بوابة H1 — بانتظار إشارة M5 بنفس الاتجاه",
+  "score {score} < {min}": "النتيجة {score} < {min}",
+  "veto: ": "فيتو: ",
+  "agreement {pct}% < {min}%": "التوافق {pct}% < {min}%",
+  "engine has not declared the setup ready": "المحرك لم يعلن جاهزية الإعداد بعد",
+  "M5 is not aligned with the H1 bias": "M5 ليس بنفس اتجاه تحيّز H1",
+  "does not meet the gate": "لا يحقق البوابة",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "سبب فشل البوابة — تم فحص {n}، واجتاز {pass} (العتبات دون تغيير: النتيجة ≥ {min}، بلا فيتو، التوافق ≥ {agree}%، M5 ناضج)",
+  "extra pair": "زوج إضافي",
+  "no veto": "بلا فيتو",
+  "Gate conditions": "شروط البوابة",
+  "Reason": "السبب",
+  "Why the gate fails — per instrument": "سبب فشل البوابة — لكل أداة",
   "the trigger is no longer aligned": "لم يعد اتجاه الإشارة متوافقًا",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "انتهت صلاحية M5 READY عند {at} UTC ({why}) — أُلغي المستوى {entry}؛ انتظر إعدادًا جديدًا.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY مثبت منذ {min} دقيقة — سعر الدخول مثبت عند {entry} ولا يتغير كل دورة. يبقى التنبيه/الأمر من هذا السعر حتى يُلغى: انعكاس اتجاه M5، أو كسر السعر للوقف، أو رفض البوابة دورتين متتاليتين.",

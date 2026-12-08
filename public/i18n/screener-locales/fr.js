@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "porte H1 franchie — entrée prête (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "porte H1 franchie — M5 aligné, attente de 2 minutes",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "porte H1 franchie — attente d’un déclencheur M5 aligné",
+  "score {score} < {min}": "score {score} < {min}",
+  "veto: ": "veto : ",
+  "agreement {pct}% < {min}%": "consensus {pct}% < {min}%",
+  "engine has not declared the setup ready": "le moteur n’a pas encore déclaré le setup prêt",
+  "M5 is not aligned with the H1 bias": "le M5 n’est pas aligné avec le biais H1",
+  "does not meet the gate": "ne remplit pas la porte",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Pourquoi la porte échoue — {n} analysés, {pass} validés (seuils inchangés : score ≥ {min}, sans veto, consensus ≥ {agree}%, M5 mûr)",
+  "extra pair": "paire supplémentaire",
+  "no veto": "sans veto",
+  "Gate conditions": "Conditions de la porte",
+  "Reason": "Motif",
+  "Why the gate fails — per instrument": "Pourquoi la porte échoue — par instrument",
   "the trigger is no longer aligned": "le déclencheur n’est plus aligné",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY perdu à {at} UTC ({why}) — niveau {entry} annulé ; attendez une nouvelle configuration.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY maintenu {min} min — le niveau d’entrée est figé à {entry} et ne change PAS à chaque cycle. L’alerte/ordre depuis ce niveau tient jusqu’à annulation : retournement du M5, prix qui casse le stop, ou refus de la porte 2 cycles de suite.",

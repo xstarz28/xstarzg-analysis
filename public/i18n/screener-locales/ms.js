@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "lulus get H1 — kemasukan sedia (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "lulus get H1 — M5 sehala, menunggu 2 minit matang",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "lulus get H1 — menunggu pencetus M5 sehala",
+  "score {score} < {min}": "skor {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "persetujuan {pct}% < {min}%",
+  "engine has not declared the setup ready": "enjin belum mengisytiharkan persediaan sedia",
+  "M5 is not aligned with the H1 bias": "M5 tidak sehala dengan bias H1",
+  "does not meet the gate": "tidak memenuhi get",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Sebab get gagal — {n} dipindai, {pass} lulus (ambang tidak berubah: skor ≥ {min}, tiada veto, persetujuan ≥ {agree}%, M5 matang)",
+  "extra pair": "pasangan tambahan",
+  "no veto": "tiada veto",
+  "Gate conditions": "Syarat get",
+  "Reason": "Sebab",
+  "Why the gate fails — per instrument": "Sebab get gagal — setiap instrumen",
   "the trigger is no longer aligned": "isyarat tidak lagi sehaluan",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY gugur pada {at} UTC ({why}) — tahap {entry} dibatalkan; tunggu persediaan baharu.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY bertahan {min} min — tahap masuk dibekukan pada {entry} dan TIDAK berubah setiap kitaran. Penggera/order dari tahap ini kekal sehingga dibatalkan: M5 berbalik arah, harga menembusi stop, atau get menolak 2 kitaran berturut-turut.",

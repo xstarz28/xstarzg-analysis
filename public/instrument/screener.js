@@ -74,6 +74,9 @@ const EN_PHRASES = {
   'Beli/Jual': 'Buy/Sell',
   'Umur': 'Age',
   'Kenapa lolos': 'Why it passed',
+  'Kondisi gate': 'Gate conditions',
+  'Sebab': 'Reason',
+  'Sebab gate per instrumen': 'Why the gate fails — per instrument',
   'Crypto CEX:': 'Crypto CEX:',
   'Meme DEX:': 'Meme DEX:',
   'TradFi:': 'TradFi:',
@@ -177,6 +180,14 @@ const CFG = {
      buruk selama 2 siklus. */
   releaseScore: 54,         // di bawah ini selama releaseBadCycles -> READY dilepas
   releaseBadCycles: 2,
+  /* Cakupan crypto: 22 pair kurasi selalu dipindai, ditambah jendela bergilir
+     dari pair Binance likuid lain (universe yang sama dengan terminal). Ambang
+     skor, veto, konsensus, dan syarat M5 TIDAK berubah — hanya jumlah pair yang
+     diperiksa per siklus, supaya hari tanpa sinyal bukan karena cuma 22 pair
+     yang dilihat. */
+  extraPerCycle: 10,        // pair tambahan per siklus (bergilir)
+  extraKeepMs: 10 * 60000,  // baris tambahan tetap tampil 10 menit sejak pindaian terakhirnya
+  extraPoolMax: 400,        // batas ukuran kumpulan pair tambahan
   dexPerCycle: 4,           // pool yang dianalisis penuh per siklus (rotasi)
   dexNets: ['solana', 'base', 'bsc'],
   dexGate: { minLiquidityUsd: 50000, minVolume24hUsd: 100000, minAgeHours: 24, minBuySellRatio: 0.85 },
@@ -206,6 +217,8 @@ const state = {
   m5ReadySince: new Map(),   // symbol -> waktu pertama trigger M5 searah (untuk kematangan)
   m5Latch: new Map(),        // symbol -> READY yang sudah tayang (level dibekukan)
   m5Lost: new Map(),         // symbol -> jejak READY yang gugur (level dibatalkan)
+  cexExtraRows: new Map(),   // symbol -> baris pair tambahan dari giliran sebelumnya
+  extraCursor: 0,            // posisi jendela pair tambahan
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
@@ -233,6 +246,17 @@ let CATALOG_EXTRA = 0;      // pair bursa tambahan (Binance, BingX, MEXC, OKX)
 /* Satu set untuk SEMUA simbol (kurasi + pair bursa) supaya BTC/USDT yang ada di
    dua sumber tidak dihitung dua kali — angka di sini harus sama dengan terminal. */
 const EXTRA_SYMBOLS = new Set();
+/* Pair yang benar-benar ada di Binance (dari universe bersama). Tanpa filter ini
+   jendela bergilir akan meminta pair bursa lain ke Binance dan setiap siklus
+   menghasilkan request gagal yang mengotori hitungan "gagal". */
+const BINANCE_LISTED = new Set();
+/* Pair Binance paling likuid, urut volume 24 jam menurun. Inilah kumpulan yang
+   dipakai jendela bergilir: cakupan lebih luas tapi tetap pair yang bisa
+   diisi order, bukan pair mati. */
+let LIQUID_PAIRS = [];
+const LIQ_KEY = 'xs_scr_binance_liquid_v1';
+const LIQ_TTL = 30 * 60000;
+const LIQ_MIN_USD = 5e6;
 function renderCatalogTotal() {
   const node = el('pillUniverse');
   if (!node) return;
@@ -256,8 +280,42 @@ function loadCatalogExtra() {
     .then(mod => mod.loadSymbolUniverse(curated))
     .then(universe => {
       EXTRA_SYMBOLS.clear();
-      universe.forEach(item => EXTRA_SYMBOLS.add(item.symbol));
+      BINANCE_LISTED.clear();
+      universe.forEach(item => {
+        EXTRA_SYMBOLS.add(item.symbol);
+        if ((item.venues || []).indexOf('BINANCE') >= 0) BINANCE_LISTED.add(String(item.symbol).toUpperCase());
+      });
       syncCatalogExtra();
+    })
+    .catch(() => {});
+}
+
+/* Volume 24 jam Binance: satu request per 30 menit, disimpan di perangkat.
+   Dipakai untuk memilih pair likuid saja (>= $5 juta/24 jam). */
+function loadLiquidPairs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIQ_KEY) || 'null');
+    if (raw && raw.at && Date.now() - raw.at < LIQ_TTL && Array.isArray(raw.pairs) && raw.pairs.length) {
+      LIQUID_PAIRS = raw.pairs;
+      return;
+    }
+  } catch (e) {}
+  fetch('https://data-api.binance.vision/api/v3/ticker/24hr', { cache: 'no-store' })
+    .then(res => (res.ok ? res.json() : null))
+    .then(list => {
+      if (!Array.isArray(list)) return;
+      const pairs = list
+        .filter(t => String(t.symbol || '').endsWith('USDT') && Number(t.quoteVolume) >= LIQ_MIN_USD)
+        .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
+        .map(t => {
+          const base = String(t.symbol).slice(0, -4);
+          if (base.length < 2 || base.length > 12) return null;
+          if (/(3L|3S|5L|5S|UP|DOWN|BULL|BEAR)$/.test(base)) return null;
+          return base + '/USDT';
+        })
+        .filter(Boolean);
+      LIQUID_PAIRS = pairs;
+      try { localStorage.setItem(LIQ_KEY, JSON.stringify({ at: Date.now(), pairs })); } catch (e) {}
     })
     .catch(() => {});
 }
@@ -269,6 +327,7 @@ import('/js/shared/quant-core.js?v=' + ENGINE_VERSION).then((m) => {
   }
   renderCatalogTotal();
   loadCatalogExtra();
+  loadLiquidPairs();
 }).catch(() => {});
 
 /* Mode longgar (opsional): tampilkan kandidat yang skornya mendekati ambang
@@ -444,14 +503,57 @@ function cexEligible(row) {
     (row.agreement === null || row.agreement >= CFG.minAgreement);
 }
 
+/* Pair tambahan: jendela bergilir dari universe bersama (symbol-universe).
+   Tujuannya cakupan, bukan pelonggaran: pair tambahan tetap harus lolos gate
+   yang sama persis (skor, veto, konsensus, M5). */
+function extraCryptoPool(curatedSet) {
+  const pool = [];
+  const seen = new Set(curatedSet);
+  /* Sumber utama: pair Binance likuid urut volume. Kalau daftar volume belum
+     termuat, jatuh ke universe yang diketahui ada di Binance — tetap tanpa
+     pair bursa lain. Kalau keduanya kosong, cakupan kembali ke 22 pair kurasi
+     (perilaku lama) alih-alih menebak. */
+  const source = LIQUID_PAIRS.length
+    ? LIQUID_PAIRS
+    : Array.from(BINANCE_LISTED);
+  source.forEach(sym => {
+    if (pool.length >= CFG.extraPoolMax) return;
+    const s = String(sym || '').toUpperCase();
+    if (!s.endsWith('/USDT')) return;
+    if (seen.has(s)) return;
+    const base = s.slice(0, -5);
+    if (base.length < 2 || base.length > 12) return;
+    if (/(3L|3S|5L|5S|UP|DOWN|BULL|BEAR)$/.test(base)) return;
+    seen.add(s);
+    pool.push(s);
+  });
+  return pool;
+}
+
+function pickExtraWindow(pool) {
+  if (!pool.length) return [];
+  const size = Math.min(CFG.extraPerCycle, pool.length);
+  const out = [];
+  for (let i = 0; i < size; i++) out.push(pool[(state.extraCursor + i) % pool.length]);
+  state.extraCursor = (state.extraCursor + size) % pool.length;
+  return out;
+}
+
 function scanCryptoOnce() {
   if (state.cexScanning) return Promise.resolve();
   state.cexScanning = true;
   setLive('Crypto CEX: memindai…', 'busy');
 
   const crypto = state.catalog.filter(i => i.assetClass === 'CRYPTO' && i.binanceSymbol);
+  /* Pair kurasi selalu dipindai; sisanya bergilir 10 pair per siklus supaya
+     tidak menabrak rate limit Binance dan tetap 15 detik per siklus. */
+  const extraPool = extraCryptoPool(new Set(crypto.map(i => String(i.symbol).toUpperCase())));
+  const extraSyms = pickExtraWindow(extraPool);
+  const targets = crypto.concat(extraSyms.map(sym => ({
+    symbol: sym, name: sym, assetClass: 'CRYPTO', binanceSymbol: sym.replace('/', ''), extra: true
+  })));
   const scanAt = Date.now();
-  return mapLimit(crypto, CFG.cexConcurrency, inst => {
+  return mapLimit(targets, CFG.cexConcurrency, inst => {
     // D1 native supaya tier makro (1D-4H) benar-benar terbaca, bukan hasil
     // resample dari H1 yang hanya menyisakan ~12 bar. Diambil sekali lalu
     // dipakai ulang (lihat CFG.dailyCacheMs).
@@ -485,6 +587,8 @@ function scanCryptoOnce() {
       levels: a.levels || {},
       vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
       timeframe: 'H1',
+      extra: inst.extra === true,
+      scanAt: Date.now(),
       binanceSymbol: inst.binanceSymbol || String(inst.symbol).replace('/', ''),
       /* Candle H1/D1 dipakai ulang untuk analisis M5 (bukan properti tampilan).
          Terminal menganalisis M5 dengan tangga TF native; tanpa ini skor M5
@@ -506,6 +610,16 @@ function scanCryptoOnce() {
       else failed++;
     });
     state.errors.cex = failed;
+    /* Hasil pair tambahan disimpan supaya barisnya tidak berkedip hilang saat
+       gilirannya lewat; yang lebih tua dari extraKeepMs dibuang agar level
+       basi tidak menumpuk di tabel. */
+    const mergedAt = Date.now();
+    rows.forEach(row => { if (row.extra) state.cexExtraRows.set(row.symbol, row); });
+    state.cexExtraRows.forEach((row, sym) => {
+      if (rows.has(sym)) return;
+      if (mergedAt - Number(row.scanAt || 0) > CFG.extraKeepMs) { state.cexExtraRows.delete(sym); return; }
+      rows.set(sym, row);
+    });
     /* Skor H1/H4 hanyalah SETUP. Yang boleh disebut siap entry adalah yang
        trigger M5-nya searah dan lolos gate — persis yang dipakai sniper di
        terminal. Tanpa langkah ini, baris "PRO 79" tampil seolah siap ditembak
@@ -1085,6 +1199,80 @@ function planStatusText(h) {
   return { color: '#94a3b8', text: tx('entry belum tersentuh — limit tidak jadi terisi', 'entry never reached — the limit was never filled') };
 }
 
+/* Sebab gate, per instrumen. Tanpa panel ini, hari tanpa sinyal hanya
+   menampilkan "0 passed" tanpa bisa dibaca: skor kurang, veto, konsensus, atau
+   M5 belum searah. Ambangnya TIDAK diubah — panel hanya menjelaskan. */
+function gateReason(row) {
+  if (row.pass) {
+    if (row.m5 && row.m5.ready) return tx('lolos gate H1 — entry siap (M5 ✓ READY)', 'passed the H1 gate — entry ready (M5 ✓ READY)');
+    if (row.m5 && row.m5.readyNow) return tx('lolos gate H1 — M5 searah, menunggu matang 2 menit', 'passed the H1 gate — M5 aligned, holding for 2 minutes');
+    return tx('lolos gate H1 — menunggu trigger M5 searah', 'passed the H1 gate — waiting for an aligned M5 trigger');
+  }
+  const why = [];
+  if (!isFinite(row.score) || row.score < CFG.minScore) {
+    why.push(tf('skor {score} < {min}', 'score {score} < {min}', { score: isFinite(row.score) ? row.score : '—', min: CFG.minScore }));
+  }
+  if (row.vetoes && row.vetoes.length) {
+    why.push(tx('veto: ', 'veto: ') + row.vetoes.slice(0, 3).join(', '));
+  }
+  if (row.agreement !== null && row.agreement !== undefined && row.agreement < CFG.minAgreement) {
+    why.push(tf('konsensus {pct}% < {min}%', 'agreement {pct}% < {min}%', { pct: Math.round(row.agreement), min: CFG.minAgreement }));
+  }
+  if (row.eligible !== true) {
+    why.push(tx('engine belum menyatakan setup siap', 'engine has not declared the setup ready'));
+  }
+  if (!row.m5) {
+    why.push(tx('M5 belum dihitung', 'M5 not computed'));
+  } else if (!row.m5.readyNow && row.m5.direction !== row.direction) {
+    why.push(tx('M5 tidak searah dengan bias H1', 'M5 is not aligned with the H1 bias'));
+  }
+  return why.join(' · ') || tx('tidak memenuhi gate', 'does not meet the gate');
+}
+
+function renderGatePanel(all) {
+  const box = el('gatePanel');
+  const body = el('rowsGate');
+  const sum = el('gateSum');
+  if (!box || !body || !sum) return;
+  if (!all || !all.length) {
+    box.hidden = true;
+    body.textContent = '';
+    return;
+  }
+  box.hidden = false;
+  const pass = all.filter(r => r.pass).length;
+  sum.textContent = tf('Sebab gate per instrumen — {n} dipindai, {pass} lolos (ambang tetap: skor ≥ {min}, tanpa veto, konsensus ≥ {agree}%, M5 matang)',
+    'Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)',
+    { n: all.length, pass, min: CFG.minScore, agree: CFG.minAgreement });
+  const sig = 'gate|' + all.map(r => [r.symbol, r.score, r.pass ? 1 : 0, (r.vetoes || []).join('|'), r.agreement, r.m5 ? (r.m5.ready ? 'R' : r.m5.readyNow ? 'W' : r.m5.direction) : '-'].join(':')).join('~');
+  if (state.lastSig.gate === sig) return;
+  state.lastSig.gate = sig;
+  body.textContent = '';
+  all.slice()
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .forEach(row => {
+      const tr = document.createElement('tr');
+      const tdSym = document.createElement('td');
+      tdSym.innerHTML = '<b>' + row.symbol + '</b>' + (row.extra ? '<span class="sub">' + tx('pair tambahan', 'extra pair') + '</span>' : '');
+      const tdScore = document.createElement('td');
+      tdScore.className = 'num ' + (isFinite(row.score) && row.score >= CFG.minScore ? 'up' : 'down');
+      tdScore.textContent = isFinite(row.score) ? String(row.score) : '—';
+      const tdCond = document.createElement('td');
+      tdCond.innerHTML = (row.eligible === true ? '<span class="up">✓</span> ' : '<span class="down">✗</span> ') + 'engine · ' +
+        (row.vetoes && row.vetoes.length ? '<span class="down">✗</span> ' : '<span class="up">✓</span> ') + tx('tanpa veto', 'no veto') + ' · ' +
+        (row.agreement === null || row.agreement === undefined
+          ? '<span class="sub">—</span>'
+          : (row.agreement >= CFG.minAgreement ? '<span class="up">✓</span> ' : '<span class="down">✗</span> ') + Math.round(row.agreement) + '%');
+      const tdWhy = document.createElement('td');
+      tdWhy.textContent = gateReason(row);
+      tr.appendChild(tdSym);
+      tr.appendChild(tdScore);
+      tr.appendChild(tdCond);
+      tr.appendChild(tdWhy);
+      body.appendChild(tr);
+    });
+}
+
 function renderCex() {
   const all = [...state.cexRows.values()];
   const looseTh = Math.max(40, CFG.minScore - 8);
@@ -1169,6 +1357,7 @@ function renderCex() {
       + (gone.length ? tf(' • {n} keluar daftar (riwayat 24 jam)', ' • {n} left the list (24-hour history)', { n: gone.length }) : '')
     : tx('menunggu scan pertama…', 'waiting for the first scan…');
   el('pillCex').innerHTML = `Crypto CEX: <b>${passRows.length}</b> ${tx('lolos', 'passed')} / ${all.length}`;
+  renderGatePanel(all);
 
   if (!rows.length) {
     /* Tabel live kosong: sembunyikan tabelnya. Riwayat 24 jam punya bagiannya

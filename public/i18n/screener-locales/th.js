@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "ผ่านเกต H1 — พร้อมเข้าออเดอร์ (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "ผ่านเกต H1 — M5 ไปทางเดียวกัน รอครบ 2 นาที",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "ผ่านเกต H1 — รอสัญญาณ M5 ที่ไปทางเดียวกัน",
+  "score {score} < {min}": "คะแนน {score} < {min}",
+  "veto: ": "วีโต้: ",
+  "agreement {pct}% < {min}%": "ฉันทามติ {pct}% < {min}%",
+  "engine has not declared the setup ready": "เอนจินยังไม่ยืนยันว่าเซ็ตอัปพร้อม",
+  "M5 is not aligned with the H1 bias": "M5 ไม่ได้ไปทางเดียวกับไบแอส H1",
+  "does not meet the gate": "ไม่ผ่านเกต",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "เหตุที่ไม่ผ่านเกต — สแกน {n} รายการ ผ่าน {pass} (เกณฑ์ไม่เปลี่ยน: คะแนน ≥ {min}, ไม่มีวีโต้, ฉันทามติ ≥ {agree}%, M5 ครบกำหนด)",
+  "extra pair": "คู่เพิ่มเติม",
+  "no veto": "ไม่มีวีโต้",
+  "Gate conditions": "เงื่อนไขเกต",
+  "Reason": "เหตุผล",
+  "Why the gate fails — per instrument": "เหตุที่ไม่ผ่านเกต — รายเครื่องมือ",
   "the trigger is no longer aligned": "สัญญาณไม่สอดคล้องทิศทางเดิมแล้ว",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY หลุดเมื่อ {at} UTC ({why}) — ยกเลิกระดับ {entry} แล้ว รอรูปแบบใหม่",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY คงอยู่ {min} นาที — ระดับเข้าคงที่ที่ {entry} และไม่เปลี่ยนทุกวงรอบ การแจ้งเตือน/คำสั่งจากระดับนี้ใช้ได้จนกว่าจะถูกยกเลิก: M5 กลับทิศ ราคาทะลุ stop หรือเกตปฏิเสธ 2 วงรอบติดกัน",

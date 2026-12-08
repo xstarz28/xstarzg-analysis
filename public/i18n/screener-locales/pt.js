@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "passou a porta H1 — entrada pronta (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "passou a porta H1 — M5 alinhado, aguardando 2 minutos",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "passou a porta H1 — aguardando um gatilho M5 alinhado",
+  "score {score} < {min}": "pontuação {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "consenso {pct}% < {min}%",
+  "engine has not declared the setup ready": "o motor ainda não declarou o setup pronto",
+  "M5 is not aligned with the H1 bias": "M5 não está alinhado com o viés H1",
+  "does not meet the gate": "não atende à porta",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Por que a porta falha — {n} verificados, {pass} passaram (limites inalterados: pontuação ≥ {min}, sem veto, consenso ≥ {agree}%, M5 maduro)",
+  "extra pair": "par adicional",
+  "no veto": "sem veto",
+  "Gate conditions": "Condições da porta",
+  "Reason": "Motivo",
+  "Why the gate fails — per instrument": "Por que a porta falha — por instrumento",
   "the trigger is no longer aligned": "o gatilho não está mais alinhado",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY perdido às {at} UTC ({why}) — nível {entry} cancelado; aguarde um novo setup.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY mantido por {min} min — o nível de entrada está congelado em {entry} e NÃO muda a cada ciclo. O alarme/ordem deste nível vale até ser cancelado: o M5 vira, o preço rompe o stop ou o gate rejeita por 2 ciclos seguidos.",

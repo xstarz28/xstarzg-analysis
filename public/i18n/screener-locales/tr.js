@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "H1 kapısı geçildi — giriş hazır (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1 kapısı geçildi — M5 aynı yönde, 2 dakika olgunlaşma bekleniyor",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "H1 kapısı geçildi — aynı yönde M5 tetiği bekleniyor",
+  "score {score} < {min}": "puan {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "uzlaşma {pct}% < {min}%",
+  "engine has not declared the setup ready": "motor kurulumu henüz hazır ilan etmedi",
+  "M5 is not aligned with the H1 bias": "M5, H1 yönelimiyle aynı yönde değil",
+  "does not meet the gate": "kapıyı karşılamıyor",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Kapı neden başarısız — {n} tarandı, {pass} geçti (eşikler değişmedi: puan ≥ {min}, veto yok, uzlaşma ≥ {agree}%, M5 olgun)",
+  "extra pair": "ek parite",
+  "no veto": "veto yok",
+  "Gate conditions": "Kapı koşulları",
+  "Reason": "Neden",
+  "Why the gate fails — per instrument": "Kapı neden başarısız — enstrüman başına",
   "the trigger is no longer aligned": "tetik artık aynı yönde değil",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY {at} UTC itibarıyla düştü ({why}) — {entry} seviyesi iptal edildi; yeni kurulum bekleyin.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY {min} dk korundu — giriş seviyesi {entry} olarak sabitlendi ve her döngüde DEĞİŞMEZ. Bu seviyeden alarm/emir iptal edilene kadar geçerlidir: M5 yönü döner, fiyat stopu kırar veya kapı 2 döngü üst üste reddeder.",

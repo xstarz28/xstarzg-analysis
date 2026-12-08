@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "通过 H1 门控 — 入场就绪（M5 ✓ READY）",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "通过 H1 门控 — M5 同向，等待 2 分钟成熟",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "通过 H1 门控 — 等待同向的 M5 触发",
+  "score {score} < {min}": "评分 {score} < {min}",
+  "veto: ": "否决：",
+  "agreement {pct}% < {min}%": "共识 {pct}% < {min}%",
+  "engine has not declared the setup ready": "引擎尚未判定形态就绪",
+  "M5 is not aligned with the H1 bias": "M5 与 H1 偏向不同向",
+  "does not meet the gate": "未达到门控",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "门控失败原因——已扫描 {n}，通过 {pass}（阈值未变：评分 ≥ {min}、无否决、共识 ≥ {agree}%、M5 成熟）",
+  "extra pair": "额外交易对",
+  "no veto": "无否决",
+  "Gate conditions": "门控条件",
+  "Reason": "原因",
+  "Why the gate fails — per instrument": "门控失败原因——按标的",
   "the trigger is no longer aligned": "触发方向已不再一致",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY 于 {at} UTC 失效（{why}）—— 价位 {entry} 已取消；等待新的形态。",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY 已保持 {min} 分钟 — 入场价位冻结在 {entry}，不会每个周期改变。来自该价位的警报/订单保持有效，直到被取消：M5 方向反转、价格突破止损，或门控连续 2 个周期拒绝。",

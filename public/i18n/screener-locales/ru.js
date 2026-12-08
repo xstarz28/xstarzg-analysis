@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "гейт H1 пройден — вход готов (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "гейт H1 пройден — M5 в ту же сторону, ждём 2 минуты",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "гейт H1 пройден — ждём триггер M5 в ту же сторону",
+  "score {score} < {min}": "оценка {score} < {min}",
+  "veto: ": "вето: ",
+  "agreement {pct}% < {min}%": "согласие {pct}% < {min}%",
+  "engine has not declared the setup ready": "движок ещё не объявил сетап готовым",
+  "M5 is not aligned with the H1 bias": "M5 не совпадает с уклоном H1",
+  "does not meet the gate": "не проходит гейт",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Причина отказа гейта — просканировано {n}, прошло {pass} (пороги без изменений: оценка ≥ {min}, без вето, согласие ≥ {agree}%, M5 созрел)",
+  "extra pair": "доп. пара",
+  "no veto": "без вето",
+  "Gate conditions": "Условия гейта",
+  "Reason": "Причина",
+  "Why the gate fails — per instrument": "Причина отказа гейта — по инструментам",
   "the trigger is no longer aligned": "направление триггера больше не совпадает",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY снят в {at} UTC ({why}) — уровень {entry} отменён; ждите новую формацию.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY держится {min} мин — уровень входа зафиксирован на {entry} и не меняется каждый цикл. Алерт/ордер от этого уровня действует до отмены: разворот M5, пробой стопа ценой или отказ гейта 2 цикла подряд.",

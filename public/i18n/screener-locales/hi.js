@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "H1 गेट पास — एंट्री तैयार (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1 गेट पास — M5 एक ही दिशा में, 2 मिनट परिपक्वता की प्रतीक्षा",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "H1 गेट पास — एक ही दिशा वाले M5 ट्रिगर की प्रतीक्षा",
+  "score {score} < {min}": "स्कोर {score} < {min}",
+  "veto: ": "वीटो: ",
+  "agreement {pct}% < {min}%": "सहमति {pct}% < {min}%",
+  "engine has not declared the setup ready": "इंजन ने सेटअप को तैयार घोषित नहीं किया",
+  "M5 is not aligned with the H1 bias": "M5, H1 पूर्वाग्रह के साथ एक दिशा में नहीं है",
+  "does not meet the gate": "गेट पूरा नहीं करता",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "गेट क्यों विफल — {n} स्कैन, {pass} पास (सीमाएँ अपरिवर्तित: स्कोर ≥ {min}, वीटो नहीं, सहमति ≥ {agree}%, M5 परिपक्व)",
+  "extra pair": "अतिरिक्त जोड़ी",
+  "no veto": "वीटो नहीं",
+  "Gate conditions": "गेट शर्तें",
+  "Reason": "कारण",
+  "Why the gate fails — per instrument": "गेट क्यों विफल — प्रति उपकरण",
   "the trigger is no longer aligned": "ट्रिगर अब एक दिशा में नहीं है",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY {at} UTC पर गया ({why}) — स्तर {entry} रद्द; नए सेटअप की प्रतीक्षा करें।",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY {min} मिनट से बना हुआ — एंट्री स्तर {entry} पर स्थिर है और हर चक्र में नहीं बदलता। इस स्तर से अलार्म/ऑर्डर रद्द होने तक लागू रहता है: M5 दिशा बदले, कीमत स्टॉप तोड़ दे, या गेट लगातार 2 चक्र अस्वीकार करे।",

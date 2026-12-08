@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "H1-Gate bestanden — Einstieg bereit (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1-Gate bestanden — M5 gleichgerichtet, 2 Minuten Reife",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "H1-Gate bestanden — warte auf gleichgerichteten M5-Trigger",
+  "score {score} < {min}": "Score {score} < {min}",
+  "veto: ": "Veto: ",
+  "agreement {pct}% < {min}%": "Konsens {pct}% < {min}%",
+  "engine has not declared the setup ready": "Engine hat das Setup noch nicht als bereit erklärt",
+  "M5 is not aligned with the H1 bias": "M5 ist nicht mit dem H1-Bias ausgerichtet",
+  "does not meet the gate": "erfüllt das Gate nicht",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Warum das Gate scheitert — {n} geprüft, {pass} bestanden (Schwellen unverändert: Score ≥ {min}, kein Veto, Konsens ≥ {agree}%, M5 reif)",
+  "extra pair": "zusätzliches Paar",
+  "no veto": "kein Veto",
+  "Gate conditions": "Gate-Bedingungen",
+  "Reason": "Grund",
+  "Why the gate fails — per instrument": "Warum das Gate scheitert — je Instrument",
   "the trigger is no longer aligned": "der Trigger ist nicht mehr ausgerichtet",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY um {at} UTC verloren ({why}) — Level {entry} gestrichen; warte auf ein neues Setup.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY seit {min} Min. gehalten — das Entry-Level ist bei {entry} eingefroren und ändert sich NICHT pro Zyklus. Alarm/Order von diesem Level gilt bis zur Aufhebung: M5 dreht, Preis bricht den Stop oder das Gate lehnt 2 Zyklen in Folge ab.",

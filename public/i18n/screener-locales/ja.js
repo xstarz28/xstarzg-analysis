@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "H1ゲート通過 — エントリー準備完了（M5 ✓ READY）",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1ゲート通過 — M5が同方向、2分間の成熟待ち",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "H1ゲート通過 — 同方向のM5トリガー待ち",
+  "score {score} < {min}": "スコア {score} < {min}",
+  "veto: ": "拒否：",
+  "agreement {pct}% < {min}%": "一致度 {pct}% < {min}%",
+  "engine has not declared the setup ready": "エンジンがセットアップ準備完了をまだ判定していません",
+  "M5 is not aligned with the H1 bias": "M5がH1バイアスと同方向ではありません",
+  "does not meet the gate": "ゲートを満たしていません",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "ゲート不合格の理由 — {n}件スキャン、{pass}件通過（しきい値は変更なし：スコア ≥ {min}、拒否なし、一致度 ≥ {agree}%、M5成熟）",
+  "extra pair": "追加ペア",
+  "no veto": "拒否なし",
+  "Gate conditions": "ゲート条件",
+  "Reason": "理由",
+  "Why the gate fails — per instrument": "ゲート不合格の理由 — 銘柄別",
   "the trigger is no longer aligned": "トリガーの方向が揃わなくなりました",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY は {at} UTC に失効（{why}）— レベル {entry} は取り消されました。新しいセットアップを待ってください。",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY を {min} 分間維持 — エントリー価格は {entry} に固定され、サイクルごとに変わりません。この価格からのアラーム/注文は取り消されるまで有効です：M5 の方向転換、価格がストップを割る、またはゲートが 2 サイクル連続で拒否した場合。",

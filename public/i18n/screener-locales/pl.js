@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "brama H1 zaliczona — wejście gotowe (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "brama H1 zaliczona — M5 zgodny, czekam 2 minuty",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "brama H1 zaliczona — czekam na zgodny trigger M5",
+  "score {score} < {min}": "ocena {score} < {min}",
+  "veto: ": "weto: ",
+  "agreement {pct}% < {min}%": "zgoda {pct}% < {min}%",
+  "engine has not declared the setup ready": "silnik nie ogłosił jeszcze gotowości setupu",
+  "M5 is not aligned with the H1 bias": "M5 nie jest zgodny z odchyłem H1",
+  "does not meet the gate": "nie spełnia bramy",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Dlaczego brama nie przepuszcza — przeskanowano {n}, przeszło {pass} (progi bez zmian: ocena ≥ {min}, bez weta, zgoda ≥ {agree}%, M5 dojrzały)",
+  "extra pair": "dodatkowa para",
+  "no veto": "bez weta",
+  "Gate conditions": "Warunki bramy",
+  "Reason": "Powód",
+  "Why the gate fails — per instrument": "Dlaczego brama nie przepuszcza — według instrumentu",
   "the trigger is no longer aligned": "trigger nie jest już zgodny",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY utracone o {at} UTC ({why}) — poziom {entry} anulowany; czekaj na nową formację.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY utrzymane {min} min — poziom wejścia jest zamrożony na {entry} i NIE zmienia się co cykl. Alarm/zlecenie z tego poziomu obowiązuje do anulowania: M5 się odwraca, cena przełamuje stop lub brama odrzuca 2 cykle z rzędu.",

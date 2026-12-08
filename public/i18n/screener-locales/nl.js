@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "H1-poort gehaald — instap klaar (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1-poort gehaald — M5 gelijkgericht, 2 minuten rijping",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "H1-poort gehaald — wacht op gelijkgerichte M5-trigger",
+  "score {score} < {min}": "score {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "consensus {pct}% < {min}%",
+  "engine has not declared the setup ready": "engine heeft de opzet nog niet gereed verklaard",
+  "M5 is not aligned with the H1 bias": "M5 is niet gelijkgericht met de H1-bias",
+  "does not meet the gate": "voldoet niet aan de poort",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Waarom de poort faalt — {n} gescand, {pass} geslaagd (drempels ongewijzigd: score ≥ {min}, geen veto, consensus ≥ {agree}%, M5 rijp)",
+  "extra pair": "extra paar",
+  "no veto": "geen veto",
+  "Gate conditions": "Poortvoorwaarden",
+  "Reason": "Reden",
+  "Why the gate fails — per instrument": "Waarom de poort faalt — per instrument",
   "the trigger is no longer aligned": "de trigger is niet meer uitgelijnd",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY verloren om {at} UTC ({why}) — niveau {entry} ingetrokken; wacht op een nieuwe opzet.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY {min} min vastgehouden — het entry-niveau is bevroren op {entry} en verandert NIET per cyclus. Alarm/order vanaf dit niveau geldt tot het wordt ingetrokken: M5 draait, prijs breekt de stop of de poort wijst 2 cycli achter elkaar af.",

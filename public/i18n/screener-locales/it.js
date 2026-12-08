@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "superata la porta H1 — ingresso pronto (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "superata la porta H1 — M5 allineato, attesa di 2 minuti",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "superata la porta H1 — in attesa di un trigger M5 allineato",
+  "score {score} < {min}": "punteggio {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "consenso {pct}% < {min}%",
+  "engine has not declared the setup ready": "il motore non ha ancora dichiarato il setup pronto",
+  "M5 is not aligned with the H1 bias": "M5 non è allineato con il bias H1",
+  "does not meet the gate": "non soddisfa la porta",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Perché la porta fallisce — {n} analizzati, {pass} passati (soglie invariate: punteggio ≥ {min}, nessun veto, consenso ≥ {agree}%, M5 maturo)",
+  "extra pair": "coppia aggiuntiva",
+  "no veto": "nessun veto",
+  "Gate conditions": "Condizioni della porta",
+  "Reason": "Motivo",
+  "Why the gate fails — per instrument": "Perché la porta fallisce — per strumento",
   "the trigger is no longer aligned": "il trigger non è più allineato",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY perso alle {at} UTC ({why}) — livello {entry} annullato; attendi un nuovo setup.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY mantenuto {min} min — il livello di ingresso è congelato a {entry} e NON cambia a ogni ciclo. Allarme/ordine da questo livello vale fino all’annullamento: M5 gira, il prezzo rompe lo stop o il gate rifiuta per 2 cicli consecutivi.",

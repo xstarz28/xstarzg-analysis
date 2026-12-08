@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "pasó la puerta H1 — entrada lista (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "pasó la puerta H1 — M5 alineado, esperando 2 minutos",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "pasó la puerta H1 — esperando un disparador M5 alineado",
+  "score {score} < {min}": "puntuación {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "consenso {pct}% < {min}%",
+  "engine has not declared the setup ready": "el motor aún no declaró el setup listo",
+  "M5 is not aligned with the H1 bias": "M5 no está alineado con el sesgo H1",
+  "does not meet the gate": "no cumple la puerta",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Por qué falla la puerta — {n} escaneados, {pass} pasaron (umbrales sin cambios: puntuación ≥ {min}, sin veto, consenso ≥ {agree}%, M5 maduro)",
+  "extra pair": "par adicional",
+  "no veto": "sin veto",
+  "Gate conditions": "Condiciones de la puerta",
+  "Reason": "Motivo",
+  "Why the gate fails — per instrument": "Por qué falla la puerta — por instrumento",
   "the trigger is no longer aligned": "el disparador ya no está alineado",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY perdido a las {at} UTC ({why}) — nivel {entry} cancelado; espera una nueva configuración.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY mantenido {min} min — el nivel de entrada está congelado en {entry} y NO cambia en cada ciclo. La alarma/orden desde este nivel se mantiene hasta que se cancele: el M5 gira, el precio rompe el stop o la puerta lo rechaza 2 ciclos seguidos.",

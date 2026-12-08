@@ -2,6 +2,21 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "passed the H1 gate — entry ready (M5 ✓ READY)": "đã qua cổng H1 — sẵn sàng vào lệnh (M5 ✓ READY)",
+  "passed the H1 gate — M5 aligned, holding for 2 minutes": "đã qua cổng H1 — M5 cùng hướng, chờ 2 phút chín",
+  "passed the H1 gate — waiting for an aligned M5 trigger": "đã qua cổng H1 — chờ tín hiệu M5 cùng hướng",
+  "score {score} < {min}": "điểm {score} < {min}",
+  "veto: ": "veto: ",
+  "agreement {pct}% < {min}%": "đồng thuận {pct}% < {min}%",
+  "engine has not declared the setup ready": "engine chưa xác nhận setup sẵn sàng",
+  "M5 is not aligned with the H1 bias": "M5 không cùng hướng với thiên hướng H1",
+  "does not meet the gate": "không đạt cổng",
+  "Why the gate fails — {n} scanned, {pass} passed (thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5)": "Vì sao không qua cổng — đã quét {n}, qua {pass} (ngưỡng không đổi: điểm ≥ {min}, không veto, đồng thuận ≥ {agree}%, M5 chín)",
+  "extra pair": "cặp bổ sung",
+  "no veto": "không veto",
+  "Gate conditions": "Điều kiện cổng",
+  "Reason": "Lý do",
+  "Why the gate fails — per instrument": "Vì sao không qua cổng — theo từng công cụ",
   "the trigger is no longer aligned": "tín hiệu không còn cùng hướng",
   "M5 READY lost at {at} UTC ({why}) — level {entry} cancelled; wait for a new setup.": "M5 READY mất lúc {at} UTC ({why}) — mức {entry} đã hủy; chờ thiết lập mới.",
   "READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.": "READY giữ được {min} phút — mức vào lệnh cố định tại {entry} và KHÔNG đổi mỗi chu kỳ. Cảnh báo/lệnh từ mức này còn hiệu lực cho đến khi bị hủy: M5 đảo chiều, giá phá stop, hoặc cổng từ chối 2 chu kỳ liên tiếp.",
