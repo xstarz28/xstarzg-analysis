@@ -116,6 +116,9 @@
     tbody td { border: 0; padding: 3px 12px; display: flex; justify-content: space-between; gap: 12px; }
     tbody td::before { content: attr(data-l); color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; }
     td.rank::before, td.plan::before, td.sym-cell::before { content: none; }
+    /* Papan scalping tetap wajib menampilkan label Entry/SL/TP1–TP3: tanpa label,
+       deretan angka 81,22 / 81,32 / 81,11 tidak bisa dibedakan. */
+    #tableScalp td.plan::before { content: attr(data-l); }
   }
 </style>
 </head>
