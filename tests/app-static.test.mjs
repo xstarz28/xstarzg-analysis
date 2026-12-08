@@ -540,7 +540,8 @@ chk('arsitektur 1 official bot multi-user dengan vip gating & paywall di web ui'
   html.includes('id="tgVipPaywallBlock"') &&
   html.includes('id="tgVipActiveBlock"') &&
   html.includes('id="btnUpgradeToVipForTg"') &&
-  app.includes('openTelegramVipModal()') &&
+  app.includes('function openTelegramVipModal(') &&
+  app.includes('openTelegramVipModal({ keepBotStatus: true })') &&
   app.includes('closeTelegramVipModal()') &&
   app.includes("btnUpgradeTg.addEventListener('click'") &&
   app.includes("isVip = isOwner || isAffiliate || (curUser && curUser.tier === 'VIP'"));

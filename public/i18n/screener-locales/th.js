@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "ยังไม่มีผู้สมัคร M5 ในรอบนี้ รอรอบถัดไป.",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "ไม่มีเครื่องมือ TradFi ที่ผ่านคะแนน ≥ {min} ในภาพรวมครั้งล่าสุด",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "ยังไม่มีการเข้ารหัสลับผ่านประตู: คะแนน ≥ {min}, ไม่มีการยับยั้ง, TF ฉันทามติ ≥ {agree}%",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "ไม่มีทิศทาง M5 ที่สามารถซื้อขายได้ในรอบนี้: ทุกตราสารที่มีข้อมูล M5 ยังคงเป็นกลาง กระดานจะเติมโดยอัตโนมัติเมื่อมีทิศทางและคะแนนปรากฏ",
   "Only instruments that pass the engine score — updated automatically": "เฉพาะเครื่องมือที่ผ่านคะแนนเครื่องยนต์เท่านั้น — อัปเดตอัตโนมัติ",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "เปิดเทอร์มินัล XStarZG บน M5 สำหรับทริกเกอร์รายการ (อคติ H1/H4 ยังคงแสดงอยู่ที่นั่น)",
   "Open the full screener & 24/7 signal bot": "เปิดโปรแกรมแบบเต็มหน้าจอและบอทสัญญาณตลอด 24 ชั่วโมงทุกวัน",

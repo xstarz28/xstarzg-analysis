@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "此周期中还没有 M5 个候选者。等待下一个周期。",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "在最后一个快照中，没有 TradFi 仪器通过了 ≥ {min} 的分数。",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "尚未有加密货币通过大门：得分 ≥ {min}，无否决权，TF 共识 ≥ {agree}%。",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "本周期没有可交易的 M5 方向：每个具有 M5 数据的工具仍为中性。当方向和分数出现时，棋盘会自动填充。",
   "Only instruments that pass the engine score — updated automatically": "仅通过引擎分数的仪器 - 自动更新",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "打开 M5 上的 XStarZG 终端以进行入场触发器（此处仍显示 H1/H4 偏差）",
   "Open the full screener & 24/7 signal bot": "打开全屏和 24/7 信号机器人",

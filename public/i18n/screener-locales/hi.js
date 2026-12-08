@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "इस चक्र में अभी तक कोई M5 उम्मीदवार नहीं है। अगले चक्र की प्रतीक्षा करें.",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "अंतिम स्नैपशॉट में किसी भी ट्रेडफाई उपकरण ने ≥ {min} का स्कोर पास नहीं किया।",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "अभी तक कोई क्रिप्टो गेट पास नहीं हुआ है: स्कोर ≥ {min}, कोई वीटो नहीं, TF सर्वसम्मति ≥ {agree}%।",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "इस चक्र में कोई व्यापार योग्य M5 दिशा नहीं: M5 डेटा वाला प्रत्येक उपकरण अभी भी तटस्थ है। दिशा और स्कोर दिखाई देने पर बोर्ड स्वचालित रूप से भर जाता है।",
   "Only instruments that pass the engine score — updated automatically": "केवल वे उपकरण जो इंजन स्कोर पास करते हैं - स्वचालित रूप से अपडेट हो जाते हैं",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "प्रवेश ट्रिगर के लिए M5 पर XStarZG टर्मिनल खोलें (H1/H4 पूर्वाग्रह अभी भी वहां दिखाया गया है)",
   "Open the full screener & 24/7 signal bot": "पूर्ण स्क्रीनर और 24/7 सिग्नल बॉट खोलें",

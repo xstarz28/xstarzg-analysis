@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "Bu döngüde henüz M5 adayı yok. Bir sonraki döngüyü bekleyin.",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "Son anlık görüntüde hiçbir TradFi enstrümanı ≥ {min} puanını geçemedi.",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "Henüz hiçbir kripto kapıdan geçemedi: puan ≥ {min}, veto yok, TF fikir birliği ≥ %{agree}.",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "Bu döngüde takas edilebilir M5 yönü yok: M5 verisine sahip her enstrüman hala NÖTR. Yön ve puan göründüğünde tahta otomatik olarak dolar.",
   "Only instruments that pass the engine score — updated automatically": "Yalnızca motor puanını geçen araçlar; otomatik olarak güncellenir",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "Giriş tetikleyicileri için M5 üzerindeki XStarZG terminalini açın (H1/H4 sapması hâlâ orada gösterilmektedir)",
   "Open the full screener & 24/7 signal bot": "Tam ekranlayıcıyı ve 7/24 sinyal botunu açın",

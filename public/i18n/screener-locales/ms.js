@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "Tiada M5 calon dalam kitaran ini lagi. Tunggu kitaran seterusnya.",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "Tiada instrumen TradFi melepasi markah ≥ {min} dalam petikan terakhir.",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "Tiada kripto yang melepasi pintu masuk lagi: markah ≥ {min}, tiada kuasa veto, TF konsensus ≥ {agree}%.",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "Tiada arah M5 yang boleh didagangkan kitaran ini: setiap instrumen dengan data M5 masih NEUTRAL. Papan diisi secara automatik apabila arah dan skor muncul.",
   "Only instruments that pass the engine score — updated automatically": "Hanya instrumen yang melepasi markah enjin — dikemas kini secara automatik",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "Buka terminal XStarZG pada M5 untuk pencetus kemasukan (H1/H4 berat sebelah masih ditunjukkan di sana)",
   "Open the full screener & 24/7 signal bot": "Buka penapis penuh & bot isyarat 24/7",

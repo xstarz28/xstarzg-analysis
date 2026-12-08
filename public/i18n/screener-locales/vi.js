@@ -66,6 +66,7 @@ export default {
   "No M5 candidate in this cycle yet. Wait for the next cycle.": "Chưa có ứng cử viên M5 nào trong vòng này. Chờ chu kỳ tiếp theo.",
   "No TradFi instrument passed a score ≥ {min} in the last snapshot.": "Không có công cụ TradFi nào vượt qua điểm ≥ {min} trong ảnh chụp nhanh cuối cùng.",
   "No crypto passes the gate yet: score ≥ {min}, no veto, TF consensus ≥ {agree}%.": "Chưa có loại tiền điện tử nào vượt qua được cổng: điểm ≥ {min}, không có quyền phủ quyết, TF đồng thuận ≥ {agree}%.",
+  "No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.": "Không có hướng M5 nào có thể giao dịch trong chu kỳ này: mọi công cụ có dữ liệu M5 vẫn TRUNG LẬP. Bảng tự động điền khi hướng và điểm xuất hiện.",
   "Only instruments that pass the engine score — updated automatically": "Chỉ những công cụ vượt qua điểm số của công cụ - được cập nhật tự động",
   "Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)": "Mở thiết bị đầu cuối XStarZG trên M5 để kích hoạt mục nhập (độ lệch H1/H4 vẫn được hiển thị ở đó)",
   "Open the full screener & 24/7 signal bot": "Mở toàn màn hình & bot tín hiệu 24/7",
