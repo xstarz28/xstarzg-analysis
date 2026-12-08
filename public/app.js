@@ -10024,6 +10024,7 @@ function bindUiEvents() {
   var msgOwnerBotStatus = $id('msgTgOfficialBotStatus');
 
   var currentDeepLinkUrl = null;
+  var currentBotUsername = '';
 
   function openTelegramVipModal(opts) {
     var curUser = state.user;
@@ -10072,6 +10073,7 @@ function bindUiEvents() {
         }).then(function (r) { return r.json(); }).then(function (d) {
           if (linkStart) linkStart.style.opacity = '1';
           if (d && d.ok) {
+            if (d.botUsername) currentBotUsername = String(d.botUsername).replace(/^@/, '');
             if (d.deepLink) {
               currentDeepLinkUrl = d.deepLink;
               if (linkStart) linkStart.href = d.deepLink;
@@ -10163,7 +10165,13 @@ function bindUiEvents() {
         if (d && d.ok) {
           if (msgOwnerBotStatus) {
             msgOwnerBotStatus.style.color = '#10b981';
-            msgOwnerBotStatus.textContent = fillTpl(T('ui.tgBotSaved', '✅ Done! Bot @{user} is now active for all users.'), { user: botVal });
+            /* Bila hanya webhook secret yang diisi, username diambil dari server
+               supaya pesan tidak berbunyi "Bot @ is now active" tanpa nama. */
+            var shownBot = (d && d.botUsername) ? String(d.botUsername).replace(/^@/, '')
+              : (botVal || currentBotUsername);
+            msgOwnerBotStatus.textContent = shownBot
+              ? fillTpl(T('ui.tgBotSaved', '✅ Done! Bot @{user} is now active for all users.'), { user: shownBot })
+              : T('ui.tgBotSaved', '✅ Saved.').replace('@{user}', '').replace('@', '');
           }
           // Refresh deep-link seketika, tanpa menghapus pesan sukses.
           openTelegramVipModal({ keepBotStatus: true });
