@@ -65,10 +65,13 @@ self.addEventListener('push', (event) => {
   }
   const title = String(data.title || 'XStarZG').slice(0, 80);
   const body = String(data.body || '').slice(0, 400);
+  /* Android/Chrome tidak selalu merender ikon SVG pada notifikasi — hasilnya
+     kotak putih kosong di task bar. Pakai PNG 192px yang sudah ada di manifest
+     supaya logo benar-benar muncul. */
   const options = {
     body: body,
-    icon: '/assets/logo.svg',
-    badge: '/assets/favicon.svg',
+    icon: '/assets/icon-192.png',
+    badge: '/assets/icon-192.png',
     tag: String(data.tag || 'xstarzg-signal'),
     data: { url: data.url || '/' },
     renotify: true

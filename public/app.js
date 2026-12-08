@@ -1310,6 +1310,19 @@ function signalLockStore() {
    sessionStorage. Sebelumnya hanya di memori, sehingga refresh layar — persis
    yang dilakukan user saat melihat skor tinggi — menghapus bukti konfirmasi dan
    kandidat yang sama tidak pernah terbit. */
+/* Kandidat sinyal M5 ditahan per candle yang sudah tutup. Tanpa ini, satu
+   bacaan yang lolos gerbang langsung berubah menjadi "NO ORDER" beberapa detik
+   kemudian hanya karena harga bergerak di dalam candle yang sama — persis
+   keluhan "entry M5 belum stabil". Tahanan ini HANYA untuk tampilan: penerbitan
+   sinyal tetap memakai evaluasi gerbang yang sebenarnya + dua siklus >=60 detik,
+   jadi tidak ada sinyal palsu yang lahir dari tahanan. */
+var M5_HOLD_KEY = 'xs_m5hold_v1';
+function loadM5Hold() {
+  try { return JSON.parse(sessionStorage.getItem(M5_HOLD_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveM5Hold(obj) {
+  try { sessionStorage.setItem(M5_HOLD_KEY, JSON.stringify(obj || {})); } catch (e) {}
+}
 var SIGNAL_WATCH_KEY = 'xs_sigwatch_v1';
 function loadSignalPublishWatch() {
   if (state.signalPublishWatch) return state.signalPublishWatch;
@@ -2166,6 +2179,27 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
               num(a.confluenceScore, 0) >= Math.max(80, adaptiveMinScore(tfA)) &&
               a.signalEligible && !a.__estFeed && !a.feedUnverified && feedReal &&
               !signalCooldownActive(symbol, tfA);
+            /* Tahanan kandidat per candle M5 yang sudah tutup: dipakai HANYA untuk
+               tampilan (lihat M5_HOLD_KEY). Penerbitan tetap menuntut gerbang hidup. */
+            var holdAnchor = Number(a.anchorClosedTime || 0);
+            var holdStore = loadM5Hold();
+            var holdKey = String(symbol).toUpperCase() + '|' + tfA + '|' + String(state.mode || 'trader') + '|' +
+              String(state.mode === 'investor' ? 'spot' : (state.subMode || 'futures'));
+            if (manualJournalEligible) {
+              holdStore[holdKey] = {
+                anchor: holdAnchor, dir: a.direction,
+                score: num(a.confluenceScore, 0), at: Date.now()
+              };
+            } else {
+              var heldCandidate = holdStore[holdKey];
+              if (heldCandidate && holdAnchor && heldCandidate.anchor === holdAnchor &&
+                  (a.direction === heldCandidate.dir || a.direction === 'NEUTRAL')) {
+                a.candidateHold = heldCandidate;
+              } else if (heldCandidate && holdAnchor && heldCandidate.anchor !== holdAnchor) {
+                delete holdStore[holdKey];
+              }
+            }
+            saveM5Hold(holdStore);
             /* Dua siklus berturut-turut sebelum terbit.
                Satu bacaan tinggi yang langsung jatuh (mis. XRP/USDT M5 88 lalu 50
                pada evaluasi berikutnya) dulu langsung terbit sebagai sinyal dan
@@ -3323,6 +3357,26 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       dir: (a.direction === 'LONG' ? T('ui.tbLong', '▲ LONG / BUY') : T('ui.tbShort', '▼ SHORT / SELL')),
       s: num(a.confluenceScore, 0).toFixed(0)
     });
+    bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.42)'; color = '#fde68a';
+  } else if (a.candidateHold && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels &&
+    !(isSpot && a.direction !== 'LONG')) {
+    /* Gerbang bisa berbalik hanya karena harga bergerak DI DALAM candle M5 yang
+       sama. Kandidat yang sudah lolos pada candle itu ditahan sampai candle
+       berikutnya tutup, supaya angka tidak berkedip. Ini bukan sinyal terbit:
+       jurnal & Telegram tetap menunggu gerbang hidup + dua siklus >=60 detik. */
+    html = fillTpl(T('ui.eGateCandidate', '🟡 KANDIDAT SINYAL — belum terbit & belum terkunci (TF {tf} • {dir} • skor {s}). Angka Entry/SL/TP dihitung ulang setiap candle {tf} baru tutup, jadi bisa bergeser atau gugur bila skor turun. Butuh konfirmasi dua siklus ≥60 detik sebelum masuk jurnal dan Telegram.'), {
+      tf: (a.timeframe || state.tf),
+      dir: (a.direction === 'LONG' ? T('ui.tbLong', '▲ LONG / BUY') : T('ui.tbShort', '▼ SHORT / SELL')),
+      s: num(a.candidateHold.score, num(a.confluenceScore, 0)).toFixed(0)
+    });
+    var holdAtMs = Number(a.candidateHold.anchor || 0) * 1000;
+    if (holdAtMs > 0) {
+      try {
+        html += ' · candle ' + new Date(holdAtMs).toLocaleString(undefined, {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+      } catch (e) {}
+    }
     bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.42)'; color = '#fde68a';
   } else {
     var why = (a.gating && a.gating.active && a.gating.active.length)
@@ -9973,7 +10027,13 @@ function bindUiEvents() {
 
   function openTelegramVipModal() {
     var curUser = state.user;
-    var isOwner = curUser && curUser.tier === 'OWNER_VIP';
+    /* Sesi Owner dari server memakai tier 'OWNER' (bukan 'OWNER_VIP'), sehingga
+       kotak pengaturan bot — termasuk kolom webhook secret — dulu tetap
+       tersembunyi untuk pemilik akun. Sekarang semua penanda owner dikenali. */
+    var isOwner = !!(curUser && (
+      curUser.tier === 'OWNER_VIP' || curUser.tier === 'OWNER' ||
+      curUser.isOwner === 1 || curUser.role === 'owner'
+    ));
     var isAffiliate = curUser && (curUser.isAffiliate || curUser.role === 'affiliate');
     var isVip = isOwner || isAffiliate || (curUser && curUser.tier === 'VIP' && (!curUser.vipUntil || curUser.vipUntil > Date.now()));
 
