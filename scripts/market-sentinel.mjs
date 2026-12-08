@@ -52,15 +52,21 @@ function saveCache(cache) {
   } catch (e) {}
 }
 
-/* ==================== PENGINGAT NEWS 1 JAM SEBELUM RILIS ====================
+/* ==================== PENGINGAT NEWS 90 MENIT SEBELUM RILIS ====================
    Kalender ekonomi resmi (/api/news/calendar) dibaca sekali per putaran
-   sentinel. Hanya event dampak HIGH untuk mata uang yang punya pair di katalog,
-   dan hanya yang rilisnya 0-60 menit lagi. Setiap event dikirim sekali saja
+   sentinel. Semua event dampak untuk mata uang yang punya pair di katalog,
+   dan hanya yang rilisnya 0-90 menit lagi. Setiap event dikirim sekali saja
    (cache.newsNotified) supaya tidak membanjiri HP tiap 5 menit.
    Pengiriman memakai Web Push; Telegram tidak dipakai agar tidak dobel dengan
    alert posisi. Kuota Cloudflare: 1 request kalender + 1 request daftar
    perangkat per putaran (288/hari), jauh di bawah batas gratis. */
-const NEWS_WINDOW_MS = 60 * 60 * 1000;
+/* Jendela pengingat 90 menit, bukan 60.
+   Dengan 60 menit, agenda yang baru tampil di panel saat usianya tepat "1 jam
+   lagi" belum masuk jendela pada putaran sentinel berikutnya, sehingga pemilik
+   akun melihat berita 1 jam ke depan tanpa satu pun notifikasi. Pada 90 menit,
+   pengingat selalu sudah berbunyi sebelum jamnya tersisa 1 jam. Dikirim sekali
+   per event (cache.newsNotified), jadi tidak ada pesan berulang. */
+const NEWS_WINDOW_MS = 90 * 60 * 1000;
 const NEWS_CURRENCIES = new Set(['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNY', 'XAU', 'XAG']);
 
 export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, windowMs = NEWS_WINDOW_MS) {
@@ -2181,7 +2187,7 @@ async function runSentinel() {
     console.log('⚠️ [XSTARZG SENTINEL] Pemindaian pasar otonom gagal:', scanErr && scanErr.message);
   }
 
-  /* 0b. Pengingat news 1 jam sebelum rilis — JUGA dijalankan sebelum gerbang
+  /* 0b. Pengingat news sebelum rilis (jendela 90 menit) — JUGA dijalankan sebelum gerbang
      cloud. Dulu blok ini berada setelah `return` ketika jurnal/alarm cloud tidak
      terjangkau, sehingga kalender ekonomi tidak pernah dibaca sama sekali dan
      HP sunyi sampai event berstatus DONE. Kalender berasal dari feed publik,

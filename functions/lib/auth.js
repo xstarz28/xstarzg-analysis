@@ -67,44 +67,7 @@ export async function verifyJwt(token, secret = 'xstarzg-2026-quant-secret') {
   }
 }
 
-/* ============ AKSES AUDIT SEMENTARA — DIHAPUS SETELAH VERIFIKASI ============
-   Diminta pemilik untuk membuka seluruh halaman XStarZG (Owner/VIP) selama
-   pemeriksaan, tanpa mengubah akun asli. Kunci acak, hanya berlaku sampai
-   AUDIT_UNTIL_MS, dan HANYA dibaca dari header/cookie/kueri yang membawa kunci
-   itu — tidak pernah mengaktifkan akses untuk pengunjung biasa. Blok ini
-   dihapus kembali begitu verifikasi selesai. */
-export const AUDIT_KEY = '73374923edcc090cd3337cab384916e2ee98afbb';
-const AUDIT_UNTIL_MS = 1796707500000; // 2026-12-08T05:25:00Z
-function auditRequestKey(request) {
-  try {
-    const auth = request.headers.get('Authorization') || '';
-    const bearer = auth.replace(/^Bearer\s+/i, '').trim();
-    if (bearer) return bearer;
-    const cookie = request.headers.get('Cookie') || '';
-    const match = cookie.match(new RegExp('(?:^|;\\s*)' + SESSION_COOKIE + '=([^;]+)'));
-    if (match) return decodeURIComponent(match[1]);
-    return new URL(request.url).searchParams.get('audit') || '';
-  } catch (e) {
-    return '';
-  }
-}
-export function auditSession(request) {
-  if (Date.now() > AUDIT_UNTIL_MS) return null;
-  if (auditRequestKey(request) !== AUDIT_KEY) return null;
-  return {
-    email: OWNER_EMAILS[0],
-    name: 'Audit',
-    tier: 'OWNER_VIP',
-    role: 'owner',
-    isOwner: 1,
-    isAffiliate: 0,
-    vipUntil: 9999999999999
-  };
-}
-
 export async function authenticateRequest(request, env) {
-  const audit = auditSession(request);
-  if (audit) return audit;
   const token = readSessionToken(request);
   if (!token) return null;
   return await verifyJwt(token, (env && env.JWT_SECRET) || 'xstarzg-2026-quant-secret');
@@ -141,8 +104,6 @@ export async function d1VipUntil(env, email) {
 /* Keputusan akses untuk halaman/aset terbatas (Owner, Affiliate, VIP aktif).
    reason: 'unauthenticated' | 'invalid_session' | 'forbidden' | 'server_not_configured' */
 export async function resolvePrivilegedAccess(request, env) {
-  const audit = auditSession(request);
-  if (audit) return { ok: true, user: audit, until: audit.vipUntil };
   const secret = authSecret(env);
   if (!secret) return { ok: false, reason: 'server_not_configured' };
   const token = readSessionToken(request);
