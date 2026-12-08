@@ -890,50 +890,71 @@ function scanDexOnce() {
             state.dexCandleCache.set(entry.pool.address, { at: Date.now(), feed });
             return feed;
           });
-      return feedPromise.then(feed => {
+      /* Candle M5 pool diambil terpisah dari skor engine: pool baru yang riwayat
+         H1-nya belum 40 bar tetap punya status trigger M5, bukan kolom kosong.
+         Hanya CFG.dexPerCycle (4) pool teratas per siklus, jadi tidak menambah
+         beban rate limit GeckoTerminal. */
+      const m5Promise = geckoOhlcv(entry.network, entry.pool.address, 'minute?aggregate=5&limit=300')
+        .catch(() => null)
+        .then(list => (Array.isArray(list) && list.length >= 60 ? list : null));
+
+      return Promise.all([feedPromise.catch(() => null), m5Promise]).then(([feed, m5Candles]) => {
         const candles = feed && feed.candles ? feed.candles : [];
-        if (candles.length < 40) throw new Error('candle pool kurang (' + candles.length + ')');
         const symbol = dexBaseRow(entry).symbol;
-        if (state.core && state.core.registerDynamicInstrument) {
-          state.core.registerDynamicInstrument({
-            symbol, name: entry.pool.name || symbol, assetClass: 'crypto',
-            provider: 'geckoterminal', providerSymbol: entry.pool.address,
-            isRealtime: true, delayMinutes: 0,
-            basePrice: Number(entry.pool.base_token_price_usd) || 1, cotCategory: 'DEX'
-          });
+        let scored = null;
+        if (candles.length >= 40 && feed) {
+          if (state.core && state.core.registerDynamicInstrument) {
+            state.core.registerDynamicInstrument({
+              symbol, name: entry.pool.name || symbol, assetClass: 'crypto',
+              provider: 'geckoterminal', providerSymbol: entry.pool.address,
+              isRealtime: true, delayMinutes: 0,
+              basePrice: Number(entry.pool.base_token_price_usd) || 1, cotCategory: 'DEX'
+            });
+          }
+          const parsed = analyze(symbol, feed.timeframe, candles);
+          if (parsed) {
+            scored = {
+              a: parsed.analysis,
+              agreement: parsed.agreement,
+              timeframe: feed.timeframe,
+              stack: feed.timeframe === 'H1' ? { H1: candles } : null
+            };
+          }
         }
-        const parsed = analyze(symbol, feed.timeframe, candles);
-        if (!parsed) throw new Error('engine tanpa skor');
-        const a = parsed.analysis;
-        /* Trigger M5 dari pool yang sama: candle 5 menit GeckoTerminal. Maksimal
-           CFG.dexPerCycle (4) pool per siklus, jadi tidak menambah beban rate
-           limit. Dengan ini meme coin memakai standar entry yang SAMA dengan
-           crypto CEX dan TradFi, bukan gate terpisah yang lebih longgar. */
-        const stack = (feed.timeframe === 'H1' && candles.length >= 40) ? { H1: candles } : null;
-        return geckoOhlcv(entry.network, entry.pool.address, 'minute?aggregate=5&limit=300')
-          .catch(() => null)
-          .then(m5Candles => ({
-            address: entry.pool.address,
-            engineScore: a.confluenceScore,
-            scoreKind: 'ENGINE',
-            tier: tierOf(a.confluenceScore, a.signalTier),
-            timeframe: feed.timeframe,
-            direction: a.direction,
-            agreement: parsed.agreement,
-            m5Candles: Array.isArray(m5Candles) && m5Candles.length >= 60 ? m5Candles : null,
-            m5Stack: stack
-          }));
+        if (!scored && !m5Candles) throw new Error('riwayat pool kurang');
+        const value = { address: entry.pool.address, m5Candles, m5Stack: scored ? scored.stack : null };
+        if (scored) {
+          value.engineScore = scored.a.confluenceScore;
+          value.scoreKind = 'ENGINE';
+          value.tier = tierOf(scored.a.confluenceScore, scored.a.signalTier);
+          value.timeframe = scored.timeframe;
+          value.direction = scored.a.direction;
+          value.agreement = scored.agreement;
+        }
+        return value;
       });
     }).then(results => {
       let enriched = 0;
+      let warned = false;
       results.forEach(r => {
-        if (!r.ok) return;
+        if (!r.ok) {
+          // Satu peringatan per siklus: cukup untuk mendiagnosis kegagalan feed
+          // tanpa membanjiri konsol tiap 90 detik.
+          if (!warned) {
+            warned = true;
+            console.warn('[dex] skor engine/M5 ditunda:', r.error && r.error.message);
+          }
+          return;
+        }
         const row = rows.get(r.value.address);
         if (!row) return;
-        enriched++;
-        const merged = { ...row, ...r.value, score: r.value.engineScore, at: Date.now() };
+        const merged = { ...row, ...r.value, at: Date.now() };
         delete merged.m5Candles;
         delete merged.m5Stack;
+        if (typeof merged.engineScore === 'number') {
+          merged.score = merged.engineScore;
+          enriched++;
+        }
         if (r.value.m5Candles) {
           try { applyM5Trigger(merged, r.value.m5Candles, r.value.m5Stack); } catch (e) { merged.m5 = null; }
         }
