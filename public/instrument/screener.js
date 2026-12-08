@@ -219,6 +219,7 @@ const state = {
   m5Lost: new Map(),         // symbol -> jejak READY yang gugur (level dibatalkan)
   cexExtraRows: new Map(),   // symbol -> baris pair tambahan dari giliran sebelumnya
   extraCursor: 0,            // posisi jendela pair tambahan
+  tradfiM5At: 0,             // kapan trigger M5 TradFi terakhir dicek
   lastSig: { cex: '', dex: '', tradfi: '' },  // isi terakhir yang sudah digambar di DOM
   errors: { cex: 0, dex: 0 }
 };
@@ -644,15 +645,11 @@ function scanCryptoOnce() {
   });
 }
 
-/* Cek trigger M5 untuk baris yang lolos gate H1 (maks 12 teratas, 3 paralel). */
-function enrichTriggers(rows) {
-  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
-  return mapLimit(candidates, 4, row => {
-    const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
-    return binanceKlines(bs, '5m', 300).then(candles => {
-      const stack = (row.h1Candles && row.h1Candles.length >= 40)
-        ? { H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }
-        : null;
+/* Satu tempat untuk menilai trigger M5 + histeresis READY. Dipakai crypto CEX
+   (candle Binance) dan TradFi (candle dari /api/market/ohlcv) supaya kedua
+   kelas aset memakai syarat yang sama persis: arah searah, lolos gate, skor ≥
+   ambang, tanpa veto, dan bertahan 2 menit sebelum level dibekukan. */
+function applyM5Trigger(row, candles, stack) {
       const parsed = analyze(row.symbol, 'M5', candles, stack);
       if (!parsed) { row.m5 = null; return; }
       const m5 = parsed.analysis;
@@ -732,8 +729,49 @@ function enrichTriggers(rows) {
            batal secara sah (arah berbalik / SL tembus / rusak 2 siklus). */
         ready: !!latch
       };
-    }).catch(() => { row.m5 = null; });
+    }
+
+/* Cek trigger M5 untuk baris crypto yang lolos gate H1 (maks 12 teratas). */
+function enrichTriggers(rows) {
+  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
+  return mapLimit(candidates, 4, row => {
+    const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
+    return binanceKlines(bs, '5m', 300)
+      .then(candles => {
+        const stack = (row.h1Candles && row.h1Candles.length >= 40)
+          ? { H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }
+          : null;
+        applyM5Trigger(row, candles, stack);
+      })
+      .catch(() => { row.m5 = null; });
   });
+}
+
+/* TradFi (forex, logam, komoditas, saham): Yahoo menolak CORS di browser, jadi
+   candle M5 diambil lewat endpoint Functions yang sama dengan terminal. Dulu
+   baris TradFi TIDAK PERNAH punya trigger M5 — kolom rencananya selalu "belum
+   ada order", sehingga sinyal forex/komoditas terasa palsu atau kedaluwarsa.
+   Sekarang baris yang lolos snapshot diperiksa trigger M5-nya dengan aturan
+   yang identik dengan crypto.
+   Kuota dijaga: hanya 3 baris skor tertinggi, maksimal sekali per menit. */
+function enrichTradFiTriggers(rows) {
+  const list = (rows || []).filter(r => r && r.symbol).slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+  if (!list.length) return Promise.resolve();
+  const nowTs = Date.now();
+  if (state.tradfiM5At && nowTs - state.tradfiM5At < 60000) return Promise.resolve();
+  state.tradfiM5At = nowTs;
+  return mapLimit(list, 2, row => fetch('/api/market/ohlcv?symbol=' + encodeURIComponent(row.symbol) + '&tfs=H1,M5&limit=300', { cache: 'no-store' })
+    .then(res => (res.ok ? res.json() : null))
+    .then(j => {
+      if (!j || !j.ok || !j.series) return;
+      const m5 = j.series.M5 && j.series.M5.candles;
+      const h1 = j.series.H1 && j.series.H1.candles;
+      if (!Array.isArray(m5) || m5.length < 60) return;
+      row.h1Candles = Array.isArray(h1) ? h1 : null;
+      const stack = (Array.isArray(h1) && h1.length >= 40) ? { H1: h1 } : null;
+      applyM5Trigger(row, m5, stack);
+    })
+    .catch(() => {}));
 }
 
 function dexGate(pool) {
@@ -1958,7 +1996,23 @@ async function boot() {
   loadJson('/data/screener.json')
     .then(snap => { state.tradfi = snap && snap.ok ? snap : null; })
     .catch(() => { state.tradfi = null; })
-    .then(() => { if (!state.publicTeaser) renderTradFi(); });
+    .then(() => {
+      if (state.publicTeaser) return;
+      renderTradFi();
+      /* Harga benar-benar bergerak setelah snapshot dibuat, jadi trigger M5
+         TradFi diperiksa ulang tiap menit dari candle terbaru — bukan sekali
+         saat snapshot dibangun. Ini yang membuat kolom rencana forex/logam/
+         komoditas bisa menulis level entry nyata, bukan "tunggu" selamanya. */
+      const tradFiRows = () => {
+        const s = state.tradfi;
+        return s && Array.isArray(s.instruments) ? s.instruments : [];
+      };
+      enrichTradFiTriggers(tradFiRows()).then(() => { if (state.tradfiM5At) renderTradFi(); });
+      setInterval(() => {
+        if (document.hidden || state.publicTeaser) return;
+        enrichTradFiTriggers(tradFiRows()).then(() => { if (state.tradfiM5At) renderTradFi(); });
+      }, 60000);
+    });
 
 
 

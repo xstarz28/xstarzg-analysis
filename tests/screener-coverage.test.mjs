@@ -56,6 +56,22 @@ test('panel sebab gate ada di HTML dan dirender dari data yang sama', () => {
   }
 });
 
+test('TradFi memakai trigger M5 sungguhan, bukan status "tunggu" selamanya', () => {
+  assert.ok(src.includes('function applyM5Trigger('), 'penilaian M5 harus satu fungsi bersama');
+  assert.ok(/applyM5Trigger\(row, candles, stack\);/.test(src), 'CEX memakai penilaian yang sama');
+  assert.ok(src.includes('function enrichTradFiTriggers('), 'TradFi harus punya pengayaan trigger');
+  assert.ok(src.includes("'&tfs=H1,M5&limit=300'"), 'candle TradFi diambil lewat endpoint yang sama dengan terminal');
+  assert.ok(src.includes('state.tradfiM5At'), 'dibatasi agar kuota Functions tidak habis');
+  assert.ok(/}, 60000\);/.test(src), 'trigger TradFi diperiksa ulang tiap menit');
+});
+
+test('dispatch cron tidak lagi mengirim dua workflow pada detik yang sama', () => {
+  const cron = fs.readFileSync(path.join(root, 'worker/cron-dispatch/index.js'), 'utf8');
+  assert.ok(cron.includes('minute % 15 === 2'), 'screener digeser 2 menit dari sentinel');
+  assert.ok(cron.includes('triggerWithRetry('), 'dispatch punya percobaan ulang');
+  assert.ok(cron.includes('RETRY_DELAY_MS'), 'jeda sebelum mencoba lagi');
+});
+
 test('panel menjelaskan bahwa ambang tidak diubah', () => {
   assert.ok(src.includes('thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5'),
     'ringkasan panel harus menyatakan ambang tetap');

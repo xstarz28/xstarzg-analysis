@@ -55,11 +55,32 @@ async function trigger(env, workflow) {
   return { workflow, ok: false, status: res.status, detail };
 }
 
+/* Dua dispatch yang jatuh dalam hitungan detik pernah membuat GitHub menolak
+   MEMULAI job sama sekali (conclusion startup_failure, 0 job) — bukan workflow
+   yang salah, karena file yang sama berjalan normal lima menit sebelumnya dan
+   sesudahnya. Jadi dispatch diberi jeda dan satu percobaan ulang sebagai jaring
+   pengaman, bukan dibiarkan hilang diam-diam. */
+const RETRY_DELAY_MS = 20000;
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function triggerWithRetry(env, workflow) {
+  const first = await trigger(env, workflow);
+  if (first.ok) return first;
+  await sleep(RETRY_DELAY_MS);
+  const second = await trigger(env, workflow);
+  return second.ok ? Object.assign({ retried: true }, second) : Object.assign({ retried: true }, second, { firstAttempt: first });
+}
+
 export default {
   async scheduled(event, env) {
     const minute = new Date(event.scheduledTime).getUTCMinutes();
-    const hasil = [await trigger(env, 'market-sentinel.yml')];
-    if (minute % 15 === 0) hasil.push(await trigger(env, 'screener-refresh.yml'));
+    const hasil = [await triggerWithRetry(env, 'market-sentinel.yml')];
+    /* Screener digeser 2 menit dari sentinel (:02/:17/:32/:47). Dulu keduanya
+       dikirim pada menit yang sama, dua detik berselang. */
+    if (minute % 15 === 2) hasil.push(await triggerWithRetry(env, 'screener-refresh.yml'));
     console.log(JSON.stringify(hasil));
   },
 
