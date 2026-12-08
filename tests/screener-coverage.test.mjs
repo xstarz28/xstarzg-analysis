@@ -72,6 +72,17 @@ test('dispatch cron tidak lagi mengirim dua workflow pada detik yang sama', () =
   assert.ok(cron.includes('RETRY_DELAY_MS'), 'jeda sebelum mencoba lagi');
 });
 
+test('READY muncul sendiri tanpa menunggu scan penuh atau muat ulang layar', () => {
+  assert.ok(/triggerCycleMs:\s*25000/.test(src), 'trigger M5 punya ritme sendiri');
+  assert.ok(/function refreshCexTriggers\(\)/.test(src), 'ada penyegar trigger terpisah');
+  assert.ok(/refreshCexTriggers\(\);\s*\}, CFG\.triggerCycleMs\)/.test(src), 'penyegar dijalankan berkala');
+  assert.ok(/enrichTriggers\(\[\.\.\.state\.cexRows\.values\(\)\]\)\s*\.then\(\(\) => renderCex\(\)\)/.test(src),
+    'tabel digambar ulang setelah trigger disegarkan');
+  assert.ok(src.includes('state.m5Latch.has(sym) || (row.m5 && row.m5.readyNow)'),
+    'baris yang menunggu matang / READY tidak dibuang rotasi');
+  assert.ok(src.includes('sessionStorage.setItem(SEEN_KEY'), 'lencana NEW bertahan setelah muat ulang');
+});
+
 test('meme coin memakai trigger M5 pool yang sama, bukan gate lebih longgar', () => {
   assert.ok(src.includes("'minute?aggregate=5&limit=300'"), 'candle M5 pool dari GeckoTerminal');
   assert.ok(/applyM5Trigger\(merged, r\.value\.m5Candles, r\.value\.m5Stack\)/.test(src), 'pool dinilai dengan fungsi trigger yang sama');

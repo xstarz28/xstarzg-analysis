@@ -157,6 +157,11 @@ function saveHist(h) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); 
 
 const CFG = {
   cexCycleMs: 15000,        // scan ulang semua crypto tiap 15 detik
+  /* Trigger M5 crypto punya ritme sendiri: cukup 12 permintaan candle 5 menit,
+     bukan 32 pair × (H1 + D1 + M5). Scan penuh di HP bisa berjalan menit-an,
+     dan selama itu lencana READY tidak pernah berubah karena hanya dihitung di
+     akhir scan — layar terasa beku padahal level sudah matang. */
+  triggerCycleMs: 25000,
   dexCycleMs: 90000,        // trending DEX tiap 90 detik (GeckoTerminal ~30 req/menit)
   /* 8 permintaan paralel (dulu 4): beban weight Binance Vision per siklus tidak
      berubah, hanya antreannya yang lebih pendek. */
@@ -200,8 +205,7 @@ const state = {
   core: null,
   catalog: [],
   cexRows: new Map(),     // symbol -> row
-  cexDailyCache: new Map(),   // binanceSymbol -> { at, data } (candle D1)
-  dexRows: new Map(),     // pool address -> row
+  cexDailyCache: new Map(),   // binanceSymbol -> { at, data } (candle D1)  dexRows: new Map(),     // pool address -> row
   tradfi: null,
   seenEligible: new Set(),
   firstSeen: new Map(),
@@ -625,7 +629,12 @@ function scanCryptoOnce() {
     rows.forEach(row => { if (row.extra) state.cexExtraRows.set(row.symbol, row); });
     state.cexExtraRows.forEach((row, sym) => {
       if (rows.has(sym)) return;
-      if (mergedAt - Number(row.scanAt || 0) > CFG.extraKeepMs) { state.cexExtraRows.delete(sym); return; }
+      /* Baris yang sedang menunggu matang atau sudah READY TIDAK dibuang walau
+         gilirannya lewat: level yang tayang tidak boleh hilang sendiri lalu
+         muncul lagi sebagai "baru". Baris seperti ini tetap disegarkan oleh
+         loop trigger M5, jadi level basi langsung gugur dengan alasannya. */
+      const live = state.m5Latch.has(sym) || (row.m5 && row.m5.readyNow);
+      if (!live && mergedAt - Number(row.scanAt || 0) > CFG.extraKeepMs) { state.cexExtraRows.delete(sym); return; }
       rows.set(sym, row);
     });
     /* Skor H1/H4 hanyalah SETUP. Yang boleh disebut siap entry adalah yang
@@ -734,8 +743,7 @@ function applyM5Trigger(row, candles, stack) {
 
 /* Cek trigger M5 untuk baris crypto yang lolos gate H1 (maks 12 teratas). */
 function enrichTriggers(rows) {
-  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
-  return mapLimit(candidates, 4, row => {
+  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);  return mapLimit(candidates, 4, row => {
     const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
     return binanceKlines(bs, '5m', 300)
       .then(candles => {
@@ -746,6 +754,16 @@ function enrichTriggers(rows) {
       })
       .catch(() => { row.m5 = null; });
   });
+}
+
+/* Penyegar trigger M5 crypto: hanya candle 5 menit untuk baris yang lolos gate,
+   lalu gambar ulang tabel. Dipakai loop 25 detik supaya READY muncul sendiri
+   (dan gugur sendiri) tanpa menunggu scan penuh atau sentuhan layar. */
+function refreshCexTriggers() {
+  if (!state.cexRows.size) return Promise.resolve();
+  return enrichTriggers([...state.cexRows.values()])
+    .then(() => renderCex())
+    .catch(() => {});
 }
 
 /* TradFi (forex, logam, komoditas, saham): Yahoo menolak CORS di browser, jadi
@@ -1141,8 +1159,32 @@ function markSeen(row) {
   if (!state.seenEligible.has(row.symbol)) {
     state.seenEligible.add(row.symbol);
     state.firstSeen.set(row.symbol, Date.now());
+    /* Disimpan per sesi: tanpa ini, satu kali muat ulang halaman membuat semua
+       baris dicap NEW lagi padahal instrumennya sama — persis yang membuat
+       level yang tadi "menunggu order" terlihat seperti sinyal baru. */
+    saveSeen();
   }
 }
+
+const SEEN_KEY = 'xs_scr_seen_v1';
+function loadSeen() {
+  try { return JSON.parse(sessionStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveSeen() {
+  try { sessionStorage.setItem(SEEN_KEY, JSON.stringify(Object.fromEntries(state.firstSeen))); } catch (e) {}
+}
+/* Lencana NEW hanya berguna untuk instrumen yang benar-benar baru masuk daftar.
+   Satu jam setelah pertama terlihat, instrumen itu bukan berita lagi. */
+(function restoreSeen() {
+  const saved = loadSeen();
+  const now = Date.now();
+  Object.keys(saved).forEach(sym => {
+    const at = Number(saved[sym]);
+    if (!isFinite(at) || now - at > 3600000) return;
+    state.seenEligible.add(sym);
+    state.firstSeen.set(sym, at);
+  });
+})();
 
 /* Kolom rencana menjawab satu pertanyaan: SEKARANG pasang order apa?
    Dulu kolom ini hanya menampilkan level + kalimat "bias saja ... jangan market",
@@ -2048,6 +2090,13 @@ async function boot() {
       if (state.publicTeaser) return;
       scanCryptoOnce();
       setInterval(() => { if (!document.hidden) scanCryptoOnce(); }, CFG.cexCycleMs);
+      /* Loop trigger M5 terpisah dari scan penuh: inilah yang membuat tabel
+         berubah sendiri begitu sebuah setup matang jadi READY (atau gugur),
+         tanpa menunggu scan berikutnya selesai dan tanpa muat ulang layar. */
+      setInterval(() => {
+        if (document.hidden || state.publicTeaser || state.cexScanning) return;
+        refreshCexTriggers();
+      }, CFG.triggerCycleMs);
       scanDexOnce();
       setInterval(() => { if (!document.hidden) scanDexOnce(); }, CFG.dexCycleMs);
     });
