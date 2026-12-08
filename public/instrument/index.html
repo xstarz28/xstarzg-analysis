@@ -100,6 +100,13 @@
   /* Di mode teaser, angka CEX/DEX/TradFi & hitungan siklus tidak relevan. */
   body.teaser-mode #pillCex, body.teaser-mode #pillDex,
   body.teaser-mode #pillTradfi, body.teaser-mode #pillClock { display: none; }
+  .view-tabs { display: flex; gap: 8px; margin: 0 0 14px; flex-wrap: wrap; }
+  .view-tab { cursor: pointer; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--muted); font-size: 12.5px; font-weight: 800; letter-spacing: .3px; }
+  .view-tab.active { border-color: #38bdf8; background: rgba(56,189,248,.12); color: #7dd3fc; }
+  /* Mode SCALPING menyembunyikan semua kartu sniper, menyisakan ruang scalping saja. */
+  body.view-scalping section.card:not(#scalpCard) { display: none !important; }
+  body.view-scalping .teaser-cta { display: none !important; }
   footer.note { font-size: 12.5px; color: var(--muted); }
   footer.note strong { color: var(--text); }
   @media (max-width: 780px) {
@@ -118,13 +125,33 @@
     <div class="brand">
       <img src="/assets/logo.svg" alt="XSTARZG" />
       <div>
-        <h1 data-en="Instrument Screener">Instrument Screener</h1>
-        <p>Hanya instrumen yang lolos skor engine — diperbarui otomatis</p>
+        <h1 id="screenerTitle">🎯 XStarZG SNIPER Screener</h1>
+        <p id="screenerSubtitle">Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine</p>
       </div>
     </div>
     <a class="cta" href="https://xstarzganalysis.pages.dev/">Entry &amp; pemantauan di XStarZG Analysis ↗</a>
     <a class="cta" href="/funding/" data-en="💸 Funding &amp; Carry" style="background:linear-gradient(135deg,#16a34a,#0d9488);">💸 Funding &amp; Carry</a>
   </header>
+
+  <div class="view-tabs" role="tablist" aria-label="Pilih otak screener">
+    <button type="button" class="view-tab active" id="tabViewSniper" data-view="sniper">🎯 SNIPER</button>
+    <button type="button" class="view-tab" id="tabViewScalping" data-view="scalping">⚡ SCALPING (M1–M15)</button>
+  </div>
+
+  <!-- ============ SCALPING: ruang sendiri, otak M5 ============ -->
+  <section class="card" id="scalpCard" style="display:none;">
+    <div class="card-head">
+      <h2>⚡ SCALPING — otak M5 <small>Daftar ini memakai trigger M5 engine (VWAP30, EMA9/21, RSI7, tekanan orderflow) yang sudah dihitung di browser. Target TP1 1:1, TP2 1:2, TP3 1:3. Tidak ada request tambahan: baris diambil dari siklus M5 yang sama dengan screener utama.</small></h2>
+      <div class="meta" id="scalpMeta">—</div>
+    </div>
+    <table id="tableScalp" hidden>
+      <thead>
+        <tr><th>Instrumen</th><th>Arah</th><th>Skor M5</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1 1:1</th><th class="num">TP2 1:2</th><th class="num">TP3 1:3</th><th>Trigger</th></tr>
+      </thead>
+      <tbody id="rowsScalp"></tbody>
+    </table>
+    <div class="empty" id="stateScalp">Menunggu siklus M5 pertama…</div>
+  </section>
 
   <div class="statusbar" id="statusbar">
     <span class="pill"><span class="dot busy" id="liveDot"></span><b id="liveLabel">Menyalakan engine…</b></span>
@@ -270,6 +297,6 @@
     Rekam jejak level yang sudah ditutup bisa diperiksa di <a href="/journal/">jurnal publik</a>. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=d727902a89"></script>
+<script type="module" src="/instrument/screener.js?v=42a86ceab8"></script>
 </body>
 </html>

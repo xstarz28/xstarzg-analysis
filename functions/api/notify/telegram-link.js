@@ -426,8 +426,11 @@ export async function onRequest(context) {
           await setSystemSetting(env, 'telegram_webhook_secret', newHookSecret);
         }
 
-        if (!newBotUsername && !newBotToken) {
-          return Response.json({ ok: false, error: 'Masukkan username bot atau bot token.' }, { status: 400, headers: CORS });
+        /* Secret webhook boleh disimpan SENDIRIAN: token bot sudah tersimpan di
+           D1, jadi Owner tidak perlu mengirim username ulang hanya untuk
+           mengunci webhook. Sebelumnya permintaan seperti itu ditolak 400. */
+        if (!newBotUsername && !newBotToken && !newHookSecret) {
+          return Response.json({ ok: false, error: 'Masukkan username bot, bot token, atau webhook secret.' }, { status: 400, headers: CORS });
         }
 
         let resolvedUsername = newBotUsername;
@@ -451,10 +454,25 @@ export async function onRequest(context) {
           await setSystemSetting(env, 'telegram_bot_username', resolvedUsername);
         }
 
+        /* Secret baru hanya berlaku setelah webhook didaftarkan ulang dengan
+           secret_token yang sama. Kalau tidak didaftarkan ulang, Telegram tetap
+           mengirim tanpa header secret dan webhook menolak semua update. */
+        if (newHookSecret) {
+          const tokenForHook = newBotToken ||
+            (env && env.TELEGRAM_BOT_TOKEN) ||
+            (await getSystemSetting(env, 'telegram_bot_token')) || '';
+          if (tokenForHook) {
+            try { await ensureWebhookRegistered(request, env, tokenForHook); } catch (e) {}
+          }
+        }
+
         return Response.json({
           ok: true,
           botUsername: resolvedUsername,
-          message: 'Pengaturan bot resmi berhasil disimpan!'
+          webhookSecretSet: !!newHookSecret,
+          message: newHookSecret
+            ? 'Pengaturan bot & webhook secret berhasil disimpan!'
+            : 'Pengaturan bot resmi berhasil disimpan!'
         }, { status: 200, headers: CORS });
       }
 

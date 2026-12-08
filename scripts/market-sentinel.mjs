@@ -128,6 +128,8 @@ async function alertUpcomingNews(cache) {
   const { sendPushToAll } = await import('./push-send.mjs');
   const escTg = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let sent = 0;
+  let pushOk = 0;
+  let tgOkCount = 0;
   for (const item of due) {
     const event = item.event;
     const ccy = String(event.ccy).toUpperCase();
@@ -166,13 +168,19 @@ async function alertUpcomingNews(cache) {
        "done" di dalam aplikasi. Sekarang yang gagal dicoba lagi pada putaran
        berikutnya sampai jam rilisnya lewat. */
     if (delivered) cache.newsNotified[item.key] = now;
-    if (result && result.ok) sent++;
+    if (result && result.ok) { sent++; pushOk++; }
+    if (tgOk) tgOkCount++;
     if (!delivered) {
       console.log(`[news] ❌ ${ccy} ${event.title}: tidak ada kanal yang berhasil (push: ${(result && (result.skipped || 'gagal')) || 'gagal'}, Telegram: gagal/tidak ada penerima) — dicoba lagi putaran berikutnya.`);
       console.log(`::warning title=News ${ccy} belum terkirim::${event.title.slice(0, 80)} — push: ${(result && (result.skipped || 'gagal')) || 'gagal'}; Telegram gagal.`);
     }
   }
   console.log(`[news] ${sent}/${due.length} pengingat news dikirim ke perangkat.`);
+  /* Bukti pengiriman yang bisa dibaca tanpa log job (log butuh hak admin).
+     Satu anotasi per putaran: berapa event jatuh tempo, berapa masuk lewat
+     Web Push, dan berapa lewat Telegram. Tanpa ini, "sudah dikirim atau belum"
+     hanya bisa ditebak. */
+  console.log(`::notice title=News alert ${due.length} due::push ${pushOk} ok, telegram ${tgOkCount} ok, gagal ${due.length - sent}`);
   return sent;
 }
 

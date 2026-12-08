@@ -3362,6 +3362,7 @@ function setScalpMode(on) {
   try { localStorage.setItem(SCALP_MODE_KEY, on ? '1' : '0'); } catch (e) {}
   var b = $id('btnScalpMode');
   if (b) b.classList.toggle('active', !!on);
+  if (typeof syncTfBarForMode === 'function') { try { syncTfBarForMode(); } catch (e) {} }
   if (on && SCALP_TFS.indexOf(String(state.tf)) < 0) {
     /* Scalping hanya sah di M1–M15. Dari H1/H4/D1 pindah ke M5 supaya entry
        tetap memakai otak SCALP; ini tetap analisis TF yang sama-sama dihitung
@@ -3730,9 +3731,15 @@ function syncTfBarForMode() {
   var bar = $id('timeframeBar');
   if (!bar) return;
   var isInv = state.mode === 'investor';
+  /* Mode scalping hanya melayani M1–M15. Menampilkan H1/H4/D1 di mode ini dulu
+     membuat trader mengira scalping boleh memakai TF besar; sekarang tombolnya
+     benar-benar disembunyikan, bukan sekadar diabaikan. */
+  var isScalpView = !!state.scalpMode && !isInv;
   Array.prototype.forEach.call(bar.querySelectorAll('.tf-btn'), function (b) {
     var tf = b.getAttribute('data-tf');
-    b.style.display = (isInv && INVESTOR_TFS.indexOf(tf) === -1) ? 'none' : '';
+    var hide = (isInv && INVESTOR_TFS.indexOf(tf) === -1) ||
+      (isScalpView && ['M1', 'M5', 'M15'].indexOf(tf) === -1);
+    b.style.display = hide ? 'none' : '';
   });
   if (isInv && INVESTOR_TFS.indexOf(state.tf) === -1) {
     state.tf = 'D1'; state.timeframe = 'D1';
@@ -10062,7 +10069,16 @@ function bindUiEvents() {
   if (btnSaveOwnerBotUser) {
     btnSaveOwnerBotUser.addEventListener('click', function () {
       var botVal = inpOwnerBotUser ? inpOwnerBotUser.value.trim().replace(/^@/, '') : '';
-      if (!botVal) {
+      var hookSecretEl = $id('inpTgWebhookSecret');
+      var hookVal = hookSecretEl ? String(hookSecretEl.value || '').trim() : '';
+      if (hookVal && !/^[A-Za-z0-9_-]{8,256}$/.test(hookVal)) {
+        if (msgOwnerBotStatus) {
+          msgOwnerBotStatus.style.color = '#f43f5e';
+          msgOwnerBotStatus.textContent = '⚠️ Webhook secret harus 8-256 karakter: huruf, angka, garis bawah, atau strip.';
+        }
+        return;
+      }
+      if (!botVal && !hookVal) {
         if (msgOwnerBotStatus) {
           msgOwnerBotStatus.style.color = '#f43f5e';
           msgOwnerBotStatus.textContent = T('ui.tgNeedBotFather', '⚠️ Enter your bot username from @BotFather!');
@@ -10079,7 +10095,7 @@ function bindUiEvents() {
         return fetch('/api/notify/telegram-link', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ action: 'set_bot_config', botUsername: botVal })
+          body: JSON.stringify({ action: 'set_bot_config', botUsername: botVal, webhookSecret: hookVal })
         }).then(function (r) { return r.json(); });
       }).then(function (d) {
         if (d && d.ok) {
@@ -10124,7 +10140,7 @@ function bindUiEvents() {
       closeTelegramVipModal();
       var pm = $id('paymentModal');
       var r = $id('vipModalReasonText');
-      if (r) r.textContent = 'Tingkatkan akun ke VIP Pro untuk membuka bot notifikasi Telegram 24/7 di HP serta akses tanpa batas ke seluruh 225 instrumen.';
+      if (r) r.textContent = T('ui.payReasonDefault', 'Tingkatkan akun ke VIP Pro untuk membuka akses tanpa batas ke seluruh instrumen dan 10 timeframe.');
       if (pm) pm.classList.remove('hidden');
       try { hydrateVipInvoice(); } catch (e) {}
     });

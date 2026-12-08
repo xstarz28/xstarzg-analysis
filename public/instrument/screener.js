@@ -2053,7 +2053,136 @@ function startPublicTeaser() {
   setInterval(() => { if (!document.hidden) scanTeaserOnce(); }, 60000);
 }
 
+/* ==================== SCALPING VIEW — ruang & otak sendiri ====================
+   Screener utama sekarang berlabel SNIPER (entry M15–H1, konfirmasi M5). Tab
+   SCALPING memakai trigger M5 engine yang SUDAH dihitung pada siklus yang sama:
+   tidak ada endpoint baru, tidak ada cron baru, tidak ada request tambahan —
+   jadi kuota Functions/Cloudflare tidak bertambah sama sekali. Selama tab ini
+   aktif, semua kartu sniper disembunyikan (lihat body.view-scalping). */
+const SCREENER_VIEW_KEY = 'xstarzg_screener_view_v1';
+function scalpViewOn() {
+  try { return localStorage.getItem(SCREENER_VIEW_KEY) === 'scalping'; } catch (e) { return false; }
+}
+function scalpRows() {
+  const out = [];
+  const push = (list, assetDefault) => (list || []).forEach(r => {
+    if (!r || !r.m5) return;
+    const dir = String(r.m5.direction || '').toUpperCase();
+    if (dir !== 'LONG' && dir !== 'SHORT') return;
+    const score = Number(r.m5.score);
+    if (!Number.isFinite(score) || score < 60) return;
+    out.push({
+      symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
+      ready: !!(r.m5.ready), lv: r.m5.levels || {}
+    });
+  });
+  push([...state.cexRows.values()], 'CRYPTO');
+  push(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [], 'TRADFI');
+  return out.sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || b.score - a.score);
+}
+function renderScalpBoard() {
+  const body = el('rowsScalp');
+  if (!body) return;
+  const rows = scalpRows();
+  const meta = el('scalpMeta');
+  if (meta) {
+    meta.textContent = rows.length
+      ? (rows.length + ' kandidat M5 · ' + rows.filter(r => r.ready).length + ' READY')
+      : '—';
+  }
+  const table = el('tableScalp');
+  const empty = el('stateScalp');
+  body.innerHTML = '';
+  if (!rows.length) {
+    if (table) table.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      empty.textContent = tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
+        'No M5 candidate in this cycle yet. Wait for the next cycle.');
+    }
+    return;
+  }
+  if (table) table.hidden = false;
+  if (empty) empty.hidden = true;
+  const price = (v) => (Number(v) > 0 ? fmtPrice(Number(v)) : '—');
+  rows.forEach(r => {
+    const lv = r.lv || {};
+    const entry = Number(lv.entry);
+    const sl = Number(lv.sl);
+    const risk = Math.abs(entry - sl);
+    const sign = r.dir === 'SHORT' ? -1 : 1;
+    const tp1 = Number(lv.tp1) || (risk > 0 ? entry + sign * risk : 0);
+    const tp2 = Number(lv.tp2) || (risk > 0 ? entry + sign * 2 * risk : 0);
+    const tp3 = risk > 0 ? entry + sign * 3 * risk : 0;
+
+    const tr = document.createElement('tr');
+    const tdSym = document.createElement('td');
+    tdSym.className = 'sym-cell';
+    tdSym.innerHTML = '<span class="sym">' + r.symbol + '</span><span class="sub">' +
+      (r.asset || '') + ' · M5</span>';
+    tr.appendChild(tdSym);
+
+    const tdDir = document.createElement('td');
+    tdDir.setAttribute('data-l', 'Arah');
+    tdDir.innerHTML = '<span class="' + (r.dir === 'LONG' ? 'bias-long' : 'bias-short') + '">' +
+      (r.dir === 'LONG' ? 'BUY' : 'SELL') + '</span>';
+    tr.appendChild(tdDir);
+
+    const tdScore = document.createElement('td');
+    tdScore.className = 'num';
+    tdScore.setAttribute('data-l', 'Skor M5');
+    tdScore.textContent = String(Math.round(r.score));
+    tr.appendChild(tdScore);
+
+    [['Entry', entry], ['SL', sl], ['TP1 1:1', tp1], ['TP2 1:2', tp2], ['TP3 1:3', tp3]].forEach(([label, v]) => {
+      const td = document.createElement('td');
+      td.className = 'num plan';
+      td.setAttribute('data-l', label);
+      td.textContent = price(v);
+      tr.appendChild(td);
+    });
+
+    const tdTrig = document.createElement('td');
+    tdTrig.setAttribute('data-l', 'Trigger');
+    tdTrig.innerHTML = r.ready
+      ? '<span class="trig ready">M5 ✓ READY</span>'
+      : '<span class="trig wait">WAIT</span>';
+    tr.appendChild(tdTrig);
+    body.appendChild(tr);
+  });
+}
+function applyScreenerView(view) {
+  const v = view === 'scalping' ? 'scalping' : 'sniper';
+  try { localStorage.setItem(SCREENER_VIEW_KEY, v); } catch (e) {}
+  document.body.classList.toggle('view-scalping', v === 'scalping');
+  const card = el('scalpCard');
+  if (card) card.style.display = v === 'scalping' ? '' : 'none';
+  const title = el('screenerTitle');
+  const sub = el('screenerSubtitle');
+  if (v === 'scalping') {
+    if (title) title.textContent = '⚡ XSTARZG SCALPING Screener';
+    if (sub) sub.textContent = 'Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 1:1 / 1:2 / 1:3';
+  } else {
+    if (title) title.textContent = '🎯 XSTARZG SNIPER Screener';
+    if (sub) sub.textContent = 'Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.view-tab'), b => {
+    b.classList.toggle('active', b.getAttribute('data-view') === v);
+  });
+  if (v === 'scalping') { try { renderScalpBoard(); } catch (e) {} }
+}
+
 async function boot() {
+  Array.prototype.forEach.call(document.querySelectorAll('.view-tab'), b => {
+    b.addEventListener('click', () => applyScreenerView(b.getAttribute('data-view')));
+  });
+  applyScreenerView(scalpViewOn() ? 'scalping' : 'sniper');
+  /* Repaint papan scalping dari state di memori saja (tanpa fetch). */
+  setInterval(() => {
+    if (document.body.classList.contains('view-scalping')) {
+      try { renderScalpBoard(); } catch (e) {}
+    }
+  }, 5000);
   // Bahasa halaman ditetapkan lebih dulu supaya tidak ada kedipan teks Indonesia
   // pada browser berbahasa lain.
   translateDom();
