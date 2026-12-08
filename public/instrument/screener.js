@@ -2101,9 +2101,10 @@ function renderScalpBoard() {
       empty.hidden = false;
       const scanned = [...(state.cexRows ? state.cexRows.values() : [])]
         .filter(r => r && r.m5 && r.m5.direction).length;
+      const noDirection = tx('Belum ada arah M5 yang layak pada siklus ini: semua instrumen yang sudah punya data M5 masih NEUTRAL. Papan terisi otomatis saat arah dan skor muncul.',
+        'No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.');
       empty.textContent = scanned
-        ? tx('Belum ada arah M5 yang layak: ' + scanned + ' instrumen baru punya data M5 dan semuanya masih NEUTRAL. Papan terisi otomatis saat arah dan skor muncul.',
-          'No tradeable M5 direction yet: ' + scanned + ' instruments have M5 data and all are still NEUTRAL. The board fills automatically when direction and score appear.')
+        ? (scanned + ' · ' + noDirection)
         : tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
           'No M5 candidate in this cycle yet. Wait for the next cycle.');
     }
