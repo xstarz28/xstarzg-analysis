@@ -1306,6 +1306,21 @@ function clearLocalJournalKeys() {
 function signalLockStore() {
   try { return JSON.parse(localStorage.getItem(journalStorageKey(SIGNAL_LOCK_KEY)) || '{}') || {}; } catch (e) { return {}; }
 }
+/* Siklus konfirmasi penerbitan sinyal (dua bacaan ≥60 detik) disimpan di
+   sessionStorage. Sebelumnya hanya di memori, sehingga refresh layar — persis
+   yang dilakukan user saat melihat skor tinggi — menghapus bukti konfirmasi dan
+   kandidat yang sama tidak pernah terbit. */
+var SIGNAL_WATCH_KEY = 'xs_sigwatch_v1';
+function loadSignalPublishWatch() {
+  if (state.signalPublishWatch) return state.signalPublishWatch;
+  var obj = {};
+  try { obj = JSON.parse(sessionStorage.getItem(SIGNAL_WATCH_KEY) || '{}') || {}; } catch (e) { obj = {}; }
+  state.signalPublishWatch = obj;
+  return obj;
+}
+function saveSignalPublishWatch() {
+  try { sessionStorage.setItem(SIGNAL_WATCH_KEY, JSON.stringify(state.signalPublishWatch || {})); } catch (e) {}
+}
 function signalLockId(symbol, tf) {
   return (symbol || '').toUpperCase() + '|' + (state.mode || 'trader') + '|' + (state.mode === 'investor' ? 'spot' : (state.subMode || 'futures')) + '|' + String(tf || state.tf || '');
 }
@@ -2111,6 +2126,9 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 a.confluenceScore = liveScoreBeforeLock;
                 a.convictionScore = liveConvictionBeforeLock;
                 a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;
+                /* Lock ACTIVE = sinyal ini sudah TERBIT (bukan kandidat), jadi
+                   banner boleh menyebut aksi order dan alarm boleh berbunyi. */
+                a.signalConfirmed = true;
                 if (a.feedUnverified || isFeedEstimate || !feedReal) {
                   a.signalEligible = false;
                   a.convictionScore = 50;
@@ -2159,7 +2177,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                mengonfirmasi sebagai siklus yang sama. */
             var pubKey = String(symbol).toUpperCase() + '|' + tfA + '|' + String(a.direction || '') +
               '|' + String(state.mode || 'trader') + '|' + String(state.mode === 'investor' ? 'spot' : (state.subMode || 'futures'));
-            state.signalPublishWatch = state.signalPublishWatch || {};
+            loadSignalPublishWatch();
             var pubNow = Date.now();
             var prevWatch = state.signalPublishWatch[pubKey] || null;
             var watchAge = prevWatch ? pubNow - Number(prevWatch.at || 0) : 0;
@@ -2172,6 +2190,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
             } else {
               delete state.signalPublishWatch[pubKey];
             }
+            saveSignalPublishWatch();
             if (!a.lockedSignal && manualJournalEligible && pubConfirmed) {
               var lockSnapshot = buildManualJournalAnalysisSnapshot(a, symbol, tfA, feedSource);
               var nl = (lockSnapshot && journalAdmission(lockSnapshot, symbol, tfA)) ? SE.createSignalLock(a, symbol, state.mode, state.subMode) : null;
@@ -2182,6 +2201,7 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 SE.applyLockedSignal(a, nl, { status: 'ACTIVE', bePlusActive: false });
                 try { checkTelegramHighScoreSignal(a, { sym: symbol, tf: tfA }); } catch (e) {}
                 a.signalEligibleLive = true;
+                a.signalConfirmed = true;
               }
             }
           }
@@ -3279,7 +3299,8 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       } catch (e) {}
     }
     bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.40)'; color = '#fde68a';
-  } else if (a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels && !(isSpot && a.direction !== 'LONG')) {
+  } else if (a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels &&
+    !(isSpot && a.direction !== 'LONG') && a.signalConfirmed === true) {
     isOrder = true;
     html = fillTpl(T('ui.verdictOrder', '✅ ACTION — PLACE A {dir} LIMIT at {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. This is a pending limit order, not a market order: place it at that level, and cancel it if price runs past the zone before it fills.'), {
       dir: dirWord,
@@ -3289,6 +3310,19 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       rr: num(L.rrRatio, 0) ? num(L.rrRatio).toFixed(2) : '—'
     });
     bg = 'rgba(16,185,129,0.14)'; border = 'rgba(16,185,129,0.50)'; color = '#a7f3d0';
+  } else if (a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT') && hasLevels && !(isSpot && a.direction !== 'LONG')) {
+    /* KANDIDAT ≠ SINYAL TERBIT. Satu bacaan yang lolos gerbang masih bisa
+       bergeser/gugur saat candle berikutnya tutup. Sebelum ini banner menulis
+       "✅ ACTION — PLACE A LIMIT" untuk kandidat (mis. AUD/JPY skor 77) yang
+       satu candle kemudian netral — terasa seperti sinyal palsu yang membuat
+       user entry menahan floating. Sekarang entry hanya ditawarkan setelah
+       sinyal benar-benar terbit (dua siklus ≥60 detik → lock tersimpan). */
+    html = fillTpl(T('ui.eGateCandidate', '🟡 KANDIDAT SINYAL — belum terbit & belum terkunci (TF {tf} • {dir} • skor {s}). Angka Entry/SL/TP dihitung ulang setiap candle {tf} baru tutup, jadi bisa bergeser atau gugur bila skor turun. Butuh konfirmasi dua siklus ≥60 detik sebelum masuk jurnal dan Telegram.'), {
+      tf: (a.timeframe || state.tf),
+      dir: (a.direction === 'LONG' ? T('ui.tbLong', '▲ LONG / BUY') : T('ui.tbShort', '▼ SHORT / SELL')),
+      s: num(a.confluenceScore, 0).toFixed(0)
+    });
+    bg = 'rgba(245,158,11,0.10)'; border = 'rgba(245,158,11,0.42)'; color = '#fde68a';
   } else {
     var why = (a.gating && a.gating.active && a.gating.active.length)
       ? gateShortLabel(a.gating.active[0])
@@ -7282,9 +7316,17 @@ function checkSignalAlarm(analysis) {
     // 4b. Standar elit: skor minimal 78, sama seperti jurnal & Telegram.
     var scoreAlarm = num(analysis.convictionScore, num(analysis.confluenceScore, 0));
     if (scoreAlarm < 78) return;
+    /* 4b-2. Alarm hanya untuk sinyal yang SUDAH TERBIT. Dulu satu bacaan skor
+       ≥78 di TF mana pun langsung berbunyi dan bahkan mengunci posisi baru.
+       Di HP itu terlihat sebagai "BTC tiba-tiba jadi sinyal" padahal scanner
+       (yang menuntut trigger M5 matang) tidak punya baris apa pun, lalu sedetik
+       kemudian netral lagi. Doktrin: sinyal hanya lahir di TF eksekusi M5. */
+    if (String(tf).toUpperCase() !== 'M5') return;
+    if (analysis.signalConfirmed !== true) return;
     // 4c. Satu posisi per instrumen+TF: jangan bunyikan alarm baru saat masih berjalan.
-    if (typeof getSignalLock === 'function' && getSignalLock(sym, tf)) return;
-    if (typeof signalCooldownActive === 'function' && signalCooldownActive(sym, tf)) return;
+    var lockOnPair = (typeof getSignalLock === 'function') ? getSignalLock(sym, tf) : null;
+    if (lockOnPair && analysis.signalConfirmed !== true) return;
+    if (typeof signalCooldownActive === 'function' && signalCooldownActive(sym, tf) && analysis.signalConfirmed !== true) return;
     // 4d. Setup harus masih layak entry (bukan LATE/terlambat/rawan SL).
     try {
       var vAlarm = evaluateSignalViability({ analysis: analysis, sym: sym, tf: tf });
@@ -7353,7 +7395,9 @@ function checkSignalAlarm(analysis) {
       '✅ <b>Target TP1:</b> ' + tpTxt + '\n\n' +
       '⚡ <i>Pair yang Anda pasang alarm khusus baru saja memicu sinyal! Buka aplikasi trading Anda sekarang!</i>'
     );
-    try { sendTelegramAlert(tgAlarmMsg); } catch (e) {}
+    /* Telegram sudah dikirim oleh checkTelegramHighScoreSignal pada siklus
+       penerbitan yang sama — jangan kirim pesan kedua untuk satu sinyal. */
+    if (!lockOnPair) { try { sendTelegramAlert(tgAlarmMsg); } catch (e) {} }
     return;
   }
 

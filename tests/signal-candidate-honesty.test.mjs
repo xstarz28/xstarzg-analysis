@@ -25,6 +25,30 @@ test('alarm level menilai ulang setup M5 saat level tersentuh', () => {
   assert.ok(sentinel.includes('JANGAN entry'), 'alarm melarang entry saat setup gugur');
 });
 
+test('banner aksi order hanya untuk sinyal yang sudah terbit', () => {
+  const verdictStart = app.indexOf('function renderSetupVerdict');
+  const verdictEnd = app.indexOf('function renderPanels', verdictStart);
+  const verdict = app.slice(verdictStart, verdictEnd);
+  assert.ok(verdict.includes('a.signalConfirmed === true'), 'ACTION wajib menuntut sinyal terbit (lock/dua siklus)');
+  const orderAt = verdict.indexOf("'ui.verdictOrder'");
+  const confirmedAt = verdict.indexOf('a.signalConfirmed === true');
+  assert.ok(confirmedAt > -1 && confirmedAt < orderAt, 'penjaga konfirmasi harus mendahului cabang order');
+  assert.ok(verdict.includes("'ui.eGateCandidate'"), 'kandidat memakai banner sendiri');
+});
+
+test('siklus konfirmasi sinyal bertahan saat layar di-refresh', () => {
+  assert.ok(app.includes("var SIGNAL_WATCH_KEY = 'xs_sigwatch_v1';"), 'watch disimpan di sessionStorage');
+  assert.ok(app.includes('loadSignalPublishWatch()') && app.includes('saveSignalPublishWatch()'));
+});
+
+test('alarm ponsel tidak berbunyi untuk bacaan yang belum terbit', () => {
+  const start = app.indexOf('function checkSignalAlarm');
+  const end = app.indexOf('function toggleSignalAlarm', start) > start ? app.indexOf('function toggleSignalAlarm', start) : start + 12000;
+  const alarm = app.slice(start, end);
+  assert.ok(alarm.includes("if (String(tf).toUpperCase() !== 'M5') return;"), 'alarm hanya di TF eksekusi M5');
+  assert.ok(alarm.includes('if (analysis.signalConfirmed !== true) return;'), 'alarm menuntut sinyal sudah terbit');
+});
+
 test('terjemahan kandidat tersedia di locale id dan en', async () => {
   const id = (await import('../public/i18n/locales/id.js')).default;
   const en = (await import('../public/i18n/locales/en.js')).default;
