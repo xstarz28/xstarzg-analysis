@@ -257,6 +257,10 @@ let LIQUID_PAIRS = [];
 const LIQ_KEY = 'xs_scr_binance_liquid_v1';
 const LIQ_TTL = 30 * 60000;
 const LIQ_MIN_USD = 5e6;
+/* Pair stablecoin-vs-stablecoin (USDC/USDT, USD1/USDT) selalu flat: volume besar
+   tapi tidak ada arah yang bisa ditradingkan, jadi tidak dimasukkan ke jendela
+   bergilir supaya slot tidak terbuang. */
+const STABLE_BASE = /^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|USDD|USDE|USD1|PYUSD|AEUR|EUR)$/i;
 function renderCatalogTotal() {
   const node = el('pillUniverse');
   if (!node) return;
@@ -311,6 +315,7 @@ function loadLiquidPairs() {
           const base = String(t.symbol).slice(0, -4);
           if (base.length < 2 || base.length > 12) return null;
           if (/(3L|3S|5L|5S|UP|DOWN|BULL|BEAR)$/.test(base)) return null;
+          if (STABLE_BASE.test(base)) return null;
           return base + '/USDT';
         })
         .filter(Boolean);
@@ -524,6 +529,7 @@ function extraCryptoPool(curatedSet) {
     const base = s.slice(0, -5);
     if (base.length < 2 || base.length > 12) return;
     if (/(3L|3S|5L|5S|UP|DOWN|BULL|BEAR)$/.test(base)) return;
+    if (STABLE_BASE.test(base)) return;
     seen.add(s);
     pool.push(s);
   });
