@@ -40,8 +40,21 @@ export function evaluateDoctrine({ analysis = null, journal = null } = {}) {
   const entry = num(lv.entry || a.entry);
   const sl = num(lv.sl || a.sl);
   const tp1 = num(lv.tp1 || a.tp1);
+  const tp2 = num(lv.tp2 || a.tp2);
+  const tp3 = num(lv.tp3 || a.tp3);
   const risk = Math.abs(entry - sl);
-  const reward = Math.abs(tp1 - entry);
+  /* Rencana exit XStarZG bertingkat: TP1 = 1:1 (keluar sebagian), TP2 = 1:2
+     (target utama), TP3 = 1:3 (runner). Dulu pilar risiko mengukur HANYA TP1,
+     padahal engine mengunci TP1 tepat 1R — akibatnya setiap sinyal yang sudah
+     matang selalu mendapat blocker RISK_REWARD_TOO_LOW dan tidak pernah terbit
+     ke jurnal/Telegram. Sekarang R diukur dari target runner (TP2, lalu TP3),
+     sehingga standar "minimal 1:2 tersedia" tetap berlaku tanpa membuang sinyal
+     valid yang TP1-nya memang 1:1. */
+  const targetValid = (v) => finitePositive(v) &&
+    (dir === 'LONG' ? v > entry : dir === 'SHORT' ? v < entry : false);
+  const planTarget = targetValid(tp2) ? tp2 : targetValid(tp3) ? tp3 : tp1;
+  const reward = Math.abs(planTarget - entry);
+  const rewardTp1 = Math.abs(tp1 - entry);
 
   /* Prinsip: data yang TIDAK ADA bukan otomatis kegagalan (payload lama tetap
      boleh lolos). Yang diblokir hanya bukti yang ADA dan saling bertentangan. */
@@ -67,6 +80,7 @@ export function evaluateDoctrine({ analysis = null, journal = null } = {}) {
   /* 2. RISK MANAGEMENT ------------------------------------------------ */
   // Exit planning: minimal 1:2 R:R. Kapital: risiko per posisi wajar bila diketahui.
   const rr = risk > 0 ? reward / risk : 0;
+  const rrTp1 = risk > 0 ? rewardTp1 / risk : 0;
   const rrOk = rr >= 1.9;
   if (!rrOk) blockers.push('RISK_REWARD_TOO_LOW');
   const riskPct = num(master.riskPct, 0);
@@ -121,6 +135,7 @@ export function evaluateDoctrine({ analysis = null, journal = null } = {}) {
     integrity,
     verdict,
     rr: Number(rr.toFixed(2)),
+    rrTp1: Number(rrTp1.toFixed(2)),
     pillars: {
       marketAnalysis: { structureOk, keyLevelsOk, priceActionOk },
       riskManagement: { rrOk, sizingOk, exposurePct: riskPct },

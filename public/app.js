@@ -3341,6 +3341,80 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
     ? T('ui.lblEntryOrder', '🎯 ENTRY POINT — PLACE A LIMIT ORDER (NOT MARKET)')
     : T('ui.lblEntryRef', '🎯 REFERENCE ZONE — NOT AN ORDER');
 }
+/* ==================== SCALPING WORKSPACE (M1–M15) ====================
+   Mode scalping hanya MENAMPILKAN rencana eksekusi cepat dari analisis yang
+   sudah dihitung untuk simbol + TF yang sama. Tidak ada fetch baru, tidak ada
+   cron baru, dan tidak ada polling tambahan — jadi kuota Cloudflare tidak
+   bertambah sedikit pun dibanding trader mode biasa. Otak SCALP (M1–M15) dan
+   level TP1 1:1 / TP2 1:2 / TP3 1:3 sudah dihitung oleh engine, di sini hanya
+   dirapikan supaya trader scalping tahu kapan keluar dan kapan aman. */
+var SCALP_MODE_KEY = 'xstarzg_scalp_mode_v1';
+var SCALP_TFS = ['M1', 'M5', 'M15'];
+function scalpModeOn() {
+  try { return localStorage.getItem(SCALP_MODE_KEY) === '1'; } catch (e) { return false; }
+}
+function scalpMaxHoldMinutes(tf) {
+  var t = String(tf || 'M5');
+  return t === 'M1' ? 20 : t === 'M15' ? 180 : 45;
+}
+function setScalpMode(on) {
+  state.scalpMode = !!on;
+  try { localStorage.setItem(SCALP_MODE_KEY, on ? '1' : '0'); } catch (e) {}
+  var b = $id('btnScalpMode');
+  if (b) b.classList.toggle('active', !!on);
+  if (on && SCALP_TFS.indexOf(String(state.tf)) < 0) {
+    /* Scalping hanya sah di M1–M15. Dari H1/H4/D1 pindah ke M5 supaya entry
+       tetap memakai otak SCALP; ini tetap analisis TF yang sama-sama dihitung
+       engine, bukan permintaan server baru. */
+    state.tf = 'M5'; state.timeframe = 'M5';
+    var bar = $id('timeframeBar');
+    if (bar) Array.prototype.forEach.call(bar.querySelectorAll('.tf-btn'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-tf') === 'M5');
+    });
+    if (typeof window.runFullAnalysis === 'function') window.runFullAnalysis(true);
+  }
+  if (state.lastAnalysis) { try { renderPanels(state.lastAnalysis); } catch (e) {} }
+}
+function scalpCell(label, value, color) {
+  var row = document.createElement('div');
+  row.style.cssText = 'display:flex;justify-content:space-between;gap:6px;padding:4px 7px;background:rgba(15,23,42,0.72);border-radius:7px;';
+  var l = document.createElement('span');
+  l.style.color = '#94a3b8';
+  l.textContent = label;
+  var v = document.createElement('strong');
+  v.style.color = color; v.style.fontWeight = '800';
+  v.textContent = value;
+  row.appendChild(l); row.appendChild(v);
+  return row;
+}
+function renderScalpPlan(a, L, isEst) {
+  var box = $id('scalpPlanCard');
+  if (!box) return;
+  if (!state.scalpMode) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  var tf = String(a.timeframe || state.tf || 'M5');
+  var grid = $id('scalpPlanGrid');
+  var note = $id('scalpPlanNote');
+  if (!grid) return;
+  grid.textContent = '';
+  var entry = num(L.entry), sl = num(L.sl);
+  var risk = Math.abs(entry - sl);
+  var has = !isEst && entry > 0 && risk > 0;
+  var dir = a.direction === 'LONG' ? 'BUY' : a.direction === 'SHORT' ? 'SELL' : '—';
+  var fmt = function (v) { return has && num(v) > 0 ? formatPrice(num(v), a.symbol) : '--'; };
+  var slPlus = has ? (a.direction === 'SHORT' ? entry - risk * 0.3 : entry + risk * 0.3) : 0;
+  setTxt('scalpPlanTitle', '⚡ SCALPING ' + tf + (dir !== '—' ? ' · ' + dir : ''));
+  setTxt('scalpHoldChip', '⏱ ≤ ' + scalpMaxHoldMinutes(tf) + 'm');
+  grid.appendChild(scalpCell('Entry', fmt(entry), '#7dd3fc'));
+  grid.appendChild(scalpCell('SL', fmt(sl), '#fda4af'));
+  grid.appendChild(scalpCell('TP1 · 1:1', fmt(L.tp1), '#6ee7b7'));
+  grid.appendChild(scalpCell('TP2 · 1:2', fmt(L.tp2), '#6ee7b7'));
+  grid.appendChild(scalpCell('TP3 · 1:3', fmt(L.tp3), '#34d399'));
+  grid.appendChild(scalpCell('SL+ · 30%', fmt(slPlus), '#fcd34d'));
+  if (note) {
+    note.textContent = fillTpl(T('ui.eScalpAdvisor', '⚡ OTAK SCALP: Disiplin proteksi agresif — saat harga bergerak 30% ke target, sistem menyalakan instruksi SL+ ke {slp} untuk mengunci modal 0-risk.'), { slp: fmt(slPlus) });
+  }
+}
 function renderPanels(a) {
   var isInvestor = state.mode === 'investor';
   var traderPanel = $id('traderSetupPanel');
@@ -3434,6 +3508,7 @@ function renderPanels(a) {
   setTxt('valRegime', localizeEngineString(a.regime || '-'));
   var L = effectiveLevels(a);
   renderSetupVerdict(a, L, oc, isEst, isSpot);
+  renderScalpPlan(a, L, isEst);
   setTxt('valEntry', isEst ? '--' : formatPrice(L.entry, a.symbol));
   setTxt('valSL', isEst ? '--' : formatPrice(L.sl, a.symbol));
   setTxt('valSLDesc', isEst ? T('ui.eEstFeed', 'Data estimasi — sinyal nonaktif') : fillTpl(isSpot ? T('ui.eSlSpot', 'Proteksi LONG spot di luar swing wick + buffer ATR {p}%') : T('ui.eSlFutures', 'Di luar swing wick + buffer ATR {p}%'), { p: num(a.indicators.atrPct).toFixed(2) }));
@@ -9486,6 +9561,10 @@ function bindUiEvents() {
   bind('btnModePerformance', function () { setMode('performance'); });
   bind('btnSubFutures', function () { setSubMode('futures'); });
   bind('btnSubSpot', function () { setSubMode('spot'); });
+  bind('btnScalpMode', function () { setScalpMode(!state.scalpMode); });
+  state.scalpMode = scalpModeOn();
+  var scalpBtn = $id('btnScalpMode');
+  if (scalpBtn) scalpBtn.classList.toggle('active', state.scalpMode);
   Array.prototype.forEach.call(document.querySelectorAll('.btn-back-to-trader'), function (b) {
     b.addEventListener('click', function () { setMode('trader'); });
   });
