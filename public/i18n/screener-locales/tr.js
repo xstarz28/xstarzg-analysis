@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 aynı yönde — 2 dk bekle",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "Bu havuzun M5 tetiği aynı yönde ve olgun — giriş seviyesi sabitlendi, alarm kurulabilir.",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "Bu havuzun M5 tetiği hazır değil. Yalnızca likidite puanıyla alım yapmayın.",
+  "Pool M5 candles are not available this cycle.": "Bu döngüde bu havuzun M5 mumları yok.",
+  "M5 trigger": "M5 tetiği",
+  "Trigger M5": "M5 tetiği",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "H1 kapısı geçildi — giriş hazır (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1 kapısı geçildi — M5 aynı yönde, 2 dakika olgunlaşma bekleniyor",
   "passed the H1 gate — waiting for an aligned M5 trigger": "H1 kapısı geçildi — aynı yönde M5 tetiği bekleniyor",

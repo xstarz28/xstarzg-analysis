@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 ไปทางเดียวกัน — รออีก 2 นาที",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "สัญญาณ M5 ของพูลนี้ไปทางเดียวกันและครบกำหนดแล้ว — ระดับเข้าได้รับการตรึงไว้ ตั้งการแจ้งเตือนได้",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "สัญญาณ M5 ของพูลนี้ยังไม่พร้อม อย่าซื้อจากคะแนนสภาพคล่องเพียงอย่างเดียว",
+  "Pool M5 candles are not available this cycle.": "รอบนี้ยังไม่มีแท่งเทียน M5 ของพูลนี้",
+  "M5 trigger": "สัญญาณ M5",
+  "Trigger M5": "สัญญาณ M5",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "ผ่านเกต H1 — พร้อมเข้าออเดอร์ (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "ผ่านเกต H1 — M5 ไปทางเดียวกัน รอครบ 2 นาที",
   "passed the H1 gate — waiting for an aligned M5 trigger": "ผ่านเกต H1 — รอสัญญาณ M5 ที่ไปทางเดียวกัน",

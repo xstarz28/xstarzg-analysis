@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 एक दिशा में — 2 मिनट रुकें",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "इस पूल का M5 ट्रिगर एक दिशा में और परिपक्व है — एंट्री स्तर स्थिर है, अलार्म लगाया जा सकता है।",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "इस पूल का M5 ट्रिगर तैयार नहीं है। केवल लिक्विडिटी स्कोर से न खरीदें।",
+  "Pool M5 candles are not available this cycle.": "इस चक्र में इस पूल की M5 कैंडल उपलब्ध नहीं हैं।",
+  "M5 trigger": "M5 ट्रिगर",
+  "Trigger M5": "M5 ट्रिगर",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "H1 गेट पास — एंट्री तैयार (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1 गेट पास — M5 एक ही दिशा में, 2 मिनट परिपक्वता की प्रतीक्षा",
   "passed the H1 gate — waiting for an aligned M5 trigger": "H1 गेट पास — एक ही दिशा वाले M5 ट्रिगर की प्रतीक्षा",

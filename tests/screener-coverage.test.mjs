@@ -72,6 +72,23 @@ test('dispatch cron tidak lagi mengirim dua workflow pada detik yang sama', () =
   assert.ok(cron.includes('RETRY_DELAY_MS'), 'jeda sebelum mencoba lagi');
 });
 
+test('meme coin memakai trigger M5 pool yang sama, bukan gate lebih longgar', () => {
+  assert.ok(src.includes("'minute?aggregate=5&limit=300'"), 'candle M5 pool dari GeckoTerminal');
+  assert.ok(/applyM5Trigger\(merged, r\.value\.m5Candles, r\.value\.m5Stack\)/.test(src), 'pool dinilai dengan fungsi trigger yang sama');
+  assert.ok(src.includes("colLabel('Trigger M5', 'M5 trigger')"), 'kolom trigger M5 tampil di tabel meme');
+  assert.ok(html.includes('<th>Trigger M5</th>'), 'header kolom trigger M5 ada');
+  assert.ok(src.includes('Do not buy from the liquidity score alone'), 'UI menolak membeli dari skor likuiditas saja');
+});
+
+test('status perangkat push bisa diperiksa, bukan hanya "aktif" dari browser', () => {
+  const status = fs.readFileSync(path.join(root, 'functions/api/push/status.js'), 'utf8');
+  assert.ok(status.includes('thisDevice'), 'endpoint menjawab apakah perangkat ini terdaftar');
+  assert.ok(status.includes('VIP_REQUIRED'), 'butuh akun seperti endpoint langganan');
+  const client = fs.readFileSync(path.join(root, 'public/js/push-client.js'), 'utf8');
+  assert.ok(client.includes('/api/push/status?endpoint='), 'klien memeriksa pendaftaran ke server');
+  assert.ok(client.includes('belum terdaftar di server'), 'klien memberi tahu bila perangkat belum terdaftar');
+});
+
 test('panel menjelaskan bahwa ambang tidak diubah', () => {
   assert.ok(src.includes('thresholds unchanged: score ≥ {min}, no veto, agreement ≥ {agree}%, mature M5'),
     'ringkasan panel harus menyatakan ambang tetap');

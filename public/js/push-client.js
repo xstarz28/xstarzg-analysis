@@ -114,8 +114,33 @@
       if (sub) {
         setState(tx('✅ Notifikasi HP aktif di perangkat ini.', '✅ Phone notifications are active on this device.'), 'ok');
         if (btn) { btn.textContent = tx('Matikan notifikasi HP', 'Disable phone notifications'); btn.dataset.state = 'on'; }
+        /* Langganan di perangkat belum tentu tersimpan di server. Tanpa
+           pemeriksaan ini, situs bilang aktif padahal tidak ada perangkat yang
+           bisa dikirimi — persis keluhan "notif di HP tidak muncul". */
+        verifyOnServer(sub.endpoint);
       }
     });
+  }
+
+  function verifyOnServer(endpoint) {
+    if (!endpoint || !authToken()) return;
+    fetch('/api/push/status?endpoint=' + encodeURIComponent(endpoint), {
+      credentials: 'same-origin',
+      headers: headers(),
+      cache: 'no-store'
+    }).then(function (res) {
+      if (!res.ok) return null;
+      return res.json();
+    }).then(function (data) {
+      if (!data || !data.ok) return;
+      if (data.thisDevice === false) {
+        setState(tx('⚠️ Perangkat ini belum terdaftar di server. Tekan tombol di bawah sekali lagi setelah masuk akun VIP.',
+          '⚠️ This device is not registered on the server yet. Press the button below again while signed in with a VIP account.'), 'warn');
+        return;
+      }
+      setState(tx('✅ Notifikasi HP aktif: perangkat ini terdaftar di server (' + data.devices + ' perangkat pada akun ini, ' + data.totalDevices + ' total).',
+        '✅ Phone notifications active: this device is registered on the server (' + data.devices + ' on this account, ' + data.totalDevices + ' total).'), 'ok');
+    }).catch(function () {});
   }
 
   async function enable() {

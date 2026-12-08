@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 已同向 — 再等 2 分鐘",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "該池的 M5 觸發已同向且成熟 — 進場價位已凍結，可以設定提醒。",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "該池的 M5 觸發尚未就緒。不要僅憑流動性評分買入。",
+  "Pool M5 candles are not available this cycle.": "本週期沒有該池的 M5 蠟燭。",
+  "M5 trigger": "M5 觸發",
+  "Trigger M5": "M5 觸發",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "通過 H1 閘門 — 進場就緒（M5 ✓ READY）",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "通過 H1 閘門 — M5 同向，等待 2 分鐘成熟",
   "passed the H1 gate — waiting for an aligned M5 trigger": "通過 H1 閘門 — 等待同向的 M5 觸發",

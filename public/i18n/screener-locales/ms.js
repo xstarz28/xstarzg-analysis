@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 sehala — tunggu 2 minit",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "Pencetus M5 kolam ini sehala dan matang — tahap masuk dibekukan, penggera boleh dipasang.",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "Pencetus M5 kolam ini belum sedia. Jangan beli hanya berdasarkan skor likuiditi.",
+  "Pool M5 candles are not available this cycle.": "Tiada lilin M5 kolam ini pada kitaran ini.",
+  "M5 trigger": "Pencetus M5",
+  "Trigger M5": "Pencetus M5",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "lulus get H1 — kemasukan sedia (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "lulus get H1 — M5 sehala, menunggu 2 minit matang",
   "passed the H1 gate — waiting for an aligned M5 trigger": "lulus get H1 — menunggu pencetus M5 sehala",

@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 zgodny — czekaj 2 min",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "Trigger M5 tej puli jest zgodny i dojrzały — poziom wejścia zamrożony, można ustawić alarm.",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "Trigger M5 tej puli nie jest gotowy. Nie kupuj wyłącznie na podstawie oceny płynności.",
+  "Pool M5 candles are not available this cycle.": "Brak świec M5 tej puli w tym cyklu.",
+  "M5 trigger": "Trigger M5",
+  "Trigger M5": "Trigger M5",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "brama H1 zaliczona — wejście gotowe (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "brama H1 zaliczona — M5 zgodny, czekam 2 minuty",
   "passed the H1 gate — waiting for an aligned M5 trigger": "brama H1 zaliczona — czekam na zgodny trigger M5",

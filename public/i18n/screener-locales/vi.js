@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5 cùng hướng — chờ 2 phút",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "Tín hiệu M5 của pool đã cùng hướng và chín — mức vào lệnh được cố định, có thể đặt cảnh báo.",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "Tín hiệu M5 của pool chưa sẵn sàng. Đừng mua chỉ dựa vào điểm thanh khoản.",
+  "Pool M5 candles are not available this cycle.": "Chu kỳ này chưa có nến M5 của pool.",
+  "M5 trigger": "Tín hiệu M5",
+  "Trigger M5": "Tín hiệu M5",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "đã qua cổng H1 — sẵn sàng vào lệnh (M5 ✓ READY)",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "đã qua cổng H1 — M5 cùng hướng, chờ 2 phút chín",
   "passed the H1 gate — waiting for an aligned M5 trigger": "đã qua cổng H1 — chờ tín hiệu M5 cùng hướng",

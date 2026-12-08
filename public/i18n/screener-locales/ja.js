@@ -2,6 +2,12 @@
    Kunci = teks Inggris di sumber; nilai = terjemahan. Jangan sunting manual:
    ubah teks sumbernya lalu jalankan ulang skrip. */
 export default {
+  "M5 aligned — hold 2 min": "M5が同方向 — あと2分待ち",
+  "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "このプールのM5トリガーは同方向で成熟済み — エントリー価格は固定され、アラームを設定できます。",
+  "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "このプールのM5トリガーは未準備です。流動性スコアだけで買わないでください。",
+  "Pool M5 candles are not available this cycle.": "このサイクルではプールのM5ローソク足がありません。",
+  "M5 trigger": "M5トリガー",
+  "Trigger M5": "M5トリガー",
   "passed the H1 gate — entry ready (M5 ✓ READY)": "H1ゲート通過 — エントリー準備完了（M5 ✓ READY）",
   "passed the H1 gate — M5 aligned, holding for 2 minutes": "H1ゲート通過 — M5が同方向、2分間の成熟待ち",
   "passed the H1 gate — waiting for an aligned M5 trigger": "H1ゲート通過 — 同方向のM5トリガー待ち",

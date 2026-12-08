@@ -74,6 +74,7 @@ const EN_PHRASES = {
   'Beli/Jual': 'Buy/Sell',
   'Umur': 'Age',
   'Kenapa lolos': 'Why it passed',
+  'Trigger M5': 'M5 trigger',
   'Kondisi gate': 'Gate conditions',
   'Sebab': 'Reason',
   'Sebab gate per instrumen': 'Why the gate fails — per instrument',
@@ -904,15 +905,24 @@ function scanDexOnce() {
         const parsed = analyze(symbol, feed.timeframe, candles);
         if (!parsed) throw new Error('engine tanpa skor');
         const a = parsed.analysis;
-        return {
-          address: entry.pool.address,
-          engineScore: a.confluenceScore,
-          scoreKind: 'ENGINE',
-          tier: tierOf(a.confluenceScore, a.signalTier),
-          timeframe: feed.timeframe,
-          direction: a.direction,
-          agreement: parsed.agreement
-        };
+        /* Trigger M5 dari pool yang sama: candle 5 menit GeckoTerminal. Maksimal
+           CFG.dexPerCycle (4) pool per siklus, jadi tidak menambah beban rate
+           limit. Dengan ini meme coin memakai standar entry yang SAMA dengan
+           crypto CEX dan TradFi, bukan gate terpisah yang lebih longgar. */
+        const stack = (feed.timeframe === 'H1' && candles.length >= 40) ? { H1: candles } : null;
+        return geckoOhlcv(entry.network, entry.pool.address, 'minute?aggregate=5&limit=300')
+          .catch(() => null)
+          .then(m5Candles => ({
+            address: entry.pool.address,
+            engineScore: a.confluenceScore,
+            scoreKind: 'ENGINE',
+            tier: tierOf(a.confluenceScore, a.signalTier),
+            timeframe: feed.timeframe,
+            direction: a.direction,
+            agreement: parsed.agreement,
+            m5Candles: Array.isArray(m5Candles) && m5Candles.length >= 60 ? m5Candles : null,
+            m5Stack: stack
+          }));
       });
     }).then(results => {
       let enriched = 0;
@@ -921,7 +931,13 @@ function scanDexOnce() {
         const row = rows.get(r.value.address);
         if (!row) return;
         enriched++;
-        rows.set(r.value.address, { ...row, ...r.value, score: r.value.engineScore, at: Date.now() });
+        const merged = { ...row, ...r.value, score: r.value.engineScore, at: Date.now() };
+        delete merged.m5Candles;
+        delete merged.m5Stack;
+        if (r.value.m5Candles) {
+          try { applyM5Trigger(merged, r.value.m5Candles, r.value.m5Stack); } catch (e) { merged.m5 = null; }
+        }
+        rows.set(r.value.address, merged);
       });
       state.errors.dex = results.filter(r => !r.ok).length;
       state.dexRateLimited = false;
@@ -1574,7 +1590,8 @@ function renderDex() {
   el('tableDex').hidden = false;
 
   const sig = 'dex|' + rows.map(r => [r.symbol, r.score, r.price, r.gate.liq, r.gate.vol24,
-    r.gate.buys, r.gate.sells, r.priceChangeH1].join('|')).join('~');
+    r.gate.buys, r.gate.sells, r.priceChangeH1,
+    r.m5 ? (r.m5.ready ? 'R' : r.m5.readyNow ? 'W' : '-') + r.m5.score : '-'].join('|')).join('~');
   if (state.lastSig.dex === sig) return;
   state.lastSig.dex = sig;
   const scrollY = window.scrollY;
@@ -1625,6 +1642,27 @@ function renderDex() {
     tr.appendChild(cell(fmtAge(row.gate.ageMs), 'num', colLabel('Umur', 'Age')));
     tr.appendChild(cell(fmtPrice(row.price), 'num', colLabel('Harga', 'Price')));
     tr.appendChild(cell(fmtSigned(row.priceChangeH1), 'num', colLabel('Δ 1j', 'Δ 1h')));
+    /* Trigger M5 pool: satu-satunya dasar "worth dibeli" di tabel ini. Tanpa
+       READY, kolom ini jujur menulis menunggu, bukan menjual sinyal. */
+    const tdTrig = document.createElement('td');
+    tdTrig.setAttribute('data-l', colLabel('Trigger M5', 'M5 trigger'));
+    if (row.m5) {
+      const trig = document.createElement('span');
+      trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
+      trig.textContent = row.m5.ready
+        ? 'M5 ✓ READY'
+        : (row.m5.readyNow ? tx('M5 searah — tunggu 2 mnt', 'M5 aligned — hold 2 min') : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
+      trig.title = row.m5.ready
+        ? tx('Trigger M5 pool searah dan sudah mature — level entry dibekukan, boleh dipasang alarm.',
+          'The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.')
+        : tx('Trigger M5 pool belum siap. Jangan beli dari skor likuiditas saja.',
+          'The pool M5 trigger is not ready. Do not buy from the liquidity score alone.');
+      tdTrig.appendChild(trig);
+    } else {
+      tdTrig.textContent = '—';
+      tdTrig.title = tx('Candle M5 pool belum tersedia pada siklus ini.', 'Pool M5 candles are not available this cycle.');
+    }
+    tr.appendChild(tdTrig);
     tr.appendChild(dexWhyCell(row));
     body.appendChild(tr);
   });
