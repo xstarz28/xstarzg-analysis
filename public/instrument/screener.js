@@ -2070,7 +2070,9 @@ function scalpRows() {
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
     const score = Number(r.m5.score);
-    if (!Number.isFinite(score) || score < 60) return;
+    /* Tampilkan arah yang sudah ada walau skornya belum 60, supaya papan tidak
+       kosong tanpa penjelasan; status WAIT/LEMAH membuat bedanya jelas. */
+    if (!Number.isFinite(score) || score < 45) return;
     out.push({
       symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
       ready: !!(r.m5.ready), lv: r.m5.levels || {}
@@ -2097,8 +2099,13 @@ function renderScalpBoard() {
     if (table) table.hidden = true;
     if (empty) {
       empty.hidden = false;
-      empty.textContent = tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
-        'No M5 candidate in this cycle yet. Wait for the next cycle.');
+      const scanned = [...(state.cexRows ? state.cexRows.values() : [])]
+        .filter(r => r && r.m5 && r.m5.direction).length;
+      empty.textContent = scanned
+        ? tx('Belum ada arah M5 yang layak: ' + scanned + ' instrumen baru punya data M5 dan semuanya masih NEUTRAL. Papan terisi otomatis saat arah dan skor muncul.',
+          'No tradeable M5 direction yet: ' + scanned + ' instruments have M5 data and all are still NEUTRAL. The board fills automatically when direction and score appear.')
+        : tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
+          'No M5 candidate in this cycle yet. Wait for the next cycle.');
     }
     return;
   }
@@ -2146,7 +2153,9 @@ function renderScalpBoard() {
     tdTrig.setAttribute('data-l', 'Trigger');
     tdTrig.innerHTML = r.ready
       ? '<span class="trig ready">M5 ✓ READY</span>'
-      : '<span class="trig wait">WAIT</span>';
+      : (r.score >= 60
+        ? '<span class="trig wait">WAIT</span>'
+        : '<span class="trig wait">LEMAH · ' + Math.round(r.score) + '</span>');
     tr.appendChild(tdTrig);
     body.appendChild(tr);
   });

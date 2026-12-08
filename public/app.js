@@ -10025,7 +10025,7 @@ function bindUiEvents() {
 
   var currentDeepLinkUrl = null;
 
-  function openTelegramVipModal() {
+  function openTelegramVipModal(opts) {
     var curUser = state.user;
     /* Sesi Owner dari server memakai tier 'OWNER' (bukan 'OWNER_VIP'), sehingga
        kotak pengaturan bot — termasuk kolom webhook secret — dulu tetap
@@ -10038,7 +10038,9 @@ function bindUiEvents() {
     var isVip = isOwner || isAffiliate || (curUser && curUser.tier === 'VIP' && (!curUser.vipUntil || curUser.vipUntil > Date.now()));
 
     if (msgTgUidStatus) msgTgUidStatus.textContent = '';
-    if (msgOwnerBotStatus) msgOwnerBotStatus.textContent = '';
+    /* Jangan hapus pesan "✅ tersimpan" saat modal disegarkan setelah menyimpan —
+       dulu pesan sukses langsung hilang sehingga terlihat seperti gagal. */
+    if (msgOwnerBotStatus && !(opts && opts.keepBotStatus)) msgOwnerBotStatus.textContent = '';
     currentDeepLinkUrl = null;
 
     if (!isVip) {
@@ -10163,8 +10165,8 @@ function bindUiEvents() {
             msgOwnerBotStatus.style.color = '#10b981';
             msgOwnerBotStatus.textContent = fillTpl(T('ui.tgBotSaved', '✅ Done! Bot @{user} is now active for all users.'), { user: botVal });
           }
-          // Refresh deep-link seketika
-          openTelegramVipModal();
+          // Refresh deep-link seketika, tanpa menghapus pesan sukses.
+          openTelegramVipModal({ keepBotStatus: true });
         } else {
           if (msgOwnerBotStatus) {
             msgOwnerBotStatus.style.color = '#f43f5e';
