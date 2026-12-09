@@ -1830,7 +1830,7 @@ export function replayFilledLockOutcome(lock, candles) {
   return null;
 }
 
-async function loadCandles(inst) {
+export async function loadCandles(inst) {
   const { sym, tf, type } = inst;
   let candles = [];
   if (type === 'crypto') {
