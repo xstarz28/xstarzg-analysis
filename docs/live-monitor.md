@@ -5,6 +5,23 @@ terus. Tanpa pemantau ini, SL+/TP dan sinyal pemindaian menunggu penjadwal 5
 menit. Dengan pemantau ini, SL+/TP diperiksa tiap 15 detik dan katalog dipindai
 tiap 60 detik.
 
+## Jalur termurah: GitHub Actions (tanpa kartu, tanpa server)
+
+Repo `xstarz28/xstarzg-analysis` **publik**, jadi menit GitHub Actions gratis.
+Workflow `.github/workflows/live-monitor.yml` menjalankan satu job selama 5 jam
+45 menit, lalu job berikutnya menyambung. Tidak ada kartu, tidak ada VM, tidak
+ada kuota Cloudflare tambahan.
+
+Cara pakai: buka tab **Actions** di repo GitHub → pilih **XStarZG Live Monitor
+(detik)** → **Run workflow**. Setelah itu ia menyambung sendiri tiap 30 menit.
+
+Selama pemantau hidup, workflow sentinel 5 menit melewati dirinya sendiri
+(lihat langkah `guard`), jadi tidak ada pesan dobel. Kalau pemantau mati,
+sentinel 5 menit otomatis mengambil alih.
+
+Jalur Oracle di bawah hanya perlu bila Anda ingin pemantau berjalan di mesin
+sendiri.
+
 ## Biaya dan kuota
 
 | Pilihan | Biaya | Cocok? |

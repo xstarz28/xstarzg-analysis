@@ -57,6 +57,10 @@ const ALARM_TICK_MS = envNumber('LIVE_ALARM_TICK_MS', 15000, 5000, 120000);
 const SCAN_TICK_MS = envNumber('LIVE_SCAN_TICK_MS', 60000, 20000, 600000);
 const SCAN_SIZE = envNumber('LIVE_SCAN_SIZE', SCAN_BASKET.length, 1, SCAN_BASKET.length);
 const CONCURRENCY = envNumber('LIVE_CONCURRENCY', 4, 1, 8);
+/* Batas umur proses. Dipakai saat pemantau dijalankan di GitHub Actions: satu
+   job hanya boleh hidup beberapa jam, jadi proses berhenti sendiri SEBELUM
+   batas job, lalu job berikutnya menyambung. 0 = jalan terus. */
+const RUN_FOR_MS = envNumber('LIVE_RUN_FOR_MS', 0, 0, 6 * 3600 * 1000);
 const ONCE = process.argv.includes('--once');
 
 console.log('⚡ [LIVE MONITOR] mulai — lock ' + LOCK_TICK_MS / 1000 + 's, alarm ' + ALARM_TICK_MS / 1000 +
@@ -177,6 +181,13 @@ function shutdown(signal) {
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+if (RUN_FOR_MS > 0 && !ONCE) {
+  setTimeout(() => {
+    console.log('⏱️ [LIVE MONITOR] batas waktu ' + Math.round(RUN_FOR_MS / 60000) + ' menit tercapai — berhenti rapi, job berikutnya menyambung.');
+    shutdown('RUN_FOR_MS');
+  }, RUN_FOR_MS);
+}
 
 if (ONCE) {
   Promise.all([sweepLocks(), sweepAlarms(), scanOnce()]).then(() => {

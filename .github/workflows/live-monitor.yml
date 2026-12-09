@@ -1,0 +1,81 @@
+name: XStarZG Live Monitor (detik)
+
+# Pemantau yang berjalan TERUS, bukan sekali lalu berhenti.
+# Satu job hidup 5 jam 45 menit, lalu job berikutnya menyambung. Karena repo ini
+# publik, menit GitHub Actions gratis — tidak perlu kartu, tidak perlu server,
+# tidak menambah kuota Cloudflare.
+#
+# Kenapa bukan cron tiap menit? Penjadwal GitHub hanya boleh tiap 5 menit dan
+# sering terlambat 5-15 menit. Satu job panjang menghapus antrean itu: di dalam
+# job, SL+/TP dicek tiap 15 detik dan katalog dipindai tiap 60 detik.
+#
+# concurrency memastikan hanya SATU pemantau hidup, jadi tidak ada pesan dobel.
+
+on:
+  schedule:
+    # Tiap 30 menit: mempercepat start pertama dan menyambung cepat bila job
+    # sebelumnya mati. Job yang menunggu hanya satu; sisanya diganti.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: xstarzg-live-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Pemantau 24/7 (SL+/TP 15 detik, scan 60 detik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore Live Monitor Cache
+        uses: actions/cache@v4
+        with:
+          path: .sentinel-cache.json
+          key: live-monitor-cache-${{ github.run_id }}
+          restore-keys: |
+            live-monitor-cache-
+            sentinel-cache-
+
+      - name: Install Web Push sender
+        run: npm install --no-save --no-fund web-push@3.6.7
+
+      - name: Gerbang kanal notifikasi (gagal nyaring, bukan diam-diam)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] && [ -z "$TG_BOT_TOKEN" ] && [ -z "$SENTINEL_SECRET" ]; then
+            echo "::error::Tidak ada kanal pengiriman. Isi GitHub Secrets TELEGRAM_BOT_TOKEN atau SENTINEL_SECRET."
+            exit 1
+          fi
+          echo "Kanal pengiriman siap."
+
+      - name: Jalankan pemantau (5 jam 45 menit)
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID || secrets.CHAT_ID }}
+          XSTARZG_API_HOST: 'https://xstarzganalysis.pages.dev'
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+          LIVE_LOCK_TICK_MS: '15000'
+          LIVE_ALARM_TICK_MS: '15000'
+          LIVE_SCAN_TICK_MS: '60000'
+          LIVE_RUN_FOR_MS: '20700000'
+        run: node scripts/live-monitor.mjs

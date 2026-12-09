@@ -19,6 +19,10 @@ concurrency:
   group: xstarzg-market-sentinel
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   sentinel:
     name: Monitor Manual Positions & Telegram Alerts
@@ -28,12 +32,32 @@ jobs:
       - name: Checkout Codebase
         uses: actions/checkout@v4
 
+      # Pemantau detik (live-monitor.yml) memakai gerbang dan cache yang sama.
+      # Bila ia sedang hidup, sentinel 5 menit ini dilewati supaya tidak ada
+      # pesan dobel ke HP. Kalau pemantau mati, sentinel tetap jadi jaring aman.
+      - name: Lewati bila pemantau detik sedang berjalan
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          running=$(curl -s -H "authorization: Bearer $GH_TOKEN" -H "user-agent: xstarzg-sentinel" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/live-monitor.yml/runs?status=in_progress&per_page=1" \
+            | python3 -c "import sys,json;print(len(json.load(sys.stdin).get('workflow_runs',[])))" 2>/dev/null || echo 0)
+          if [ "$running" != "0" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Pemantau detik sedang berjalan — sentinel dilewati supaya tidak ada pesan dobel."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Node.js
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Restore Sentinel Cache
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: .sentinel-cache.json
@@ -44,12 +68,14 @@ jobs:
       # Paket pengirim Web Push. Sengaja tidak masuk package.json repo supaya
       # build situs tidak ikut membawa dependensi yang hanya dipakai di CI.
       - name: Install Web Push sender
+        if: steps.guard.outputs.skip != 'true'
         run: npm install --no-save --no-fund web-push@3.6.7
 
       # Gerbang kejujuran: dulu run bisa berstatus HIJAU padahal tidak ada
       # token/relay sama sekali, sehingga pesan hanya dicetak ke log dan HP
       # tetap sunyi. Sekarang run langsung MERAH dengan sebab yang jelas.
       - name: Verifikasi kanal notifikasi (gagal nyaring, bukan diam-diam)
+        if: steps.guard.outputs.skip != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
@@ -78,6 +104,7 @@ jobs:
       # tidak pernah ditulis. Tanpa langkah ini, kegagalan kunci hanya tampak
       # sebagai run hijau tanpa notifikasi.
       - name: Diagnosa kanal notifikasi (tanpa mencetak secret)
+        if: steps.guard.outputs.skip != 'true'
         env:
           SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
@@ -100,6 +127,7 @@ jobs:
           fi
 
       - name: Run Market Sentinel
+        if: steps.guard.outputs.skip != 'true'
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

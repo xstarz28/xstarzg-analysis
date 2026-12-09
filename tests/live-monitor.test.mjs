@@ -13,6 +13,8 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 const monitor = read('scripts/live-monitor.mjs');
 const sentinel = read('scripts/market-sentinel.mjs');
 const docs = read('docs/live-monitor.md');
+const liveWorkflow = read('.github/workflows/live-monitor.yml');
+const sentinelWorkflow = read('.github/workflows/market-sentinel.yml');
 
 let passed = 0;
 let failed = 0;
@@ -62,6 +64,23 @@ chk('sentinel mengekspor loadCandles untuk pemantau',
 chk('panduan biaya menyebut Oracle Always Free dan kuota Cloudflare aman',
   docs.includes('Oracle Cloud Always Free') &&
   docs.includes('Kuota Cloudflare tidak berubah'));
+
+chk('workflow pemantau hidup lama (5 jam 45 menit) dan tidak tumpang tindih',
+  /timeout-minutes: 355/.test(liveWorkflow) &&
+  /concurrency:\s*\n\s*group: xstarzg-live-monitor/.test(liveWorkflow) &&
+  /cancel-in-progress: false/.test(liveWorkflow) &&
+  /LIVE_RUN_FOR_MS: '20700000'/.test(liveWorkflow));
+
+chk('pemantau berhenti sendiri sebelum batas job',
+  monitor.includes("envNumber('LIVE_RUN_FOR_MS'") && monitor.includes("shutdown('RUN_FOR_MS')"));
+
+chk('sentinel 5 menit dilewati saat pemantau detik hidup (anti pesan dobel)',
+  /id: guard/.test(sentinelWorkflow) &&
+  /actions\/workflows\/live-monitor.yml\/runs\?status=in_progress/.test(sentinelWorkflow) &&
+  (sentinelWorkflow.match(/if: steps\.guard\.outputs\.skip != 'true'/g) || []).length >= 5);
+
+chk('panduan menyebut jalur tanpa kartu (GitHub Actions)',
+  docs.includes('GitHub Actions') && docs.includes('tanpa kartu'));
 
 console.log(`\n=== LIVE MONITOR: ${passed} pass, ${failed} fail ===`);
 if (failed > 0) process.exitCode = 1;
