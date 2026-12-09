@@ -1,0 +1,62 @@
+{
+  "de": {
+    "verdictWait": "🚫 NOCH KEINE ORDER — die Engine lehnt einen Einstieg in diesem Zeitrahmen ab: {why}. Setze jetzt keine Market- oder Limit-Order. Warte, bis der M5-Trigger zur Bias passt; Entry/SL/TP unten sind nur Referenz, keine Order.",
+    "verdictOrder": "✅ AKTION — PLATZIERE EINE {dir}-LIMIT bei {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Das ist eine wartende Limit-Order, keine Market-Order: setze sie auf dieses Level und storniere sie, wenn der Preis vor der Ausführung über die Zone hinausläuft.",
+    "verdictLocked": "⏳ GESPERRTES SETUP WIRD WEITER ÜBERWACHT — dieses {tf} {dir}-Setup wurde früher gesperrt (Score {score}, Winrate {wr}%); aktuelle Konfluenz ist {now}. Das ist KEIN neuer Einstieg: die aktive Kerze besteht das Gate nicht mehr, also keine Position hinzufügen. Die ursprünglichen Entry/SL/TP bleiben gültig, bis TP/SL erreicht ist.",
+    "verdictReleased": "⛔ SETUP {status} — das {tf} {dir}-Setup (Entry {entry} · SL {sl} · TP1 {tp1}) ist nicht mehr aktiv. Wenn du bereits eine Limit-Order platziert hast, storniere oder prüfe sie manuell: die Engine überwacht diese Level nicht mehr.",
+    "verdictDone": "✅ SETUP ABGESCHLOSSEN — TP wurde erreicht. Aus diesem Setup kommt keine neue Order.",
+    "verdictNoFeed": "○ FEED IST NOCH EINE SCHÄTZUNG — es darf keine Order platziert werden, bis echte Broker-Kerzen vorliegen.",
+    "eGateCandidate": "🟡 SIGNAL-KANDIDAT — nicht veröffentlicht und nicht gesperrt (TF {tf} • {dir} • Score {s}). Entry/SL/TP werden bei jeder neuen {tf}-Kerze neu berechnet, können sich also verschieben oder verfallen, wenn der Score sinkt. Zwei Zyklen mit ≥60s Abstand sind nötig, bevor es ins Journal und zu Telegram geht.",
+    "eLockedNoAdd": "ℹ️ Diese Sperre überwacht nur das frühere Setup — sie erlaubt keine neue Position, solange die aktuelle Kerze vom Gate abgelehnt wird."
+  },
+  "fr": {
+    "verdictWait": "🚫 PAS ENCORE D'ORDRE — le moteur refuse une entrée sur cette unité de temps : {why}. Ne placez pas d'ordre au marché ni d'ordre limite maintenant. Attendez que le déclencheur M5 s'aligne avec le biais ; l'entrée/SL/TP ci-dessous ne sont qu'une référence, pas un ordre.",
+    "verdictOrder": "✅ ACTION — PLACEZ UNE LIMITE {dir} à {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. C'est un ordre limite en attente, pas un ordre au marché : placez-le à ce niveau et annulez-le si le prix dépasse la zone avant l'exécution.",
+    "verdictLocked": "⏳ CONFIGURATION VERROUILLÉE TOUJOURS SUIVIE — cette configuration {tf} {dir} a été verrouillée plus tôt (score {score}, taux de réussite {wr} %) ; la confluence actuelle est {now}. Ce n'est PAS une nouvelle entrée : la bougie active ne passe plus le filtre, n'ajoutez donc pas de position. L'entrée/SL/TP d'origine restent valides jusqu'à TP/SL.",
+    "verdictReleased": "⛔ CONFIGURATION {status} — la configuration {tf} {dir} (entrée {entry} · SL {sl} · TP1 {tp1}) n'est plus active. Si vous avez déjà placé un ordre limite, annulez-le ou vérifiez-le manuellement : le moteur ne suit plus ces niveaux.",
+    "verdictDone": "✅ CONFIGURATION TERMINÉE — le TP a été atteint. Cette configuration ne donne plus de nouvel ordre.",
+    "verdictNoFeed": "○ LE FLUX EST ENCORE UNE ESTIMATION — aucun ordre ne doit être placé avant l'arrivée de vraies bougies de courtier.",
+    "eGateCandidate": "🟡 CANDIDAT DE SIGNAL — non publié et non verrouillé (UT {tf} • {dir} • score {s}). L'entrée/SL/TP sont recalculés à chaque clôture d'une nouvelle bougie {tf}, ils peuvent donc bouger ou expirer si le score baisse. Deux cycles espacés de ≥60s sont nécessaires avant l'entrée dans le journal et Telegram.",
+    "eLockedNoAdd": "ℹ️ Ce verrou ne fait que suivre la configuration précédente — il n'autorise pas une nouvelle position tant que la bougie actuelle est refusée par le filtre."
+  },
+  "es": {
+    "verdictWait": "🚫 AÚN NO HAY ORDEN — el motor rechaza una entrada en esta temporalidad: {why}. No coloques ahora una orden a mercado ni límite. Espera a que el gatillo M5 se alinee con el sesgo; la entrada/SL/TP de abajo son solo referencia, no una orden.",
+    "verdictOrder": "✅ ACCIÓN — COLOCA UNA LÍMITE {dir} en {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Es una orden límite pendiente, no una orden a mercado: colócala en ese nivel y cancélala si el precio supera la zona antes de ejecutarse.",
+    "verdictLocked": "⏳ CONFIGURACIÓN BLOQUEADA AÚN VIGILADA — esta configuración {tf} {dir} se bloqueó antes (puntuación {score}, acierto {wr}%); la confluencia actual es {now}. Esto NO es una entrada nueva: la vela activa ya no pasa el filtro, así que no añadas posición. La entrada/SL/TP originales siguen válidos hasta tocar TP/SL.",
+    "verdictReleased": "⛔ CONFIGURACIÓN {status} — la configuración {tf} {dir} (entrada {entry} · SL {sl} · TP1 {tp1}) ya no está activa. Si ya colocaste una orden límite, cancélala o revísala manualmente: el motor ya no mantiene estos niveles.",
+    "verdictDone": "✅ CONFIGURACIÓN COMPLETA — se alcanzó el TP. Esta configuración no genera una orden nueva.",
+    "verdictNoFeed": "○ EL FEED AÚN ES UNA ESTIMACIÓN — no se puede colocar ninguna orden hasta que lleguen velas reales del bróker.",
+    "eGateCandidate": "🟡 CANDIDATO DE SEÑAL — no publicado y no bloqueado (TF {tf} • {dir} • puntuación {s}). La entrada/SL/TP se recalculan cada vez que cierra una nueva vela {tf}, así que pueden moverse o caducar si la puntuación baja. Se necesitan dos ciclos separados ≥60s antes de entrar al diario y a Telegram.",
+    "eLockedNoAdd": "ℹ️ Este bloqueo solo vigila la configuración anterior — no autoriza una posición nueva mientras la vela actual es rechazada por el filtro."
+  },
+  "pt": {
+    "verdictWait": "🚫 AINDA SEM ORDEM — o motor recusa uma entrada neste período: {why}. Não coloque agora ordem a mercado nem limitada. Espere o gatilho M5 alinhar com a tendência; a entrada/SL/TP abaixo são apenas referência, não uma ordem.",
+    "verdictOrder": "✅ AÇÃO — COLOQUE UMA LIMITADA {dir} em {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. É uma ordem limitada pendente, não uma ordem a mercado: coloque-a nesse nível e cancele se o preço passar da zona antes de executar.",
+    "verdictLocked": "⏳ CONFIGURAÇÃO BLOQUEADA AINDA MONITORADA — esta configuração {tf} {dir} foi bloqueada antes (pontuação {score}, acerto {wr}%); a confluência atual é {now}. Isto NÃO é uma entrada nova: a vela ativa já não passa o filtro, por isso não adicione posição. A entrada/SL/TP originais continuam válidos até atingir TP/SL.",
+    "verdictReleased": "⛔ CONFIGURAÇÃO {status} — a configuração {tf} {dir} (entrada {entry} · SL {sl} · TP1 {tp1}) já não está ativa. Se já colocou uma ordem limitada, cancele ou verifique manualmente: o motor já não mantém estes níveis.",
+    "verdictDone": "✅ CONFIGURAÇÃO CONCLUÍDA — o TP foi atingido. Esta configuração não gera nova ordem.",
+    "verdictNoFeed": "○ O FEED AINDA É UMA ESTIMATIVA — nenhuma ordem pode ser colocada até chegarem velas reais da corretora.",
+    "eGateCandidate": "🟡 CANDIDATO A SINAL — não publicado e não bloqueado (TF {tf} • {dir} • pontuação {s}). A entrada/SL/TP são recalculados a cada fecho de nova vela {tf}, por isso podem mudar ou expirar se a pontuação cair. São necessários dois ciclos com ≥60s de intervalo antes de entrar no diário e no Telegram.",
+    "eLockedNoAdd": "ℹ️ Este bloqueio apenas monitora a configuração anterior — não autoriza nova posição enquanto a vela atual for recusada pelo filtro."
+  },
+  "it": {
+    "verdictWait": "🚫 ANCORA NESSUN ORDINE — il motore rifiuta un ingresso su questo timeframe: {why}. Non inserire ora ordini a mercato o limit. Attendi che il trigger M5 sia allineato al bias; entry/SL/TP qui sotto sono solo riferimento, non un ordine.",
+    "verdictOrder": "✅ AZIONE — INSERISCI UN LIMIT {dir} a {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. È un ordine limit in attesa, non un ordine a mercato: inseriscilo a quel livello e cancella se il prezzo supera la zona prima dell'esecuzione.",
+    "verdictLocked": "⏳ SETUP BLOCCATO ANCORA MONITORATO — questo setup {tf} {dir} è stato bloccato prima (punteggio {score}, winrate {wr}%); la confluenza attuale è {now}. NON è un nuovo ingresso: la candela attiva non supera più il filtro, quindi non aggiungere posizioni. Entry/SL/TP originali restano validi fino a TP/SL.",
+    "verdictReleased": "⛔ SETUP {status} — il setup {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) non è più attivo. Se hai già inserito un ordine limit, cancellalo o ricontrollalo a mano: il motore non mantiene più questi livelli.",
+    "verdictDone": "✅ SETUP COMPLETATO — il TP è stato raggiunto. Da questo setup non arriva un nuovo ordine.",
+    "verdictNoFeed": "○ IL FEED È ANCORA UNA STIMA — nessun ordine può essere inserito finché non arrivano candele reali del broker.",
+    "eGateCandidate": "🟡 CANDIDATO SEGNALE — non pubblicato e non bloccato (TF {tf} • {dir} • punteggio {s}). Entry/SL/TP vengono ricalcolati a ogni chiusura di una nuova candela {tf}, quindi possono spostarsi o scadere se il punteggio scende. Servono due cicli distanziati ≥60s prima di entrare nel journal e su Telegram.",
+    "eLockedNoAdd": "ℹ️ Questo blocco monitora solo il setup precedente — non autorizza una nuova posizione finché la candela attuale è rifiutata dal filtro."
+  },
+  "nl": {
+    "verdictWait": "🚫 NOG GEEN ORDER — de engine weigert een instap op deze timeframe: {why}. Plaats nu geen market- of limitorder. Wacht tot de M5-trigger aansluit bij de bias; de entry/SL/TP hieronder zijn alleen referentie, geen order.",
+    "verdictOrder": "✅ ACTIE — PLAATS EEN {dir}-LIMIET op {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Dit is een wachtende limietorder, geen marketorder: plaats hem op dat niveau en annuleer hem als de prijs de zone voor uitvoering voorbijloopt.",
+    "verdictLocked": "⏳ VERGRENDELDE SETUP WORDT NOG BEWAAKT — deze {tf} {dir}-setup is eerder vergrendeld (score {score}, winrate {wr}%); de huidige confluentie is {now}. Dit is GEEN nieuwe instap: de actieve candle haalt de gate niet meer, dus voeg geen positie toe. De oorspronkelijke entry/SL/TP blijven geldig tot TP/SL is geraakt.",
+    "verdictReleased": "⛔ SETUP {status} — de {tf} {dir}-setup (entry {entry} · SL {sl} · TP1 {tp1}) is niet meer actief. Heb je al een limietorder geplaatst, annuleer of controleer die handmatig: de engine bewaakt deze niveaus niet meer.",
+    "verdictDone": "✅ SETUP AFGEROND — de TP is geraakt. Deze setup levert geen nieuwe order op.",
+    "verdictNoFeed": "○ DE FEED IS NOG EEN SCHATTING — er mag geen order worden geplaatst tot echte broker-candles binnenkomen.",
+    "eGateCandidate": "🟡 SIGNAALKANDIDAAT — niet gepubliceerd en niet vergrendeld (TF {tf} • {dir} • score {s}). Entry/SL/TP worden opnieuw berekend bij elke nieuwe {tf}-candle, dus ze kunnen verschuiven of vervallen als de score daalt. Twee cycli met ≥60s ertussen zijn nodig voordat het in het journaal en Telegram komt.",
+    "eLockedNoAdd": "ℹ️ Deze vergrendeling bewaakt alleen de eerdere setup — het is geen toestemming om een nieuwe positie toe te voegen zolang de huidige candle door de gate wordt geweigerd."
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "vi": {
+    "verdictWait": "🚫 CHƯA CÓ LỆNH — động cơ từ chối vào lệnh trên khung này: {why}. Đừng đặt lệnh thị trường hay lệnh giới hạn lúc này. Chờ tín hiệu M5 khớp với xu hướng; Entry/SL/TP bên dưới chỉ là tham chiếu, không phải lệnh.",
+    "verdictOrder": "✅ HÀNH ĐỘNG — ĐẶT LỆNH GIỚI HẠN {dir} tại {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Đây là lệnh giới hạn chờ khớp, không phải lệnh thị trường: đặt đúng mức đó và hủy nếu giá vượt vùng trước khi khớp.",
+    "verdictLocked": "⏳ SETUP ĐÃ KHÓA VẪN ĐƯỢC THEO DÕI — setup {tf} {dir} này đã khóa trước đó (điểm {score}, tỉ lệ thắng {wr}%); đồng thuận hiện tại là {now}. Đây KHÔNG phải lệnh vào mới: nến đang chạy không còn qua bộ lọc, nên đừng thêm vị thế. Entry/SL/TP ban đầu vẫn hiệu lực đến khi chạm TP/SL.",
+    "verdictReleased": "⛔ SETUP {status} — setup {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) không còn hiệu lực. Nếu bạn đã đặt lệnh giới hạn, hãy hủy hoặc tự kiểm tra lại: động cơ không còn theo dõi các mức này.",
+    "verdictDone": "✅ SETUP HOÀN TẤT — đã chạm TP. Setup này không sinh lệnh mới.",
+    "verdictNoFeed": "○ NGUỒN DỮ LIỆU VẪN LÀ ƯỚC TÍNH — không được đặt lệnh cho đến khi có nến thật từ sàn.",
+    "eGateCandidate": "🟡 ỨNG VIÊN TÍN HIỆU — chưa phát hành và chưa khóa (TF {tf} • {dir} • điểm {s}). Entry/SL/TP được tính lại mỗi khi nến {tf} mới đóng, nên có thể dịch hoặc hết hiệu lực nếu điểm giảm. Cần hai chu kỳ cách nhau ≥60 giây trước khi vào nhật ký và Telegram.",
+    "eLockedNoAdd": "ℹ️ Khóa này chỉ theo dõi setup trước đó — không phải quyền thêm vị thế mới khi nến hiện tại bị bộ lọc từ chối."
+  },
+  "ja": {
+    "verdictWait": "🚫 まだ注文はありません — この時間足ではエンジンがエントリーを拒否しています: {why}。今は成行注文も指値注文も出さないでください。M5 トリガーがバイアスと揃うまで待ってください。下の Entry/SL/TP は参考値であり、注文ではありません。",
+    "verdictOrder": "✅ アクション — {entry} に {dir} の指値を置いてください · SL {sl} · TP1 {tp1} · R:R 1:{rr}。これは待機中の指値注文であり、成行注文ではありません。その水準に置き、約定前に価格がゾーンを超えたら取り消してください。",
+    "verdictLocked": "⏳ ロック済みセットアップを監視中 — この {tf} {dir} セットアップは以前にロックされました（スコア {score}、勝率 {wr}%）。現在のコンフルエンスは {now} です。これは新しいエントリーではありません。現在の足はゲートを通らないため、ポジションを追加しないでください。元の Entry/SL/TP は TP/SL に達するまで有効です。",
+    "verdictReleased": "⛔ セットアップ {status} — {tf} {dir} セットアップ（entry {entry} · SL {sl} · TP1 {tp1}）は有効ではなくなりました。すでに指値を置いている場合は取り消すか手動で確認してください。エンジンはこれらの水準を維持しません。",
+    "verdictDone": "✅ セットアップ完了 — TP に到達しました。このセットアップから新しい注文は出ません。",
+    "verdictNoFeed": "○ フィードはまだ推定値です — 実際のブローカー足が届くまで注文は出せません。",
+    "eGateCandidate": "🟡 シグナル候補 — 未公開・未ロック（TF {tf} • {dir} • スコア {s}）。Entry/SL/TP は新しい {tf} 足が閉じるたびに再計算されるため、スコアが下がると動いたり失効したりします。ジャーナルと Telegram に入るには 60 秒以上離れた 2 回のサイクルが必要です。",
+    "eLockedNoAdd": "ℹ️ このロックは以前のセットアップを監視するだけです — 現在の足がゲートに拒否されている間は、新しいポジションの許可ではありません。"
+  },
+  "ko": {
+    "verdictWait": "🚫 아직 주문 없음 — 이 타임프레임에서 엔진이 진입을 거부합니다: {why}. 지금 시장가나 지정가 주문을 넣지 마세요. M5 트리거가 바이어스와 맞을 때까지 기다리세요. 아래 Entry/SL/TP는 참고용이며 주문이 아닙니다.",
+    "verdictOrder": "✅ 실행 — {entry}에 {dir} 지정가 주문 · SL {sl} · TP1 {tp1} · R:R 1:{rr}. 이것은 대기 중인 지정가 주문이며 시장가 주문이 아닙니다. 해당 가격에 넣고, 체결 전에 가격이 구간을 벗어나면 취소하세요.",
+    "verdictLocked": "⏳ 잠긴 셋업 계속 감시 중 — 이 {tf} {dir} 셋업은 이전에 잠겼습니다(점수 {score}, 승률 {wr}%). 현재 컨플루언스는 {now}입니다. 새 진입이 아닙니다. 현재 캔들이 게이트를 통과하지 못하므로 포지션을 추가하지 마세요. 원래 Entry/SL/TP는 TP/SL에 닿을 때까지 유효합니다.",
+    "verdictReleased": "⛔ 셋업 {status} — {tf} {dir} 셋업(entry {entry} · SL {sl} · TP1 {tp1})이 더 이상 유효하지 않습니다. 이미 지정가 주문을 넣었다면 취소하거나 직접 확인하세요. 엔진은 더 이상 이 가격을 관리하지 않습니다.",
+    "verdictDone": "✅ 셋업 완료 — TP에 도달했습니다. 이 셋업에서 새 주문은 나오지 않습니다.",
+    "verdictNoFeed": "○ 피드는 아직 추정치입니다 — 실제 브로커 캔들이 도착할 때까지 주문할 수 없습니다.",
+    "eGateCandidate": "🟡 신호 후보 — 게시되지 않았고 잠기지 않았습니다(TF {tf} • {dir} • 점수 {s}). Entry/SL/TP는 새 {tf} 캔들이 닫힐 때마다 다시 계산되므로 점수가 떨어지면 움직이거나 만료될 수 있습니다. 저널과 Telegram으로 가려면 60초 이상 간격의 두 사이클이 필요합니다.",
+    "eLockedNoAdd": "ℹ️ 이 잠금은 이전 셋업을 감시할 뿐입니다 — 현재 캔들이 게이트에서 거부되는 동안 새 포지션을 허용하지 않습니다."
+  },
+  "zh-CN": {
+    "verdictWait": "🚫 暂无订单 — 引擎拒绝在该周期入场：{why}。现在不要下市价单或限价单。等待 M5 触发与偏向一致；下方的 Entry/SL/TP 仅为参考，不是订单。",
+    "verdictOrder": "✅ 行动 — 在 {entry} 挂 {dir} 限价单 · SL {sl} · TP1 {tp1} · R:R 1:{rr}。这是待成交的限价单，不是市价单：在该价位挂单，若成交前价格越过区间就取消。",
+    "verdictLocked": "⏳ 已锁定方案仍在监控 — 该 {tf} {dir} 方案此前已锁定（评分 {score}，胜率 {wr}%）；当前共振为 {now}。这不是新入场：当前K线已不通过闸门，因此不要加仓。原始 Entry/SL/TP 在触及 TP/SL 前仍然有效。",
+    "verdictReleased": "⛔ 方案 {status} — {tf} {dir} 方案（entry {entry} · SL {sl} · TP1 {tp1}）已不再有效。如果你已挂限价单，请取消或手动复核：引擎不再维护这些价位。",
+    "verdictDone": "✅ 方案完成 — 已触及 TP。该方案不再产生新订单。",
+    "verdictNoFeed": "○ 数据源仍为估算 — 在真实券商K线到达前不得下单。",
+    "eGateCandidate": "🟡 信号候选 — 未发布且未锁定（TF {tf} • {dir} • 评分 {s}）。每根新 {tf} K线收盘都会重算 Entry/SL/TP，因此评分下降时可能移动或失效。需要间隔 ≥60 秒的两个周期，才会进入日志和 Telegram。",
+    "eLockedNoAdd": "ℹ️ 该锁定只监控先前的方案 — 在当前K线被闸门拒绝期间，它不允许新增仓位。"
+  },
+  "zh-TW": {
+    "verdictWait": "🚫 尚無訂單 — 引擎拒絕在該週期進場：{why}。現在不要下市價單或限價單。等待 M5 觸發與偏向一致；下方的 Entry/SL/TP 僅為參考，不是訂單。",
+    "verdictOrder": "✅ 行動 — 在 {entry} 掛 {dir} 限價單 · SL {sl} · TP1 {tp1} · R:R 1:{rr}。這是待成交的限價單，不是市價單：在該價位掛單，若成交前價格越過區間就取消。",
+    "verdictLocked": "⏳ 已鎖定方案仍在監控 — 該 {tf} {dir} 方案先前已鎖定（評分 {score}，勝率 {wr}%）；目前共振為 {now}。這不是新進場：目前K線已不通過閘門，因此不要加倉。原始 Entry/SL/TP 在觸及 TP/SL 前仍然有效。",
+    "verdictReleased": "⛔ 方案 {status} — {tf} {dir} 方案（entry {entry} · SL {sl} · TP1 {tp1}）已不再有效。若你已掛限價單，請取消或手動複核：引擎不再維護這些價位。",
+    "verdictDone": "✅ 方案完成 — 已觸及 TP。此方案不再產生新訂單。",
+    "verdictNoFeed": "○ 資料來源仍為估算 — 在真實券商K線到達前不得下單。",
+    "eGateCandidate": "🟡 訊號候選 — 未發布且未鎖定（TF {tf} • {dir} • 評分 {s}）。每根新 {tf} K線收盤都會重算 Entry/SL/TP，因此評分下降時可能移動或失效。需要間隔 ≥60 秒的兩個週期，才會進入日誌和 Telegram。",
+    "eLockedNoAdd": "ℹ️ 此鎖定只監控先前的方案 — 在目前K線被閘門拒絕期間，它不允許新增倉位。"
+  },
+  "ms": {
+    "verdictWait": "🚫 BELUM ADA PESANAN — enjin menolak kemasukan pada rangka masa ini: {why}. Jangan letak pesanan pasaran atau had sekarang. Tunggu pencetus M5 selari dengan bias; Entry/SL/TP di bawah hanya rujukan, bukan pesanan.",
+    "verdictOrder": "✅ TINDAKAN — LETAK HAD {dir} pada {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Ini pesanan had menunggu, bukan pesanan pasaran: letak pada tahap itu dan batalkan jika harga melepasi zon sebelum dipenuhi.",
+    "verdictLocked": "⏳ SETUP BERKUNCI MASIH DIPANTAU — setup {tf} {dir} ini dikunci lebih awal (skor {score}, kadar menang {wr}%); konfluens semasa {now}. Ini BUKAN kemasukan baharu: lilin aktif tidak lagi lulus penapis, jadi jangan tambah posisi. Entry/SL/TP asal kekal sah sehingga TP/SL dicapai.",
+    "verdictReleased": "⛔ SETUP {status} — setup {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) tidak lagi aktif. Jika anda sudah meletak pesanan had, batalkan atau semak semula secara manual: enjin tidak lagi memantau tahap ini.",
+    "verdictDone": "✅ SETUP SELESAI — TP telah dicapai. Tiada pesanan baharu daripada setup ini.",
+    "verdictNoFeed": "○ SUAPAN MASIH ANGGARAN — tiada pesanan boleh diletak sehingga lilin broker sebenar tiba.",
+    "eGateCandidate": "🟡 CALON ISYARAT — belum diterbitkan dan belum dikunci (TF {tf} • {dir} • skor {s}). Entry/SL/TP dikira semula setiap kali lilin {tf} baharu ditutup, jadi ia boleh berganjak atau luput jika skor menurun. Dua kitaran dengan jarak ≥60s diperlukan sebelum masuk jurnal dan Telegram.",
+    "eLockedNoAdd": "ℹ️ Kunci ini hanya memantau setup terdahulu — ia bukan kebenaran untuk menambah posisi baharu selagi lilin semasa ditolak oleh penapis."
+  }
+}

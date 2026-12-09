@@ -1,0 +1,62 @@
+{
+  "pl": {
+    "verdictWait": "🚫 JESZCZE BEZ ZLECENIA — silnik odrzuca wejście na tym interwale: {why}. Nie składaj teraz zlecenia rynkowego ani limit. Poczekaj, aż trigger M5 zgodzi się z biasem; Entry/SL/TP poniżej to tylko odniesienie, nie zlecenie.",
+    "verdictOrder": "✅ AKCJA — ZŁÓŻ LIMIT {dir} na {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. To oczekujące zlecenie limit, a nie rynkowe: ustaw je na tym poziomie i anuluj, jeśli cena wyjdzie poza strefę przed realizacją.",
+    "verdictLocked": "⏳ ZABLOKOWANY SETUP NADAL MONITOROWANY — ten setup {tf} {dir} został zablokowany wcześniej (wynik {score}, skuteczność {wr}%); obecna konfluencja to {now}. To NIE jest nowe wejście: aktywna świeca nie przechodzi już filtra, więc nie dodawaj pozycji. Pierwotne Entry/SL/TP pozostają ważne do trafienia TP/SL.",
+    "verdictReleased": "⛔ SETUP {status} — setup {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) nie jest już aktywny. Jeśli złożyłeś już zlecenie limit, anuluj je lub sprawdź ręcznie: silnik nie utrzymuje już tych poziomów.",
+    "verdictDone": "✅ SETUP ZAKOŃCZONY — TP został osiągnięty. Ten setup nie daje nowego zlecenia.",
+    "verdictNoFeed": "○ FEED TO NADAL SZACUNEK — nie można składać zleceń, dopóki nie dotrą prawdziwe świece brokera.",
+    "eGateCandidate": "🟡 KANDYDAT SYGNAŁU — nieopublikowany i niezablokowany (TF {tf} • {dir} • wynik {s}). Entry/SL/TP są liczone od nowa po zamknięciu każdej nowej świecy {tf}, więc mogą się przesunąć lub wygasnąć, gdy wynik spadnie. Potrzebne są dwa cykle w odstępie ≥60s, zanim trafi do dziennika i Telegrama.",
+    "eLockedNoAdd": "ℹ️ Ta blokada tylko monitoruje wcześniejszy setup — nie jest zgodą na nową pozycję, dopóki bieżąca świeca jest odrzucana przez filtr."
+  },
+  "ru": {
+    "verdictWait": "🚫 ОРДЕРА ПОКА НЕТ — движок отклоняет вход на этом таймфрейме: {why}. Не ставьте сейчас рыночный или лимитный ордер. Дождитесь, когда триггер M5 совпадёт с bias; Entry/SL/TP ниже — только ориентир, а не ордер.",
+    "verdictOrder": "✅ ДЕЙСТВИЕ — ПОСТАВЬТЕ ЛИМИТ {dir} на {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Это отложенный лимитный ордер, а не рыночный: выставьте его на этом уровне и отмените, если цена уйдёт из зоны до исполнения.",
+    "verdictLocked": "⏳ ЗАФИКСИРОВАННЫЙ СЕТАП ПОД НАБЛЮДЕНИЕМ — этот сетуп {tf} {dir} был зафиксирован ранее (балл {score}, винрейт {wr}%); текущая конфлюэнция {now}. Это НЕ новый вход: активная свеча больше не проходит фильтр, поэтому не добавляйте позицию. Исходные Entry/SL/TP действуют до TP/SL.",
+    "verdictReleased": "⛔ СЕТАП {status} — сетуп {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) больше не активен. Если вы уже поставили лимитный ордер, отмените или проверьте его вручную: движок больше не ведёт эти уровни.",
+    "verdictDone": "✅ СЕТАП ЗАВЕРШЁН — TP достигнут. Нового ордера по этому сетупу нет.",
+    "verdictNoFeed": "○ ПОТОК ДАННЫХ ПОКА ОЦЕНКА — ставить ордер нельзя, пока не придут реальные свечи брокера.",
+    "eGateCandidate": "🟡 КАНДИДАТ В СИГНАЛ — не опубликован и не зафиксирован (TF {tf} • {dir} • балл {s}). Entry/SL/TP пересчитываются при закрытии каждой новой свечи {tf}, поэтому могут сдвинуться или исчезнуть при падении балла. Нужны два цикла с интервалом ≥60с, прежде чем сигнал попадёт в журнал и Telegram.",
+    "eLockedNoAdd": "ℹ️ Эта фиксация только наблюдает за прежним сетапом — она не разрешает новую позицию, пока текущая свеча отклонена фильтром."
+  },
+  "tr": {
+    "verdictWait": "🚫 HENÜZ EMİR YOK — motor bu zaman diliminde girişi reddediyor: {why}. Şimdi piyasa veya limit emri vermeyin. M5 tetikleyicisi bias ile hizalanana kadar bekleyin; aşağıdaki Entry/SL/TP yalnızca referanstır, emir değildir.",
+    "verdictOrder": "✅ AKSİYON — {entry} seviyesine {dir} LİMİT koyun · SL {sl} · TP1 {tp1} · R:R 1:{rr}. Bu bekleyen bir limit emirdir, piyasa emri değildir: o seviyeye koyun ve fiyat dolmadan bölgeyi geçerse iptal edin.",
+    "verdictLocked": "⏳ KİLİTLİ SETUP İZLENMEYE DEVAM EDİYOR — bu {tf} {dir} setup daha önce kilitlendi (skor {score}, kazanma oranı {wr}%); güncel konfluens {now}. Bu YENİ bir giriş DEĞİL: aktif mum artık filtreyi geçmiyor, bu yüzden pozisyon eklemeyin. Orijinal Entry/SL/TP, TP/SL vurulana kadar geçerlidir.",
+    "verdictReleased": "⛔ SETUP {status} — {tf} {dir} setup (entry {entry} · SL {sl} · TP1 {tp1}) artık aktif değil. Zaten limit emir verdiyseniz iptal edin veya elle kontrol edin: motor bu seviyeleri artık izlemiyor.",
+    "verdictDone": "✅ SETUP TAMAMLANDI — TP'ye ulaşıldı. Bu setuptan yeni emir gelmez.",
+    "verdictNoFeed": "○ VERİ AKIŞI HÂLÂ TAHMİN — gerçek broker mumları gelene kadar emir verilemez.",
+    "eGateCandidate": "🟡 SİNYAL ADAYI — yayınlanmadı ve kilitlenmedi (TF {tf} • {dir} • skor {s}). Entry/SL/TP her yeni {tf} mumu kapandığında yeniden hesaplanır, bu yüzden skor düşerse kayabilir veya iptal olabilir. Jurnale ve Telegram'a girmeden önce ≥60s aralıklı iki döngü gerekir.",
+    "eLockedNoAdd": "ℹ️ Bu kilit yalnızca önceki setupı izler — mevcut mum filtre tarafından reddedildiği sürece yeni pozisyon izni vermez."
+  },
+  "ar": {
+    "verdictWait": "🚫 لا يوجد أمر بعد — المحرك يرفض الدخول على هذا الإطار الزمني: {why}. لا تضع أمر سوق أو أمر محدد الآن. انتظر حتى يتوافق محفز M5 مع الاتجاه؛ مستويات الدخول/وقف الخسارة/الهدف أدناه مرجع فقط وليست أمرًا.",
+    "verdictOrder": "✅ إجراء — ضع أمرًا محددًا {dir} عند {entry} · وقف {sl} · الهدف 1 {tp1} · العائد/المخاطرة 1:{rr}. هذا أمر محدد معلّق وليس أمر سوق: ضعه عند ذلك المستوى وألغِه إذا تجاوز السعر المنطقة قبل التنفيذ.",
+    "verdictLocked": "⏳ إعداد مقفل ما زال تحت المراقبة — هذا الإعداد {tf} {dir} قُفل سابقًا (النتيجة {score}، نسبة النجاح {wr}%)؛ التوافق الحالي {now}. هذا ليس دخولًا جديدًا: الشمعة النشطة لم تعد تجتاز الفلتر، فلا تُضف مركزًا. تبقى مستويات الدخول/وقف الخسارة/الهدف الأصلية صالحة حتى بلوغ الهدف أو الوقف.",
+    "verdictReleased": "⛔ الإعداد {status} — إعداد {tf} {dir} (دخول {entry} · وقف {sl} · هدف 1 {tp1}) لم يعد نشطًا. إذا كنت قد وضعت أمرًا محددًا، فألغِه أو راجعه يدويًا: المحرك لم يعد يتابع هذه المستويات.",
+    "verdictDone": "✅ اكتمل الإعداد — تم بلوغ الهدف. لا يوجد أمر جديد من هذا الإعداد.",
+    "verdictNoFeed": "○ التغذية ما زالت تقديرية — لا يجوز وضع أي أمر حتى تصل شموع وسيط حقيقية.",
+    "eGateCandidate": "🟡 مرشح إشارة — غير منشور وغير مقفل (إطار {tf} • {dir} • النتيجة {s}). تُحسب مستويات الدخول/الوقف/الهدف من جديد عند إغلاق كل شمعة {tf} جديدة، لذلك قد تتغير أو تنتهي إذا انخفضت النتيجة. يلزم دورتان بفاصل ≥60 ثانية قبل دخوله السجل وتيليجرام.",
+    "eLockedNoAdd": "ℹ️ هذا القفل يراقب الإعداد السابق فقط — وهو ليس إذنًا بإضافة مركز جديد ما دامت الشمعة الحالية مرفوضة من الفلتر."
+  },
+  "hi": {
+    "verdictWait": "🚫 अभी कोई ऑर्डर नहीं — इंजन इस टाइमफ्रेम पर एंट्री अस्वीकार करता है: {why}. अभी मार्केट या लिमिट ऑर्डर न लगाएं। M5 ट्रिगर के बायस से मेल खाने का इंतज़ार करें; नीचे दिए Entry/SL/TP केवल संदर्भ हैं, ऑर्डर नहीं।",
+    "verdictOrder": "✅ कार्रवाई — {entry} पर {dir} लिमिट लगाएं · SL {sl} · TP1 {tp1} · R:R 1:{rr}. यह पेंडिंग लिमिट ऑर्डर है, मार्केट ऑर्डर नहीं: इसे उस स्तर पर लगाएं और अगर भरने से पहले कीमत ज़ोन से आगे निकल जाए तो रद्द करें।",
+    "verdictLocked": "⏳ लॉक किया सेटअप अब भी निगरानी में — यह {tf} {dir} सेटअप पहले लॉक हुआ था (स्कोर {score}, जीत दर {wr}%); मौजूदा कॉन्फ्लुएंस {now} है। यह नई एंट्री नहीं है: सक्रिय कैंडल अब फ़िल्टर पास नहीं करती, इसलिए नई पोज़िशन न जोड़ें। मूल Entry/SL/TP तब तक मान्य हैं जब तक TP/SL न लगे।",
+    "verdictReleased": "⛔ सेटअप {status} — {tf} {dir} सेटअप (एंट्री {entry} · SL {sl} · TP1 {tp1}) अब सक्रिय नहीं है। अगर आपने पहले ही लिमिट ऑर्डर लगाया है, तो उसे रद्द करें या मैन्युअल रूप से जाँचें: इंजन अब इन स्तरों को नहीं रखता।",
+    "verdictDone": "✅ सेटअप पूरा — TP पूरा हो गया। इस सेटअप से कोई नया ऑर्डर नहीं आता।",
+    "verdictNoFeed": "○ फ़ीड अभी अनुमान है — असली ब्रोकर कैंडल आने तक कोई ऑर्डर नहीं लगाया जा सकता।",
+    "eGateCandidate": "🟡 सिग्नल उम्मीदवार — प्रकाशित नहीं और लॉक नहीं (TF {tf} • {dir} • स्कोर {s})। हर नई {tf} कैंडल बंद होने पर Entry/SL/TP फिर से गिने जाते हैं, इसलिए स्कोर गिरने पर वे बदल या समाप्त हो सकते हैं। जर्नल और Telegram में जाने से पहले ≥60 सेकंड के दो चक्र ज़रूरी हैं।",
+    "eLockedNoAdd": "ℹ️ यह लॉक केवल पहले के सेटअप की निगरानी करता है — जब तक मौजूदा कैंडल फ़िल्टर से अस्वीकृत है, यह नई पोज़िशन की अनुमति नहीं देता।"
+  },
+  "th": {
+    "verdictWait": "🚫 ยังไม่มีคำสั่ง — เอนจินปฏิเสธการเข้าที่ไทม์เฟรมนี้: {why} อย่าวางคำสั่งตลาดหรือคำสั่งจำกัดตอนนี้ รอให้ทริกเกอร์ M5 ตรงกับไบแอสก่อน Entry/SL/TP ด้านล่างเป็นเพียงข้อมูลอ้างอิง ไม่ใช่คำสั่ง",
+    "verdictOrder": "✅ การกระทำ — วางคำสั่งจำกัด {dir} ที่ {entry} · SL {sl} · TP1 {tp1} · R:R 1:{rr} นี่คือคำสั่งจำกัดที่รออยู่ ไม่ใช่คำสั่งตลาด: วางที่ระดับนั้นและยกเลิกหากราคาวิ่งผ่านโซนก่อนถูกจับคู่",
+    "verdictLocked": "⏳ เซ็ตอัปที่ล็อกยังถูกติดตาม — เซ็ตอัป {tf} {dir} นี้ถูกล็อกไว้ก่อนหน้า (คะแนน {score}, อัตราชนะ {wr}%) คอนฟลูเอนซ์ปัจจุบันคือ {now} นี่ไม่ใช่การเข้าใหม่: แท่งเทียนปัจจุบันไม่ผ่านเกตแล้ว จึงไม่ควรเพิ่มสถานะ Entry/SL/TP เดิมยังใช้ได้จนถึง TP/SL",
+    "verdictReleased": "⛔ เซ็ตอัป {status} — เซ็ตอัป {tf} {dir} (entry {entry} · SL {sl} · TP1 {tp1}) ไม่ทำงานแล้ว หากคุณวางคำสั่งจำกัดไว้แล้ว ให้ยกเลิกหรือตรวจสอบด้วยตนเอง: เอนจินไม่ดูแลระดับเหล่านี้แล้ว",
+    "verdictDone": "✅ เซ็ตอัปเสร็จสิ้น — ถึง TP แล้ว ไม่มีคำสั่งใหม่จากเซ็ตอัปนี้",
+    "verdictNoFeed": "○ ฟีดยังเป็นการประมาณ — ห้ามวางคำสั่งจนกว่าแท่งเทียนจริงจากโบรกเกอร์จะมา",
+    "eGateCandidate": "🟡 ผู้สมัครสัญญาณ — ยังไม่เผยแพร่และยังไม่ล็อก (TF {tf} • {dir} • คะแนน {s}) Entry/SL/TP จะถูกคำนวณใหม่ทุกครั้งที่แท่ง {tf} ใหม่ปิด จึงอาจเลื่อนหรือหมดอายุหากคะแนนลดลง ต้องมีสองรอบห่างกัน ≥60 วินาทีก่อนเข้าสมุดบันทึกและ Telegram",
+    "eLockedNoAdd": "ℹ️ การล็อกนี้เพียงติดตามเซ็ตอัปเดิม — ไม่ใช่การอนุญาตให้เพิ่มสถานะใหม่ขณะที่แท่งเทียนปัจจุบันถูกเกตปฏิเสธ"
+  }
+}

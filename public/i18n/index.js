@@ -86,7 +86,9 @@ export async function setLanguage(langCode) {
     return activeDictionary;
   }
   try {
-    const mod = await import(`./locales/${currentLang}.js?v=2027.104`);
+    /* Versi berkas locale WAJIB naik setiap terjemahan berubah. Tanpa ini
+       browser memakai berkas lama dari cache dan terjemahan baru tidak muncul. */
+    const mod = await import(`./locales/${currentLang}.js?v=2027.106`);
     activeDictionary = mod.default || {};
     dictionaryCache.set(currentLang, activeDictionary);
   } catch (_) {
