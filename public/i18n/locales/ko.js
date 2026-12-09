@@ -804,6 +804,7 @@ export default {
     "tgNeedBotFather": "⚠️ Enter your bot username from @BotFather!",
     "tgSavingBot": "⏳ Saving the official bot settings...",
     "tgBotSaved": "✅ Done! Bot @{user} is now active for all users.",
+    "tgWebhookSaved": "웹훅 시크릿이 저장되었습니다 — 유지하려면 필드를 비워 두세요",
     "tgSaveFailed": "❌ Failed to save.",
     "tgInvalidUid": "⚠️ Enter a valid Chat ID / UID number from @userinfobot!",
     "tgLinkingUid": "⏳ Linking this ID to the VIP database...",

@@ -24,8 +24,12 @@ const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/market-sentinel.yml'), 'utf8');
 
 test('pengingat news hanya ditandai terkirim kalau ada kanal yang berhasil', () => {
-  assert.match(sentinel, /const delivered = \(result && result\.ok\) \|\| tgOk;/,
-    'harus ada penanda gabungan push/Telegram');
+  /* Sejak pembagian tugas kanal, news hanya lewat Web Push; Telegram tidak
+     lagi mengirim news. Penanda terkirim harus bergantung pada hasil push. */
+  assert.match(sentinel, /const delivered = !!\(result && result\.ok\);/,
+    'penanda harus bergantung pada hasil Web Push');
+  assert.ok(!sentinel.includes('|| tgOk'),
+    'Telegram tidak boleh dihitung sebagai kanal news');
   assert.match(sentinel, /if \(delivered\) cache\.newsNotified\[item\.key\] = now;/,
     'penandaan wajib bergantung pada hasil pengiriman');
   assert.ok(!/^\s*cache\.newsNotified\[item\.key\] = now;$/m.test(sentinel),

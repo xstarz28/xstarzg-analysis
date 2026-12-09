@@ -18,6 +18,7 @@ const STATIC_ASSETS = [
   '/index.html',
   '/assets/favicon.svg',
   '/assets/logo.svg',
+  '/assets/badge-96.png',
   '/manifest.webmanifest'
 ];
 
@@ -71,7 +72,9 @@ self.addEventListener('push', (event) => {
   const options = {
     body: body,
     icon: '/assets/icon-192.png',
-    badge: '/assets/icon-192.png',
+    /* Android mewarnai badge jadi putih. Ikon berwarna = kotak putih kosong.
+       badge-96.png adalah glif putih di atas latar transparan. */
+    badge: '/assets/badge-96.png',
     tag: String(data.tag || 'xstarzg-signal'),
     data: { url: data.url || '/' },
     renotify: true

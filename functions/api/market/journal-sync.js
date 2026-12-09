@@ -151,30 +151,44 @@ export function buildEntryAlert(lock, lang) {
   const tp3 = Number(lock.tp3) > 0 ? fmtPrice(lock.tp3, sym) : null;
   const dirId = isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT';
   const orderType = lock.orderType || (isLong ? 'BUY LIMIT' : 'SELL LIMIT');
+  /* Label otak sinyal WAJIB sesuai timeframe. Dulu setiap pesan menulis
+     "🎯 SNIPER", sehingga sinyal M5 dari tab SCALPING diumumkan sebagai sniper.
+     M1/M5/M15 = scalping; M30 ke atas = sniper. */
+  const modeRaw = String((lock.mode || (lock.analysis && lock.analysis.mode) || '')).toLowerCase();
+  const isScalp = modeRaw === 'scalping' || ['M1', 'M5', 'M15'].includes(tf);
+  const modeTag = isScalp ? '⚡ SCALPING' : '🎯 SNIPER';
+  /* R dihitung dari level lock, bukan ditulis mati 1.1R. TP1 yang jauh dari
+     entry tidak boleh tampil sebagai "~1.1R". */
+  const risk = Math.abs(Number(lock.entry) - Number(lock.sl));
+  const rText = (value) => {
+    const v = Number(value);
+    if (!(risk > 0) || !(v > 0)) return '';
+    return ' (~' + (Math.abs(v - Number(lock.entry)) / risk).toFixed(1) + 'R)';
+  };
   if (lang === 'id') {
     return '🎯 <b>[XSTARZG — SETUP BARU MASUK JURNAL]</b>\n\n' +
-      `Aset: <b>${sym}</b> (${tf} • 🎯 SNIPER)\n` +
+      `Aset: <b>${sym}</b> (${tf} • ${modeTag})\n` +
       `Setup: <b>${dirId}</b>\n` +
       `Skor Konfluensi: <b>${score}%</b>\n\n` +
       `📌 <b>Tipe Order:</b> <code>${orderType}</code>\n` +
       `🎯 <b>Entry:</b> <code>${entry}</code>\n` +
       `🛡️ <b>Stop Loss:</b> <code>${sl}</code>\n` +
-      `✅ <b>TP1:</b> <code>${tp1}</code> (~1.1R)\n` +
-      (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>\n` : '') +
-      (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>\n` : '') +
-      '\nℹ️ <i>Notifikasi ini dikirim saat setup disimpan ke jurnal cloud, bukan menunggu cron. Bot memantau 24/7 dan akan mengirim SL+/TP/SL bila level tersentuh.</i>';
+      `✅ <b>TP1:</b> <code>${tp1}</code>${rText(lock.tp1)}\n` +
+      (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>${rText(lock.tp2)}\n` : '') +
+      (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>${rText(lock.tp3)}\n` : '') +
+      '\n🔒 <i>Saat harga menyentuh TP1, bot mengirim peringatan SL+ supaya stop loss digeser ke entry. Notifikasi SL+/TP/SL dikirim saat level tersentuh, bukan menunggu cron.</i>';
   }
   return '🎯 <b>[XSTARZG — NEW SETUP ADDED TO JOURNAL]</b>\n\n' +
-    `Asset: <b>${sym}</b> (${tf} • 🎯 SNIPER)\n` +
+    `Asset: <b>${sym}</b> (${tf} • ${modeTag})\n` +
     `Setup: <b>${isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT'}</b>\n` +
     `Confluence Score: <b>${score}%</b>\n\n` +
     `📌 <b>Order Type:</b> <code>${orderType}</code>\n` +
     `🎯 <b>Entry:</b> <code>${entry}</code>\n` +
     `🛡️ <b>Stop Loss:</b> <code>${sl}</code>\n` +
-    `✅ <b>TP1:</b> <code>${tp1}</code> (~1.1R)\n` +
-    (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>\n` : '') +
-    (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>\n` : '') +
-    '\nℹ️ <i>Sent the moment the setup was saved to the cloud journal, not waiting for a cron run. The bot monitors 24/7 and will alert SL+/TP/SL when a level is touched.</i>';
+    `✅ <b>TP1:</b> <code>${tp1}</code>${rText(lock.tp1)}\n` +
+    (tp2 ? `✅ <b>TP2:</b> <code>${tp2}</code>${rText(lock.tp2)}\n` : '') +
+    (tp3 ? `🚀 <b>TP3:</b> <code>${tp3}</code>${rText(lock.tp3)}\n` : '') +
+    '\n🔒 <i>When price touches TP1 the bot sends an SL+ alert so you can move the stop loss to entry. SL+/TP/SL alerts fire when a level is touched, not on a cron schedule.</i>';
 }
 
 async function announceEntryLock(env, lock) {

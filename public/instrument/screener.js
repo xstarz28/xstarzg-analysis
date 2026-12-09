@@ -241,6 +241,11 @@ const TIER_CLASS = { ELITE: 'tier-elite', PRO: 'tier-pro' };
 /* ------------------------------- utilitas -------------------------------- */
 
 const el = id => document.getElementById(id);
+/* Teks yang masuk atribut HTML (title) harus di-escape: label bahasa lain
+   bisa memuat tanda kutip atau tanda kurung sudut. */
+const escAttr = s => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+  .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /* Jumlah instrumen katalog — SUMBER YANG SAMA dengan terminal (quant-core.js),
    bukan angka karangan. Dulu halaman ini dan beranda menulis "700+", padahal
@@ -271,7 +276,10 @@ function renderCatalogTotal() {
   const node = el('pillUniverse');
   if (!node) return;
   const total = (CATALOG_TOTAL || 0) + (CATALOG_EXTRA || 0);
-  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (total || '—') + '</b> ' + tx('instrumen', 'instruments');
+  /* Rincian kurasi + pair bursa: angka 865 sempat dikira "katalog menyusut"
+     padahal 225 kurasi + pair bursa. Sekarang keduanya ditulis. */
+  node.innerHTML = tx('Katalog', 'Catalog') + ': <b>' + (total || '—') + '</b> ' + tx('instrumen', 'instruments') +
+    (CATALOG_EXTRA ? ' (' + (CATALOG_TOTAL || 0) + ' ' + tx('kurasi', 'curated') + ' + ' + CATALOG_EXTRA + ' ' + tx('pair bursa', 'exchange pairs') + ')' : '');
   node.title = tf('Katalog lengkap: {total} instrumen kurasi dipindai di tabel ini, plus {extra} pair bursa (Binance, BingX, MEXC, OKX) yang bisa dianalisis di terminal dengan mengetik simbolnya.',
     'Full catalog: {total} curated instruments scanned on this page, plus {extra} exchange pairs (Binance, BingX, MEXC, OKX) available in the terminal by typing the symbol.',
     { total: CATALOG_TOTAL || 0, extra: CATALOG_EXTRA || 0 });
@@ -1983,11 +1991,24 @@ function loadJson(url) {
    tetap boleh tampil dengan 3 instrumen mayor yang dihitung di browser dari
    feed publik Binance Vision: skor dan arah saja, tanpa level/trigger. Ini
    materi promosi yang jujur — angka nyata, fitur penuh tetap di balik VIP. */
+/* Akun FREE tidak lagi melihat tiga instrumen tetap. Halaman memindai daftar
+   mayor ini di browser (feed publik Binance Vision, tanpa endpoint/cron baru),
+   mengurutkan skornya, lalu menampilkan TIGA hasil teratas — bukan tiga pair
+   yang ditempel. Level entry/SL/TP1 ikut tampil supaya pembaca tahu apakah
+   baris itu sudah layak order atau masih pantau. */
 const TEASER_SYMBOLS = [
   { symbol: 'BTC/USDT', name: 'Bitcoin', binanceSymbol: 'BTCUSDT' },
   { symbol: 'ETH/USDT', name: 'Ethereum', binanceSymbol: 'ETHUSDT' },
-  { symbol: 'SOL/USDT', name: 'Solana', binanceSymbol: 'SOLUSDT' }
+  { symbol: 'SOL/USDT', name: 'Solana', binanceSymbol: 'SOLUSDT' },
+  { symbol: 'BNB/USDT', name: 'BNB', binanceSymbol: 'BNBUSDT' },
+  { symbol: 'XRP/USDT', name: 'XRP', binanceSymbol: 'XRPUSDT' },
+  { symbol: 'ADA/USDT', name: 'Cardano', binanceSymbol: 'ADAUSDT' },
+  { symbol: 'DOGE/USDT', name: 'Dogecoin', binanceSymbol: 'DOGEUSDT' },
+  { symbol: 'AVAX/USDT', name: 'Avalanche', binanceSymbol: 'AVAXUSDT' },
+  { symbol: 'LINK/USDT', name: 'Chainlink', binanceSymbol: 'LINKUSDT' },
+  { symbol: 'TON/USDT', name: 'Toncoin', binanceSymbol: 'TONUSDT' }
 ];
+const TEASER_SHOW = 3;
 
 function renderTeaser(rows) {
   const body = el('rowsTeaser');
@@ -2009,13 +2030,31 @@ function renderTeaser(rows) {
     tr.appendChild(tdSym);
     tr.appendChild(dirCell({ direction: row.direction }));
     tr.appendChild(scoreCell({ score: row.score, tier: row.tier, timeframe: 'H1' }));
+    /* Rencana level dan status order: pembaca FREE harus tahu bedanya
+       "rencana" dan "sudah boleh order". */
+    [['Entry', row.entry], ['SL', row.sl], ['TP1', row.tp1]].forEach(([label, v]) => {
+      const td = document.createElement('td');
+      td.className = 'num plan';
+      td.setAttribute('data-l', label);
+      td.textContent = Number(v) > 0 ? fmtPrice(Number(v)) : '—';
+      tr.appendChild(td);
+    });
+    const tdState = document.createElement('td');
+    tdState.className = 'num';
+    tdState.setAttribute('data-l', tx('Status', 'Status'));
+    tdState.innerHTML = row.ready
+      ? '<span class="trig ready">' + tx('SIAP ENTRY', 'READY TO ENTER') + '</span>'
+      : '<span class="trig wait">' + tx('PANTAU', 'WATCH') + '</span>';
+    tr.appendChild(tdState);
     body.appendChild(tr);
   });
   el('tableTeaser').hidden = rows.length === 0;
   el('stateTeaser').hidden = rows.length > 0;
   if (!rows.length) el('stateTeaser').textContent = tx('Teaser tidak bisa dimuat sekarang. Coba muat ulang sebentar lagi.',
     'The teaser could not be loaded right now. Reload in a moment.');
-  el('teaserMeta').textContent = rows.length ? tf('{n} instrumen • ', '{n} instruments • ', { n: 3 }) + ago(Date.now()) : '—';
+  el('teaserMeta').textContent = rows.length
+    ? tf('{n} dari {total} instrumen • ', '{n} of {total} instruments • ', { n: rows.length, total: TEASER_SYMBOLS.length }) + ago(Date.now())
+    : '—';
 }
 
 function scanTeaserOnce() {
@@ -2028,19 +2067,28 @@ function scanTeaserOnce() {
          terbit bila gerbang lolos; di teaser kita tidak mengklaim sinyal, jadi
          memakai direction=NEUTRAL hanya akan menampilkan "netral" terus. */
       const bias = a.softBias === 'LONG' || a.softBias === 'SHORT' ? a.softBias : a.direction;
+      const lv = a.levels || {};
+      /* "SIAP ENTRY" hanya bila gerbang engine lolos arah + skor; selain itu
+         baris tetap tampil tetapi jujur sebagai PANTAU, bukan ajakan order. */
+      const ready = a.signalEligible === true && (a.direction === 'LONG' || a.direction === 'SHORT');
       return {
         symbol: inst.symbol,
         name: inst.name,
         direction: bias === 'LONG' || bias === 'SHORT' ? bias : tx('NETRAL', 'NEUTRAL'),
         score: a.confluenceScore,
-        tier: tierOf(a.confluenceScore, a.signalTier)
+        tier: tierOf(a.confluenceScore, a.signalTier),
+        entry: Number(lv.entry) || 0,
+        sl: Number(lv.sl) || 0,
+        tp1: Number(lv.tp1) || 0,
+        ready: ready
       };
     })
     .catch(() => null))).then(rows => {
-    const clean = rows.filter(Boolean).sort((a, b) => b.score - a.score);
+    const clean = rows.filter(Boolean).sort((a, b) => b.score - a.score).slice(0, TEASER_SHOW);
     renderTeaser(clean);
     const label = el('liveLabel');
-    if (label) label.textContent = tx('Teaser publik — 3 instrumen', 'Public teaser — 3 instruments');
+    if (label) label.textContent = tf('Teaser publik — {n} dari {total} hasil scan',
+      'Public teaser — {n} of {total} scan results', { n: TEASER_SHOW, total: TEASER_SYMBOLS.length });
   });
 }
 
@@ -2158,6 +2206,17 @@ function renderScalpBoard() {
         ? '<span class="trig wait">WAIT</span>'
         : '<span class="trig wait">LEMAH · ' + Math.round(r.score) + '</span>');
     tr.appendChild(tdTrig);
+
+    /* Tombol masuk terminal: membawa simbol, TF M5, dan horizon scalping.
+       Tidak ada request tambahan — ini hanya tautan. */
+    const tdAct = document.createElement('td');
+    tdAct.className = 'act';
+    tdAct.setAttribute('data-l', tx('Aksi', 'Action'));
+    tdAct.innerHTML = '<a class="enter-btn" href="/?symbol=' + encodeURIComponent(r.symbol) +
+      '&tf=M5&mode=scalping" title="' +
+      escAttr(tx('Buka terminal M5 pada pair ini dengan horizon scalping', 'Open the M5 terminal for this pair in scalping horizon')) +
+      '">' + tx('Entry ke Terminal', 'Entry to Terminal') + ' ↗</a>';
+    tr.appendChild(tdAct);
     body.appendChild(tr);
   });
 }

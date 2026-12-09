@@ -129,7 +129,7 @@ async function alertUpcomingNews(cache) {
   const escTg = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let sent = 0;
   let pushOk = 0;
-  let tgOkCount = 0;
+
   for (const item of due) {
     const event = item.event;
     const ccy = String(event.ccy).toUpperCase();
@@ -144,23 +144,11 @@ async function alertUpcomingNews(cache) {
       url: '/?mode=news',
       tag: 'xstarzg-news-' + String(event.id || event.ts)
     });
-    let tgOk = false;
-    /* Kabar yang sama juga masuk Telegram anggota VIP/Owner; push sudah dikirim
-       di atas, jadi jalur Telegram memakai skipPush agar tidak dobel di HP. */
-    try {
-      const tgId = `📅 <b>[NEWS ${item.minutes} MENIT LAGI — ${escTg(ccy)} • ${escTg(impact)}]</b>\n\n` +
-        `${escTg(event.title)}\n` +
-        `Rilis: <b>${timeUtc} UTC</b>\n\n` +
-        `<i>Siapkan pair/aset terkait dan hindari entry tepat saat rilis. Notifikasi ini bukan perintah order.</i>`;
-      const tgEn = `📅 <b>[NEWS IN ${item.minutes} MIN — ${escTg(ccy)} • ${escTg(impact)}]</b>\n\n` +
-        `${escTg(event.title)}\n` +
-        `Release: <b>${timeUtc} UTC</b>\n\n` +
-        `<i>Prepare related pairs/assets and avoid entry right at release. This is not an order instruction.</i>`;
-      tgOk = await sendTelegramMessage(tgId, { id: tgId, en: tgEn, skipPush: true, url: '/?mode=news' });
-    } catch (tgErr) {
-      console.log('[news] gagal mengirim ke Telegram:', tgErr && tgErr.message);
-    }
-    const delivered = (result && result.ok) || tgOk;
+    /* PEMBAGIAN TUGAS KANAL: news HANYA lewat Web Push (aplikasi/HP).
+       Telegram hanya untuk entry, SL+, TP, alarm harga, dan harga instrumen.
+       Dulu news dikirim ke dua kanal sehingga Telegram penuh kabar yang sama
+       sementara push hanya sampai ke sebagian perangkat. */
+    const delivered = !!(result && result.ok);
     /* BARU ditandai terkirim kalau benar-benar ada kanal yang sampai. Dulu
        penandaan dilakukan tanpa syarat, sehingga satu kegagalan (kunci sentinel
        tidak cocok, tidak ada perangkat) membuat agenda itu dianggap sudah
@@ -169,10 +157,9 @@ async function alertUpcomingNews(cache) {
        berikutnya sampai jam rilisnya lewat. */
     if (delivered) cache.newsNotified[item.key] = now;
     if (result && result.ok) { sent++; pushOk++; }
-    if (tgOk) tgOkCount++;
     if (!delivered) {
-      console.log(`[news] ❌ ${ccy} ${event.title}: tidak ada kanal yang berhasil (push: ${(result && (result.skipped || 'gagal')) || 'gagal'}, Telegram: gagal/tidak ada penerima) — dicoba lagi putaran berikutnya.`);
-      console.log(`::warning title=News ${ccy} belum terkirim::${event.title.slice(0, 80)} — push: ${(result && (result.skipped || 'gagal')) || 'gagal'}; Telegram gagal.`);
+      console.log(`[news] ❌ ${ccy} ${event.title}: Web Push gagal (${(result && (result.skipped || 'gagal')) || 'gagal'}) — dicoba lagi putaran berikutnya.`);
+      console.log(`::warning title=News ${ccy} belum terkirim::${event.title.slice(0, 80)} — push: ${(result && (result.skipped || 'gagal')) || 'gagal'}.`);
     }
   }
   console.log(`[news] ${sent}/${due.length} pengingat news dikirim ke perangkat.`);
@@ -180,7 +167,7 @@ async function alertUpcomingNews(cache) {
      Satu anotasi per putaran: berapa event jatuh tempo, berapa masuk lewat
      Web Push, dan berapa lewat Telegram. Tanpa ini, "sudah dikirim atau belum"
      hanya bisa ditebak. */
-  console.log(`::notice title=News alert ${due.length} due::push ${pushOk} ok, telegram ${tgOkCount} ok, gagal ${due.length - sent}`);
+  console.log(`::notice title=News alert ${due.length} due::push ${pushOk} ok, gagal ${due.length - sent}`);
   return sent;
 }
 
@@ -320,22 +307,10 @@ async function getActiveSubscribers() {
 }
 
 async function sendTelegramMessage(text, payload = {}) {
-  /* Salinan ke HP lewat Web Push. Ini kanal kedua, bukan pengganti Telegram:
-     pengirimnya layanan push browser, jadi tidak memakai kuota Functions.
-     Dilewati dengan pesan jelas kalau VAPID/sentinel secret belum diset. */
-  if (payload.skipPush !== true) {
-    try {
-      const { sendPushToAll, plainPushText } = await import('./push-send.mjs');
-      await sendPushToAll({
-        title: 'XSTARZG',
-        textId: plainPushText(payload.id || text, 220),
-        textEn: plainPushText(payload.en || text, 220),
-        url: payload.url || '/'
-      });
-    } catch (pushError) {
-      console.log('[push] gagal mengirim notifikasi HP:', pushError && pushError.message);
-    }
-  }
+  /* Telegram TIDAK lagi menyalin pesannya ke Web Push. Pembagian tugas:
+     Telegram = entry, SL+, TP, alarm harga, harga instrumen.
+     Web Push (aplikasi/HP) = news saja. Salinan ganda membuat HP menerima
+     kabar yang sama dua kali dan isi push tertimpa pesan terakhir. */
 
   const activeBotToken = BOT_TOKEN || RESOLVED_BOT_TOKEN;
   const secret = getSentinelSecret();

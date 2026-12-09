@@ -130,6 +130,18 @@ async function secretFingerprint(secret) {
   }
 }
 
+/* Secret webhook disimpan sebagai system setting. UI Owner perlu tahu apakah
+   secret SUDAH ada, supaya kolomnya tidak terlihat "kosong = wajib diisi ulang"
+   setiap kali modal dibuka. Nilainya sendiri tidak pernah dikirim ke browser. */
+async function webhookSecretPresent(env) {
+  try {
+    if (String((env && env.TELEGRAM_WEBHOOK_SECRET) || '').trim()) return true;
+    return !!(await getSystemSetting(env, 'telegram_webhook_secret'));
+  } catch (e) {
+    return false;
+  }
+}
+
 // Otomatis daftarkan webhook ke Telegram jika belum terpasang (100% Zero Manual Configuration!)
 async function ensureWebhookRegistered(request, env, botToken) {
   const token = botToken || (env && env.TELEGRAM_BOT_TOKEN);
@@ -399,7 +411,8 @@ export async function onRequest(context) {
       authToken: activationToken,
       activationCode,
       linkedChatId,
-      isLinked: !!linkedChatId
+      isLinked: !!linkedChatId,
+      webhookSecretSet: isOwner ? await webhookSecretPresent(env) : false
     }, { status: 200, headers: CORS });
   }
 

@@ -41,6 +41,11 @@
   .trig.ready { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.45); }
   .trig.wait { background: rgba(148,163,184,0.12); color: #94a3b8; border: 1px solid rgba(148,163,184,0.3); }
   .detail-link:hover { text-decoration: underline; }
+  /* Tombol masuk terminal di papan scalping. */
+  a.enter-btn { display: inline-block; padding: 6px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 800;
+    background: rgba(56,189,248,.16); border: 1px solid rgba(56,189,248,.5); color: #7dd3fc;
+    text-decoration: none; white-space: nowrap; }
+  a.enter-btn:hover { background: rgba(56,189,248,.28); color: #e0f2fe; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--long); box-shadow: 0 0 0 0 rgba(34,197,94,.7); animation: pulse 2s infinite; }
   .dot.busy { background: var(--accent); animation: none; }
   .dot.off { background: var(--short); animation: none; }
@@ -119,6 +124,7 @@
     /* Papan scalping tetap wajib menampilkan label Entry/SL/TP1–TP3: tanpa label,
        deretan angka 81,22 / 81,32 / 81,11 tidak bisa dibedakan. */
     #tableScalp td.plan::before { content: attr(data-l); }
+    #tableScalp td.act::before { content: none; }
   }
 </style>
 </head>
@@ -149,7 +155,7 @@
     </div>
     <table id="tableScalp" hidden>
       <thead>
-        <tr><th>Instrumen</th><th>Arah</th><th>Skor M5</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1 1:1</th><th class="num">TP2 1:2</th><th class="num">TP3 1:3</th><th>Trigger</th></tr>
+        <tr><th>Instrumen</th><th>Arah</th><th>Skor M5</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1 1:1</th><th class="num">TP2 1:2</th><th class="num">TP3 1:3</th><th>Trigger</th><th>Aksi</th></tr>
       </thead>
       <tbody id="rowsScalp"></tbody>
     </table>
@@ -168,11 +174,11 @@
 
   <section class="card" id="teaserCard" hidden>
     <div class="card-head">
-      <h2>Teaser publik — 3 instrumen <small>Skor &amp; arah H1 saja, dihitung langsung di browser dari Binance Vision. Daftar lengkap (60+ instrumen), trigger M5, level entry, jurnal, dan bot Telegram hanya untuk Member VIP.</small></h2>
+      <h2>Teaser publik — 3 hasil scan <small>Tiga hasil teratas dari 10 instrumen mayor, dihitung langsung di browser dari Binance Vision (H1). Status PANTAU berarti belum layak order — tunggu SIAP ENTRY di terminal. Daftar penuh, trigger M5, jurnal, dan bot Telegram hanya untuk Member VIP.</small></h2>
       <div class="meta" id="teaserMeta">memuat…</div>
     </div>
     <table id="tableTeaser" hidden>
-      <thead><tr><th>Instrumen</th><th>Arah</th><th>Skor</th></tr></thead>
+      <thead><tr><th>Instrumen</th><th>Arah</th><th>Skor</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP1</th><th>Status</th></tr></thead>
       <tbody id="rowsTeaser"></tbody>
     </table>
     <div class="empty" id="stateTeaser">Memuat teaser…</div>
@@ -300,6 +306,6 @@
     Rekam jejak level yang sudah ditutup bisa diperiksa di <a href="/journal/">jurnal publik</a>. Bukan nasihat keuangan.
   </footer>
 </div>
-<script type="module" src="/instrument/screener.js?v=6df243ac18"></script>
+<script type="module" src="/instrument/screener.js?v=089450c20a"></script>
 </body>
 </html>

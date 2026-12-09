@@ -117,12 +117,27 @@
         /* Langganan di perangkat belum tentu tersimpan di server. Tanpa
            pemeriksaan ini, situs bilang aktif padahal tidak ada perangkat yang
            bisa dikirimi — persis keluhan "notif di HP tidak muncul". */
-        verifyOnServer(sub.endpoint);
+        verifyOnServer(sub);
       }
     });
   }
 
-  function verifyOnServer(endpoint) {
+  /* Perangkat yang sudah punya langganan tetapi belum terdaftar di server
+     (mis. langganan dibuat sebelum akun VIP aktif, atau baris D1 terhapus)
+     didaftarkan ulang otomatis. Dulu pengguna diminta menekan tombol lagi,
+     sehingga status notifikasi terasa "tidak permanen". */
+  function reRegister(sub) {
+    if (!sub || !authToken()) return Promise.resolve(false);
+    return fetch('/api/push/subscribe', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: headers(),
+      body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub, lang: lang() })
+    }).then(function (res) { return !!(res && res.ok); }).catch(function () { return false; });
+  }
+
+  function verifyOnServer(sub) {
+    var endpoint = sub && sub.endpoint;
     if (!endpoint || !authToken()) return;
     fetch('/api/push/status?endpoint=' + encodeURIComponent(endpoint), {
       credentials: 'same-origin',
@@ -134,8 +149,15 @@
     }).then(function (data) {
       if (!data || !data.ok) return;
       if (data.thisDevice === false) {
-        setState(tx('⚠️ Perangkat ini belum terdaftar di server. Tekan tombol di bawah sekali lagi setelah masuk akun VIP.',
-          '⚠️ This device is not registered on the server yet. Press the button below again while signed in with a VIP account.'), 'warn');
+        reRegister(sub).then(function (ok) {
+          if (ok) {
+            setState(tx('✅ Notifikasi HP aktif: perangkat ini baru didaftarkan ulang di server.',
+              '✅ Phone notifications active: this device was just registered again on the server.'), 'ok');
+          } else {
+            setState(tx('⚠️ Perangkat ini belum terdaftar di server. Masuk dengan akun VIP lalu muat ulang halaman.',
+              '⚠️ This device is not registered on the server yet. Sign in with a VIP account and reload the page.'), 'warn');
+          }
+        });
         return;
       }
       setState(tx('✅ Notifikasi HP aktif: perangkat ini terdaftar di server (' + data.devices + ' perangkat pada akun ini, ' + data.totalDevices + ' total).',
@@ -220,6 +242,12 @@
     });
     refreshState();
   }
+
+  /* Periksa ulang saat aplikasi kembali dibuka: status yang basi (mis. langganan
+     hilang setelah pembaruan browser) langsung tampil benar tanpa klik. */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { refreshState(); } catch (e) {} }
+  });
 
   window.XSPUSH = { enable: enable, disable: disable, state: refreshState, lang: lang };
 

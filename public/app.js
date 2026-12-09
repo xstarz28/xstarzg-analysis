@@ -7385,8 +7385,11 @@ function sendBrowserPushNotification(title, body, sym, tf) {
     try {
       var n = new Notification(title, {
         body: body,
-        icon: '/assets/favicon.svg?v=2027.104',
-        badge: '/assets/favicon.svg?v=2027.104',
+        /* Android menggambar "badge" sebagai siluet satu warna. Ikon berwarna
+           (favicon.svg / icon-192) berubah jadi kotak putih kosong di bar atas.
+           badge-96.png adalah glif putih transparan; icon tetap PNG berwarna. */
+        icon: '/assets/icon-192.png?v=2027.104',
+        badge: '/assets/badge-96.png?v=2027.104',
         requireInteraction: true
       });
       n.onclick = function () {
@@ -8014,20 +8017,6 @@ var slPlusNotifyState = {
   enabled: true,
   lastNotifiedMap: {}
 };
-
-function sendBrowserPushNotification(title, body, iconUrl) {
-  if (typeof Notification === 'undefined') return;
-  if (Notification.permission === 'granted') {
-    try {
-      new Notification(title, {
-        body: body,
-        icon: iconUrl || '/favicon.ico',
-        badge: '/favicon.ico',
-        tag: 'xstarzg-slplus-alert'
-      });
-    } catch (e) {}
-  }
-}
 
 function updateSlPlusNotifyUi() {
   var btn = $id('btnToggleSlPlusNotify');
@@ -9278,6 +9267,17 @@ function enterWorkspace() {
           /* Tombol kembali dari /investor/ harus benar-benar membuka trader,
              bukan mode terakhir yang tersimpan di perangkat. */
           setTimeout(function () { try { setMode('trader'); } catch (e) {} }, 320);
+        } else if (deepMode === 'scalping') {
+          /* Tombol "Entry ke Terminal" di papan scalping: buka trader, pilih
+             horizon scalping, lalu analisis M5 untuk pair itu. */
+          setTimeout(function () {
+            try { setMode('trader'); } catch (e) {}
+            try {
+              state.radarHorizon = 'scalping';
+              if (typeof syncHorizonTabs === 'function') syncHorizonTabs();
+              if (typeof saveSession === 'function') saveSession();
+            } catch (e) {}
+          }, 320);
         } else if (deepMode === 'news' || deepMode === 'journal' || deepMode === 'performance' || deepMode === 'meme') {
           /* Notifikasi HP membuka panel yang dimaksud: news -> kalender ekonomi,
              jurnal -> jurnal sinyal, dst. Tanpa ini klik notifikasi hanya
@@ -9293,6 +9293,8 @@ function enterWorkspace() {
     } catch (e) {}
     try { renderGroupAnalysis(); } catch (e) {}
     try { renderInstrumentCatalog(); } catch (e) {}
+    /* Tur fitur sekali per akun (item 10). */
+    try { maybeStartTour(); } catch (e) {}
     if (!state.manualInstrumentSelection) {
       state.candles = [];
       state.lastAnalysis = null;
@@ -10084,6 +10086,14 @@ function bindUiEvents() {
                mengubah tautan bot dari sisi klien. */
             if (isOwner && d.botUsername && inpOwnerBotUser && !inpOwnerBotUser.value) {
               inpOwnerBotUser.value = '@' + d.botUsername;
+            }
+            /* Secret TIDAK dikirim balik (dan tidak boleh). Jadi kolom kosong
+               bukan berarti "belum diisi": tandai bahwa secret sudah tersimpan
+               supaya pengguna tidak mengisinya ulang setiap kali masuk. */
+            var hookInput = $id('inpTgWebhookSecret');
+            if (hookInput && d.webhookSecretSet) {
+              hookInput.value = '';
+              hookInput.placeholder = T('ui.tgWebhookSaved', 'Webhook secret tersimpan — biarkan kosong bila tidak diubah');
             }
             if (d.linkedChatId) {
               telegramConfig.chatId = String(d.linkedChatId).trim();
@@ -11757,3 +11767,122 @@ if (document.readyState === 'loading') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleGoogleSignIn);
   else scheduleGoogleSignIn();
 })();
+
+/* ==================== TUR FITUR (sekali per akun) ====================
+   Pengguna baru tidak tahu ada 9 fitur di balik dashboard. Tur ini menjelaskan
+   satu fitur per langkah, mengikuti bahasa antarmuka yang aktif, lalu berhenti
+   setelah selesai. Tidak ada request server: seluruh teks ada di berkas ini.
+   Bahasa: Indonesia memakai teks ID; bahasa lain memakai teks Inggris (sama
+   seperti pesan bot yang hanya tersedia ID/EN). */
+var XS_TOUR_STEPS = [
+  { sel: '#btnModeTrader', tid: 'Terminal Trader: analisis, chart, dan rencana entry untuk futures maupun spot.', ten: 'Trader Terminal: analysis, chart, and entry plan for futures and spot.' },
+  { sel: '#catalogTotalBadge', tid: 'Katalog instrumen: ketik simbol untuk mencari. Hanya instrumen yang lolos skor engine yang muncul.', ten: 'Instrument catalog: type a symbol to search. Only instruments that pass the engine score are listed.' },
+  { sel: '#btnScalpMode', tid: 'Scalping M1–M15: TP 1:1, 1:2, 1:3. Otak M5 dengan VWAP, EMA, dan RSI.', ten: 'Scalping M1–M15: TP 1:1, 1:2, 1:3 from the M5 engine with VWAP, EMA and RSI.' },
+  { sel: '#lblAlarmText', tid: 'Alarm sinyal: pantau satu pair. Lonceng dan notifikasi HP berbunyi saat harga menyentuh entry.', ten: 'Signal alarm: watch one pair. Chime and phone notification fire when price touches entry.' },
+  { sel: '#btnModeNews', tid: 'Kalender ekonomi: berita penting beserta jam rilis. Hindari entry tepat saat rilis.', ten: 'Economic calendar: major news with release times. Avoid entry right at release.' },
+  { sel: '#btnModeJournal', tid: 'Jurnal sinyal: setiap setup yang terbit tercatat dengan entry, SL, dan TP. Hasil akhir juga dicatat.', ten: 'Signal journal: every published setup is logged with entry, SL and TP. The outcome is logged too.' },
+  { sel: '#btnModePerformance', tid: 'Performance: rekap hasil jurnal. Angka ini terbuka untuk umum, bukan klaim.', ten: 'Performance: summary of the journal. These numbers are public, not a claim.' },
+  { sel: '#btnModeMeme', tid: 'Meme & DEX gems: pindai token Solana, Base, dan BSC langsung dari pair address.', ten: 'Meme & DEX gems: scan Solana, Base and BSC tokens from the pair address.' },
+  { sel: '#btnModeInvestor', tid: 'Spot investor: DCA dan valuasi untuk aset jangka panjang.', ten: 'Spot investor: DCA and valuation for long-term assets.' },
+  { sel: '#btnNavInstrumentScreener', tid: 'Screener: daftar semua instrumen dengan skor tinggi. Setiap baris punya tombol Entry ke Terminal.', ten: 'Screener: every high-score instrument. Each row has an Entry to Terminal button.' },
+  { sel: '#btnNavFundingCarry', tid: 'Funding & carry: funding rate perp dan estimasi hasil carry delta-neutral.', ten: 'Funding & carry: perp funding rates and delta-neutral carry estimates.' },
+  { sel: '#btnNavRiskBook', tid: 'Portfolio risk: ukuran posisi dan batas risiko. Selesai — semua fitur sudah dijelaskan.', ten: 'Portfolio risk: position size and risk limits. Done — every feature is explained.' }
+];
+
+function xsTourLang() {
+  try {
+    if (window.XSI18N && typeof window.XSI18N.getLanguage === 'function') return String(window.XSI18N.getLanguage() || '');
+  } catch (e) {}
+  return String(navigator.language || 'en');
+}
+
+function xsTourStart() {
+  var key = 'xstarzg_tour_v1:' + String((state.user && state.user.email) || 'guest').toLowerCase();
+  try { if (localStorage.getItem(key) === 'done') return; } catch (e) {}
+
+  var isId = xsTourLang().toLowerCase().indexOf('id') === 0;
+  var steps = XS_TOUR_STEPS.filter(function (s) { return !!document.querySelector(s.sel); });
+  if (!steps.length) return;
+
+  var style = document.createElement('style');
+  style.textContent =
+    '.xs-tour-overlay{position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,.55);}' +
+    '.xs-tour-card{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;width:min(460px,calc(100vw - 24px));' +
+    'background:#0b1220;border:1px solid #38bdf8;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.55);padding:16px 18px;color:#e2e8f0;' +
+    'font:14px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif;}' +
+    '.xs-tour-card h3{margin:0 0 6px;font-size:13px;letter-spacing:.4px;color:#7dd3fc;text-transform:uppercase;}' +
+    '.xs-tour-card p{margin:0 0 14px;font-size:13.5px;}' +
+    '.xs-tour-row{display:flex;gap:8px;align-items:center;justify-content:space-between;}' +
+    '.xs-tour-row .sp{flex:1;}' +
+    '.xs-tour-btn{cursor:pointer;border-radius:9px;padding:8px 14px;font-size:12.5px;font-weight:800;border:1px solid #1e2b45;background:#111c31;color:#cbd5e1;}' +
+    '.xs-tour-btn.primary{background:linear-gradient(135deg,#0ea5e9,#6366f1);border-color:transparent;color:#fff;}' +
+    '.xs-tour-step{font-size:11px;color:#93a3bd;}' +
+    '.xs-tour-target{outline:2px solid #38bdf8 !important;outline-offset:3px;border-radius:10px;}' +
+    '@media(max-width:520px){.xs-tour-card{bottom:10px;padding:14px;}}';
+  document.head.appendChild(style);
+
+  var overlay = document.createElement('div');
+  overlay.className = 'xs-tour-overlay';
+  var card = document.createElement('div');
+  card.className = 'xs-tour-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-live', 'polite');
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  var idx = 0;
+  var prev = null;
+  function clearPrev() { if (prev) { try { prev.classList.remove('xs-tour-target'); } catch (e) {} prev = null; } }
+  function render() {
+    clearPrev();
+    var s = steps[idx];
+    var target = document.querySelector(s.sel);
+    if (target) {
+      try { target.classList.add('xs-tour-target'); target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      prev = target;
+    }
+    card.innerHTML = '';
+    var h = document.createElement('h3');
+    h.textContent = (isId ? 'Tur Fitur XStarZG' : 'XStarZG Feature Tour');
+    var p = document.createElement('p');
+    p.textContent = isId ? s.tid : s.ten;
+    var row = document.createElement('div');
+    row.className = 'xs-tour-row';
+    var stepLbl = document.createElement('span');
+    stepLbl.className = 'xs-tour-step';
+    stepLbl.textContent = (idx + 1) + ' / ' + steps.length;
+    var skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'xs-tour-btn';
+    skip.textContent = isId ? 'Lewati' : 'Skip';
+    var next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'xs-tour-btn primary';
+    next.textContent = idx === steps.length - 1 ? (isId ? 'Selesai' : 'Finish') : (isId ? 'Berikutnya' : 'Next');
+    var sp = document.createElement('span');
+    sp.className = 'sp';
+    skip.addEventListener('click', finish);
+    next.addEventListener('click', function () { if (idx >= steps.length - 1) finish(); else { idx++; render(); } });
+    row.appendChild(stepLbl);
+    row.appendChild(skip);
+    row.appendChild(sp);
+    row.appendChild(next);
+    card.appendChild(h);
+    card.appendChild(p);
+    card.appendChild(row);
+  }
+  function finish() {
+    clearPrev();
+    try { localStorage.setItem(key, 'done'); } catch (e) {}
+    try { overlay.remove(); } catch (e) {}
+  }
+  render();
+}
+
+function maybeStartTour() {
+  /* Tur hanya untuk pengguna yang sudah masuk; jangan menghalangi layar login. */
+  if (!state.user) return;
+  var key = 'xstarzg_tour_v1:' + String((state.user.email || 'guest')).toLowerCase();
+  try { if (localStorage.getItem(key) === 'done') return; } catch (e) {}
+  setTimeout(function () { try { xsTourStart(); } catch (e) {} }, 1400);
+}

@@ -804,6 +804,7 @@ export default {
     "tgNeedBotFather": "⚠️ Masukkan nama pengguna bot anda daripada @BotFather!",
     "tgSavingBot": "⏳ Menyimpan tetapan bot rasmi...",
     "tgBotSaved": "✅ Selesai! Bot @{user} kini aktif untuk semua pengguna.",
+    "tgWebhookSaved": "Rahsia webhook disimpan — biarkan medan kosong untuk mengekalkannya",
     "tgSaveFailed": "❌ Gagal menyimpan.",
     "tgInvalidUid": "⚠️ Masukkan Chat ID / UID yang sah daripada @userinfobot!",
     "tgLinkingUid": "⏳ Menyambungkan ID ini ke pangkalan data VIP...",

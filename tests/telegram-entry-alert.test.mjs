@@ -30,7 +30,17 @@ test('buildEntryAlert memuat arah, entry, SL, dan TP1 pada pesan Indonesia', () 
   assert.match(msg, /60500\.50/);
   assert.match(msg, /61200\.25/);
   assert.match(msg, /59600\.00/);
-  assert.match(msg, /~1\.1R/);
+  /* R dihitung dari level lock: entry 60500.50, SL 61200.25, TP1 59600
+     = 1.29R. Dulu pesan menulis ~1.1R untuk semua TP. */
+  assert.match(msg, /~1\.3R/);
+  assert.match(msg, /SL\+/);
+});
+
+test('buildEntryAlert memakai label SCALPING untuk TF M5 dan SNIPER untuk H1', () => {
+  assert.match(buildEntryAlert(lock, 'en'), /M5 • ⚡ SCALPING/);
+  assert.match(buildEntryAlert({ ...lock, tf: 'H1' }, 'en'), /H1 • 🎯 SNIPER/);
+  /* mode: 'scalping' menang walau TF-nya M30. */
+  assert.match(buildEntryAlert({ ...lock, tf: 'M30', mode: 'scalping' }, 'en'), /SCALPING/);
 });
 
 test('buildEntryAlert memakai English untuk subscriber non-Indonesia', () => {
