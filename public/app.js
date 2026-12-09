@@ -386,6 +386,17 @@ function T(key, fallback) {
   return fallback;
 }
 try { window.__xsT = T; } catch (e) {}
+/* Satu tempat untuk menanyakan bahasa aktif. Dipakai teks pendek yang ditulis
+   langsung di kode (bukan kunci i18n): teks itu wajib mengikuti bahasa aktif,
+   supaya panel berbahasa Inggris tidak disisipi potongan Bahasa Indonesia. */
+function langIsId() {
+  try {
+    var code = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function')
+      ? window.XSI18N.getLanguage()
+      : (navigator.language || 'en');
+    return String(code || '').toLowerCase().indexOf('id') === 0;
+  } catch (e) { return false; }
+}
 /* === Penerjemah string yang dihasilkan ENGINE (round 6) ===
    Engine (signal-engine.js) TIDAK diubah: ia tetap menghasilkan frasa sumber
    Bahasa Indonesia. Di sini frasa itu dipetakan ke bahasa aktif lewat daftar
@@ -1038,6 +1049,10 @@ function renderInstrumentCatalog(query) {
   if (QC && QC.registerDynamicInstrument) lazyLoadCryptoPairs();
   var cat = ($id('selCategory') || {}).value || 'ALL';
   var q = (query !== undefined ? query : (($id('inpSearchAsset') || {}).value || '')).trim().toUpperCase();
+  /* Daftar pilihan harus tetap pendek. Sebelum ini semua pair bursa (3.000+)
+     selalu dimasukkan ke <select>, sehingga di HP daftar berisi ribuan baris
+     dan terasa berat. Pair bursa kini hanya muncul saat pengguna mencari. */
+  var searching = !!q;
   syncInvestorCatalogFilters();
   var catalog = currentCatalog();
   // Investor hanya melihat aset yang bisa dibeli nyata (crypto spot & saham).
@@ -1059,6 +1074,7 @@ function renderInstrumentCatalog(query) {
   for (i = 0; i < catalog.length; i++) {
     inst = catalog[i];
     if (investSet && !investSet[inst.symbol]) continue;
+    if (!searching && inst.isDynamic) continue;
     if (!matchesCategory(inst, cat)) continue;
     if (q && inst.symbol.toUpperCase().indexOf(q) === -1 && (inst.name || '').toUpperCase().indexOf(q) === -1) continue;
     if (inst.assetClass === 'crypto') groups[0].items.push(inst);
@@ -1245,6 +1261,7 @@ function loadMultiExchangePairs() {
               symbol: sym, name: base + (venues ? ' — ' + venues : ' Crypto'),
               assetClass: 'crypto', provider: 'multi', providerSymbol: sym.replace('/', ''),
               isRealtime: true, delayMinutes: 0, basePrice: 1, cotCategory: 'CME_CRYPTO',
+              isDynamic: true,
               isDynamic: true
             });
             added++;
@@ -3139,7 +3156,9 @@ function gateBlockHtml(a) {
     var L = (typeof effectiveLevels === 'function') ? effectiveLevels(a) : (a.levels || {});
     var slPlusVal = tm.slPlus || (a.direction === 'LONG' ? Number(L.entry) * 1.0008 : Number(L.entry) * 0.9992);
     var slPlusFmt = typeof formatPrice === 'function' ? formatPrice(slPlusVal, a.symbol) : String(slPlusVal);
-    var dirSlPlusTxt = a.direction === 'LONG' ? 'di atas entry' : 'di bawah entry';
+    var dirSlPlusTxt = langIsId()
+      ? (a.direction === 'LONG' ? 'di atas entry' : 'di bawah entry')
+      : (a.direction === 'LONG' ? 'above entry' : 'below entry');
     if (tm.bePlusActive) {
       out += '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.6);font-size:12px;color:#6ee7b7;font-weight:700;">' +
         fillTpl(T('ui.eSlPlusActive', '🛡️ SARAN 0-RISK AKTIF: Harga telah mencapai zona aman ({pct}% target). SEGERA GESER SL KE {slp} (SL+ {dir}). Posisi ini sekarang 100% BEBAS RISIKO!'), { pct: tm.progressPct || 40, slp: slPlusFmt, dir: dirSlPlusTxt }) +
@@ -3228,7 +3247,46 @@ function riskParams(a) {
 /* Level yang ditampilkan & digariskan.
    Trader SPOT dipaksa 1-arah (proteksi LONG saja — tanpa setup SHORT),
    Futures memakai level 2-arah sesuai analisis, Investor memakai zona DCA. */
+/* Angka Entry/SL/TP tidak boleh berubah menjadi '--' hanya karena SATU bacaan
+   gagal (feed lambat atau candle belum tutup). Bacaan terakhir yang sah disimpan
+   per simbol+TF, lalu dipakai lagi dengan tanda "bacaan terakhir" — bukan order
+   baru, dan bukan angka karangan. Arah harus sama dengan bacaan lama. */
+var LAST_LEVELS_KEY = 'xs_lastlevels_v1';
+function lastLevelsStore() { try { return JSON.parse(sessionStorage.getItem(LAST_LEVELS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function lastLevelsKey(symbol, tf) {
+  return String(symbol || '').toUpperCase() + '|' + String(tf || state.tf || '') + '|' + String(state.mode || 'trader');
+}
 function effectiveLevels(a) {
+  var L = effectiveLevelsCore(a);
+  if (!a || !a.symbol) return L;
+  var key = lastLevelsKey(a.symbol, a.timeframe || state.tf);
+  var entryOk = num(L.entry) > 0 && num(L.sl) > 0 && num(L.tp1) > 0;
+  var store = lastLevelsStore();
+  if (entryOk && a.direction && a.direction !== 'NEUTRAL') {
+    store[key] = {
+      entry: L.entry, sl: L.sl, tp1: L.tp1, tp2: L.tp2, tp3: L.tp3,
+      rrRatio: L.rrRatio, dir: a.direction, at: Date.now()
+    };
+    try { sessionStorage.setItem(LAST_LEVELS_KEY, JSON.stringify(store)); } catch (e) {}
+    return L;
+  }
+  var prev = store[key];
+  var dirOk = !a.direction || a.direction === 'NEUTRAL' || a.direction === prev.dir;
+  if (prev && dirOk && (Date.now() - Number(prev.at || 0)) < 6 * 3600 * 1000 &&
+    isPriceCompatibleWithSymbol(prev.entry, a.symbol)) {
+    var out = {};
+    for (var k in L) if (Object.prototype.hasOwnProperty.call(L, k)) out[k] = L[k];
+    out.entry = prev.entry; out.sl = prev.sl; out.tp1 = prev.tp1;
+    if (!num(out.tp2)) out.tp2 = prev.tp2;
+    if (!num(out.tp3)) out.tp3 = prev.tp3;
+    if (!num(out.rrRatio)) out.rrRatio = prev.rrRatio;
+    a.levelsStaleAt = prev.at;
+    a.levelsStaleDir = prev.dir;
+    return out;
+  }
+  return L;
+}
+function effectiveLevelsCore(a) {
   var L = (a && a.levels) || {};
   if (!a) return L;
   // Jika sinyal sedang terkunci aktif, level a.levels sudah di-apply oleh applyLockedSignal.
@@ -3294,10 +3352,14 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
     /* Setup yang sudah dilepas engine: tetap tampilkan level aslinya + alasan,
        dan ingatkan bahwa limit order yang sudah terpasang harus ditinjau sendiri. */
     var relLock = oc.lock || {};
-    var relWord = oc.status === 'MISSED' ? 'TERLEWAT (harga lari sebelum limit terjemput)'
-      : oc.status === 'CANCELLED' ? 'DIBATALKAN (SL kena sebelum limit terjemput)'
-      : oc.status === 'EXPIRED' ? 'KEDALUWARSA (tidak terjemput dalam batas waktu)'
-      : 'DIBATALKAN (struktur/level tidak lagi valid)';
+    var isIdText = langIsId();
+    var relWord = oc.status === 'MISSED'
+      ? (isIdText ? 'TERLEWAT (harga lari sebelum limit terjemput)' : 'MISSED (price ran before the limit filled)')
+      : oc.status === 'CANCELLED'
+        ? (isIdText ? 'DIBATALKAN (SL kena sebelum limit terjemput)' : 'CANCELLED (SL hit before the limit filled)')
+        : oc.status === 'EXPIRED'
+          ? (isIdText ? 'KEDALUWARSA (tidak terjemput dalam batas waktu)' : 'EXPIRED (not filled within the time limit)')
+          : (isIdText ? 'DIBATALKAN (struktur/level tidak lagi valid)' : 'CANCELLED (structure/level no longer valid)');
     html = fillTpl(T('ui.verdictReleased', '⛔ SETUP {status} — the {tf} {dir} setup (entry {entry} · SL {sl} · TP1 {tp1}) is no longer active. If you already placed a pending limit order, cancel or re-check it manually: the engine no longer maintains these levels.'), {
       status: relWord,
       tf: (oc.lock && oc.lock.tf) || a.timeframe || state.tf,
@@ -3384,6 +3446,14 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       : T('ui.gNoSeq', 'Waiting for the sweep→BOS sequence + volume confirmation');
     if (isSpot && a.direction === 'SHORT') why = T('ui.gSpot', 'Spot mode is long-only — SHORT is not allowed');
     html = fillTpl(T('ui.verdictWait', '🚫 NO ORDER YET — the engine rejects an entry on this timeframe: {why}. Do not place a market or limit order now. Wait for the M5 trigger to line up with the bias; the Entry/SL/TP below are reference only, not an order.'), { why: why });
+    /* Bacaan terakhir yang sah ditandai supaya angka lama tidak terlihat baru. */
+    if (a.levelsStaleAt) {
+      var staleAt = '';
+      try { staleAt = new Date(a.levelsStaleAt).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+      html += ' ' + (langIsId()
+        ? '· Angka Entry/SL/TP di bawah = bacaan terakhir yang sah (' + staleAt + '), bukan order baru.'
+        : '· The Entry/SL/TP below are the last valid reading (' + staleAt + '), not a new order.');
+    }
     bg = 'rgba(244,63,94,0.08)'; border = 'rgba(244,63,94,0.35)'; color = '#fca5a5';
   }
   box.hidden = false;

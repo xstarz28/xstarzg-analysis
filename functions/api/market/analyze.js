@@ -842,20 +842,54 @@ async function fetchBingxCandles(symbol, tf) {
   }
   return null;
 }
+/* Ambil hasil VALID pertama dari beberapa sumber yang berjalan bersamaan.
+   Dulu sumber dicoba satu per satu: Binance (3 URL), Bybit (2 pasar), OKX,
+   MEXC, BingX — masing-masing menunggu 4 detik. Pair yang tidak ada di salah
+   satu bursa membuat satu permintaan analisis berjalan 20-40 detik, klien
+   menyerah di 12 detik, lalu panel menampilkan candle estimasi: sinyal
+   "muncul lalu hilang". Sekarang semua sumber mulai bersamaan dan hasil sah
+   pertama langsung dipakai. */
+function firstValidCandles(promises, capMs) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (val) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(val || null);
+    };
+    const timer = setTimeout(() => finish(null), capMs);
+    promises.forEach((p) => {
+      Promise.resolve(p)
+        .then((v) => { if (v && Array.isArray(v.candles) && v.candles.length >= 10) finish(v); })
+        .catch(() => {});
+    });
+  });
+}
+async function fetchCryptoCandlesFast(s, tf) {
+  /* Binance lebih dulu karena paling sering menjawab. Bila belum ada jawaban
+     dalam 1,2 detik, bursa lain ikut berjalan bersamaan. */
+  const bin = fetchBinanceCandles(s, tf).catch(() => null);
+  const quick = await Promise.race([
+    bin,
+    new Promise((r) => setTimeout(() => r(null), 1200))
+  ]);
+  if (quick && Array.isArray(quick.candles) && quick.candles.length >= 10) return quick;
+  return firstValidCandles([
+    bin,
+    fetchBybitCandles(s, tf).catch(() => null),
+    fetchOkxCandles(s, tf).catch(() => null),
+    fetchMexcCandles(s, tf).catch(() => null),
+    fetchBingxCandles(s, tf).catch(() => null)
+  ], 5000);
+}
 async function fetchSynchronizedMarketCandles(symbol, tf) {
   const s = symbol.toUpperCase().trim();
   if (s.endsWith('/USDT')) {
-    const binData = await fetchBinanceCandles(s, tf);
-    if (binData) return binData;
-    // v2026.61: pair tanpa listing Binance (HYPE dll) -> Bybit lalu OKX
-    const bybData = await fetchBybitCandles(s, tf).catch(() => null);
-    if (bybData) return bybData;
-    const okxData = await fetchOkxCandles(s, tf).catch(() => null);
-    if (okxData) return okxData;
-    const mexcData = await fetchMexcCandles(s, tf).catch(() => null);
-    if (mexcData) return mexcData;
-    const bingxData = await fetchBingxCandles(s, tf).catch(() => null);
-    if (bingxData) return bingxData;
+    // v2026.61: pair tanpa listing Binance (HYPE dll) -> Bybit/OKX/MEXC/BingX,
+    // kini berjalan bersamaan (lihat fetchCryptoCandlesFast).
+    const cryptoData = await fetchCryptoCandlesFast(s, tf);
+    if (cryptoData) return cryptoData;
   }
   // v2026.53: candle NYATA Yahoo Finance diutamakan untuk semua kelas aset non-crypto
   // (adaptif ke hari kerja/weekend: Yahoo mengikuti jam bursa masing-masing pasar).

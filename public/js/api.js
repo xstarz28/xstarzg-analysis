@@ -96,6 +96,7 @@ export async function loadAllBinanceUsdtPairs() {
                 symbol: `${base}/USDT`,
                 name: `${base} Crypto Spot (Binance)`,
                 assetClass: 'crypto',
+                isDynamic: true,
                 provider: 'binance',
                 providerSymbol: item.symbol,
                 isRealtime: true,
