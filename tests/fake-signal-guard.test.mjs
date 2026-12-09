@@ -22,7 +22,10 @@ function analysis(over = {}) {
     regime: 'Bullish Institutional Flow',
     anchorClosedTime: 1000 + 59 * 300,
     topDown: { isAligned: true, execBias: 'BULLISH', execConfirmed: true },
-    levels: { entry: 99.5, sl: 98.5, tp1: 101.5, tp2: 102.5 },
+    /* Entry dekat harga live (100,5): setup yang sudah berjalan >0,5R kini
+       ditahan gerbang entry telat, jadi fixture ini menguji gerbang sinyal,
+       bukan keterlambatan. */
+    levels: { entry: 100.2, sl: 99.2, tp1: 101.5, tp2: 102.5 },
     ...over
   };
 }
@@ -73,7 +76,7 @@ test('cooldown 4 jam per pasangan mencegah sinyal berulang dengan entry berbeda'
   // Entry & anchor baru pada pasangan yang sama — dulu ini menjadi pesan ke-2/3/4.
   cache.slPlusLocks = {};
   cache.notified = {};
-  const fresh = analysis({ anchorClosedTime: 9999, levels: { entry: 98.5, sl: 97.5, tp1: 100.5, tp2: 101.5 } });
+  const fresh = analysis({ anchorClosedTime: 9999, levels: { entry: 100.4, sl: 99.4, tp1: 101.4, tp2: 102.4 } });
   await processInstrumentAnalysis({ ...base, a: fresh });
   await processInstrumentAnalysis({ ...base, a: fresh });
   assert.equal(messages.length, 1, 'cooldown 4 jam menahan sinyal kedua untuk pasangan yang sama');

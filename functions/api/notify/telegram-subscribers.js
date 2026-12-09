@@ -1,3 +1,5 @@
+import { parsePairs } from '../../lib/pair-scope.js';
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const secret = url.searchParams.get('key') || request.headers.get('X-Sentinel-Key') || '';
@@ -48,20 +50,34 @@ export async function onRequestGet({ request, env }) {
       try {
         await env.DB.prepare("ALTER TABLE telegram_subscribers ADD COLUMN lang TEXT DEFAULT 'en'").run();
       } catch (e) {}
+      try {
+        await env.DB.prepare("ALTER TABLE telegram_subscribers ADD COLUMN pairs TEXT DEFAULT ''").run();
+      } catch (e) {}
 
+      /* `pairs` berisi pair yang dibuka pengguna. Sentinel memakainya supaya
+         bot tidak mengumumkan pair yang tidak pernah dibuka. Baris lama tanpa
+         kolom ini tetap terbaca lewat percobaan kedua. */
       let res;
       try {
         res = await env.DB.prepare(`
-          SELECT chat_id, email, tier, vip_until, is_owner, is_affiliate, lang
+          SELECT chat_id, email, tier, vip_until, is_owner, is_affiliate, lang, pairs
           FROM telegram_subscribers
           WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP' OR LOWER(email) = 'sevenfoldarmy2822@gmail.com' OR LOWER(email) = 'gilfanputra@gmail.com' OR (vip_until IS NOT NULL AND vip_until > ?1)
         `).bind(now).all();
       } catch (e) {
-        res = await env.DB.prepare(`
-          SELECT chat_id, email, tier, vip_until, is_owner, is_affiliate
-          FROM telegram_subscribers
-          WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP' OR LOWER(email) = 'sevenfoldarmy2822@gmail.com' OR LOWER(email) = 'gilfanputra@gmail.com' OR (vip_until IS NOT NULL AND vip_until > ?1)
-        `).bind(now).all();
+        try {
+          res = await env.DB.prepare(`
+            SELECT chat_id, email, tier, vip_until, is_owner, is_affiliate, lang
+            FROM telegram_subscribers
+            WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP' OR LOWER(email) = 'sevenfoldarmy2822@gmail.com' OR LOWER(email) = 'gilfanputra@gmail.com' OR (vip_until IS NOT NULL AND vip_until > ?1)
+          `).bind(now).all();
+        } catch (e2) {
+          res = await env.DB.prepare(`
+            SELECT chat_id, email, tier, vip_until, is_owner, is_affiliate
+            FROM telegram_subscribers
+            WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP' OR LOWER(email) = 'sevenfoldarmy2822@gmail.com' OR LOWER(email) = 'gilfanputra@gmail.com' OR (vip_until IS NOT NULL AND vip_until > ?1)
+          `).bind(now).all();
+        }
       }
 
       subscribers = ((res && res.results) || []).map(s => {
@@ -71,7 +87,7 @@ export async function onRequestGet({ request, env }) {
           lang = em.endsWith('.id') ? 'id' : 'en';
         }
         if (lang !== 'id') lang = 'en';
-        return { ...s, lang };
+        return { ...s, lang, pairs: parsePairs(s.pairs) };
       });
     }
 

@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { runFullAnalysis, confirmExecutionTimeframes } from '../public/js/shared/signal-engine.js';
 import { calcEMA, calcSMA } from '../public/js/shared/quant-core.js';
 import { evaluateDoctrine } from '../public/js/shared/trading-doctrine.js';
+import { parsePairs, pairMatches } from '../functions/lib/pair-scope.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_FILE = path.join(__dirname, '../.sentinel-cache.json');
@@ -294,7 +295,7 @@ async function getActiveSubscribers() {
                   lang = 'en';
                 }
               }
-              recipients.set(cid, { chatId: cid, lang, email: sub.email });
+              recipients.set(cid, { chatId: cid, lang, email: sub.email, pairs: parsePairs(sub.pairs) });
             }
           }
           if (recipients.size > 0) break;
@@ -314,7 +315,33 @@ async function sendTelegramMessage(text, payload = {}) {
 
   const activeBotToken = BOT_TOKEN || RESOLVED_BOT_TOKEN;
   const secret = getSentinelSecret();
-  const recipients = await getActiveSubscribers();
+  const allRecipients = await getActiveSubscribers();
+
+  /* CAKUPAN PAIR: sinyal pemindaian pasar hanya untuk penerima yang benar-benar
+     membuka pair itu (atau memilih semua pair). Dulu bot mengirim SOL/BTC/ETH
+     ke semua subscriber VIP, termasuk yang hanya memantau emas. Alarm pribadi
+     pengguna dipanggil dari processAlarm dengan scope 'alarm' dan tidak ikut
+     disaring, karena pair-nya memang dia sendiri yang memasang. */
+  const scope = String(payload.scope || '').toLowerCase();
+  const symbol = String(payload.symbol || '').trim().toUpperCase();
+  /* POSISI PRIBADI = PRIVAT. Entry yang dicatat satu akun hanya boleh masuk ke
+     akun itu. Dulu notifikasi jurnal dikirim ke semua subscriber, sehingga
+     entry manual pemilik A muncul di Telegram pemilik B — data trading bocor. */
+  const toEmail = String(payload.toEmail || '').trim().toLowerCase();
+  let recipients = allRecipients;
+  if (toEmail) {
+    recipients = allRecipients.filter(rec => rec.email && String(rec.email).toLowerCase() === toEmail);
+    if (!recipients.length) {
+      console.log(`🔒 [${symbol || 'posisi'}] Pemilik ${toEmail} belum menghubungkan Telegram — notifikasi tidak dikirim ke akun lain.`);
+      return false;
+    }
+  } else if (scope === 'scan') {
+    recipients = allRecipients.filter(rec => pairMatches(rec.pairs, symbol));
+    if (allRecipients.length && !recipients.length) {
+      console.log(`🌙 [${symbol || 'pair'}] Tidak ada penerima yang membuka pair ini — sinyal tidak dikirim (bot diam untuk pair yang tidak diikuti).`);
+      return false;
+    }
+  }
 
   if (!recipients.length) {
     console.log('⚠️ [Telegram] Tidak ada penerima aktif terdaftar (Owner / VIP). Pesan dicetak ke console:');
@@ -768,7 +795,7 @@ export function inferInstrument(symbol, tf = 'H1') {
    lalu tidak pernah tahu nasibnya dan menyimpulkan bot mati. Setiap level yang
    berakhir tanpa TP/SL sekarang mengirim satu pesan penutup yang menyebut level,
    alasannya, dan menegaskan tidak ada order menggantung yang perlu dibatalkan. */
-export async function announceLevelClosed({ symbol, tf, direction, entry, filled, reasonId, reasonEn, sendFn = sendTelegramMessage }) {
+export async function announceLevelClosed({ symbol, tf, direction, entry, filled, reasonId, reasonEn, sendFn = sendTelegramMessage, toEmail = '' }) {
   const dir = String(direction || '').toUpperCase() === 'SHORT' ? 'SELL' : 'BUY';
   const lvl = formatP(entry, symbol);
   const closeId = filled
@@ -787,7 +814,7 @@ export async function announceLevelClosed({ symbol, tf, direction, entry, filled
     `Setup: <b>${dir} LIMIT @ ${lvl}</b>\n` +
     `Reason: ${reasonEn}\n\n${closeEn}`;
   try {
-    await sendFn(msgId, { id: msgId, en: msgEn, url: closeUrl });
+    await sendFn(msgId, { id: msgId, en: msgEn, url: closeUrl, scope: 'scan', symbol, toEmail: toEmail || '' });
   } catch (e) {
     console.error(`  ⚠️ [${symbol} ${tf}] Gagal mengirim pesan penutup:`, e && e.message);
   }
@@ -886,7 +913,11 @@ export async function announceJournalEntry(lock, sendFn = sendTelegramMessage) {
   return await sendFn(msgId, {
     id: msgId,
     en: msgEn,
-    url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(tf)
+    url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(tf),
+    scope: 'scan',
+    symbol: sym,
+    /* Entri jurnal milik pengguna (ownerEmail terisi) hanya untuk pemiliknya. */
+    toEmail: lock.ownerEmail || ''
   });
 }
 
@@ -942,10 +973,21 @@ async function markAlarmFired(alarmId, cache) {
   return false;
 }
 
-export async function processInstrumentAnalysis({ inst, candles, a, cache, sendFn = sendTelegramMessage, minScore = MIN_SCORE, monitorOnly = false, journalLockKey }) {
+export async function processInstrumentAnalysis({ inst, candles, a, cache, sendFn = sendTelegramMessage, minScore = MIN_SCORE, monitorOnly = false, journalLockKey, toEmail = '' }) {
   const { sym, tf, hz } = inst;
   const lockKey = journalLockKey || sym;
   if (!candles || candles.length < 35 || !a || a.error) return;
+
+  /* Setiap pesan dari fungsi ini adalah kabar tentang SATU simbol (entry, SL+,
+     TP, batal). Tandai scope+symbol supaya pengirim hanya mengirimkannya ke
+     penerima yang membuka pair tersebut. */
+  const innerSend = sendFn;
+  sendFn = (text, payload = {}) => innerSend(text, {
+    ...payload,
+    scope: payload.scope || 'scan',
+    symbol: payload.symbol || sym,
+    toEmail: payload.toEmail || toEmail || ''
+  });
 
   const score = Number(a.confluenceScore || a.confidence || 0);
   const dir = a.direction;
@@ -1068,6 +1110,20 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
   const officialGate = !doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible &&
     (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned;
   if (officialGate && !execUnverified && !coolingDown) {
+    /* GERBANG ENTRY TELAT (kualitas sinyal, bukan pelonggaran ambang):
+       setup yang harganya sudah berjalan lebih dari 0,5R menuju TP1 tidak
+       diumumkan. Order limit di harga yang sudah lewat hanya menghasilkan
+       entry telat, lalu SL kena karena harga berbalik dari target.
+       Skor, veto, dan konsensus TIDAK diubah oleh pemeriksaan ini. */
+    const plannedEntry = Number((a.levels && a.levels.entry) || 0);
+    const plannedSl = Number((a.levels && a.levels.sl) || 0);
+    const plannedRisk = Math.abs(plannedEntry - plannedSl);
+    const priceRun = dir === 'LONG' ? (livePrice - plannedEntry) : (plannedEntry - livePrice);
+    if (plannedRisk > 0 && plannedEntry > 0 && (priceRun / plannedRisk) > 0.5) {
+      console.log(`  [${sym} ${tf}] ⏱️ Setup sudah berjalan ${(priceRun / plannedRisk).toFixed(2)}R dari entry — tidak diumumkan (entry telat).`);
+      return;
+    }
+
     const L = a.levels || {};
     const anchorTime = a.anchorClosedTime || lastBar.time;
     const setupKey = `${sym}|${tf}|${dir}|${anchorTime}`;
@@ -1288,7 +1344,8 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
       filled: !!activeLock.filled,
       reasonId: 'Masa pantau 24 jam berakhir tanpa TP1/SL',
       reasonEn: '24-hour monitoring window ended without TP1/SL',
-      sendFn
+      sendFn,
+      toEmail: activeLock.ownerEmail || toEmail || ''
     });
     await syncJournalToCloud({
       action: 'record_outcome',
@@ -1326,7 +1383,8 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         filled: false,
         reasonId: 'Limit tidak terjemput dalam 24 jam',
         reasonEn: 'Limit was not filled within 24 hours',
-        sendFn
+        sendFn,
+        toEmail: activeLock.ownerEmail || toEmail || ''
       });
       await syncJournalToCloud({
         action: 'record_outcome',
@@ -1819,7 +1877,7 @@ async function confirmLowerTimeframes(inst, direction) {
   }
 }
 
-async function scanInstrument(inst, cache, { monitorOnly = false, journalLockKey } = {}) {
+async function scanInstrument(inst, cache, { monitorOnly = false, journalLockKey, toEmail = '' } = {}) {
   const { sym, tf } = inst;
   if (!isAssetMarketOpen(sym)) {
     console.log(`  [${sym} ${tf}] Sesi bursa tutup (akhir pekan). Pemindaian dilewati.`);
@@ -1832,7 +1890,7 @@ async function scanInstrument(inst, cache, { monitorOnly = false, journalLockKey
       return;
     }
     const a = runFullAnalysis({ symbol: sym, timeframe: tf, candles });
-    await processInstrumentAnalysis({ inst, candles, a, cache, monitorOnly, journalLockKey });
+    await processInstrumentAnalysis({ inst, candles, a, cache, monitorOnly, journalLockKey, toEmail });
   } catch (err) {
     console.log(`  [${sym} ${tf}] Fetch/analisis dilewati: ${err.message}`);
   }
@@ -2018,7 +2076,9 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
     await sendFn(msgId, {
       id: msgId,
       en: msgEn,
-      url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(alarm.tf || inst.tf || '')
+      url: '/?symbol=' + encodeURIComponent(sym) + '&tf=' + encodeURIComponent(alarm.tf || inst.tf || ''),
+      /* Alarm harga dipasang satu akun; hanya akun itu yang boleh menerimanya. */
+      toEmail: alarm.ownerEmail || ''
     });
     delete cache.alarmRefs[alarmId];
     await markAlarmFired(alarmId, cache);
@@ -2070,7 +2130,7 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
       `✅ <b>Target TP1:</b> ${formatP(L.tp1, sym)}\n\n` +
       `ℹ️ <i>The levels above come from the latest candle when the alarm fired — not from an older signal. Place your order ONLY at these levels.</i>\n` +
       `⚡ <i>Your monitored pair has just triggered a signal! Check your trading app now!</i>`;
-    await sendFn(msgId, { id: msgId, en: msgEn });
+    await sendFn(msgId, { id: msgId, en: msgEn, toEmail: alarm.ownerEmail || '' });
     await markAlarmFired(alarmId, cache);
     return;
   }
@@ -2101,7 +2161,7 @@ export async function processAlarm(inst, candles, a, cache, alarmId, alarm, send
     `Live Price: <b>${formatP(livePrice, sym)}</b>\n` +
     `Entry Zone: <b>${formatP(entry, sym)}</b> (${tf})\n\n` +
     `⚡ <i>Price has just hit your entry zone! Place or check your order now!</i>`;
-  await sendFn(msgId, { id: msgId, en: msgEn });
+  await sendFn(msgId, { id: msgId, en: msgEn, toEmail: alarm.ownerEmail || '' });
   await markAlarmFired(alarmId, cache);
 }
 
@@ -2214,14 +2274,15 @@ async function runSentinel() {
   // 2. Pantau SEMUA posisi jurnal manual (bukan hanya simbol di WATCHLIST).
   const monitorTargets = activeLocks.map(([journalLockKey, lock]) => {
     const watch = WATCHLIST.find(inst => inst.sym === lock.symbol && inst.tf === lock.tf);
-    return { journalLockKey, inst: watch || inferInstrument(lock.symbol, lock.tf) };
+    /* ownerEmail terisi = posisi pribadi. Alert SL+/TP-nya hanya untuk akun itu. */
+    return { journalLockKey, toEmail: lock.ownerEmail || '', inst: watch || inferInstrument(lock.symbol, lock.tf) };
   }).filter(target => target.inst);
 
   const concurrency = 6;
   for (let i = 0; i < monitorTargets.length; i += concurrency) {
     const chunk = monitorTargets.slice(i, i + concurrency);
     await Promise.all(chunk.map(target =>
-      scanInstrument(target.inst, cache, { monitorOnly: true, journalLockKey: target.journalLockKey })
+      scanInstrument(target.inst, cache, { monitorOnly: true, journalLockKey: target.journalLockKey, toEmail: target.toEmail })
     ));
   }
 

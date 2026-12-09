@@ -44,7 +44,7 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     // menang atas '/app.js?v=baru', sehingga perangkat menjalankan bundle lama.
     assert.ok(!/STATIC_ASSETS = \[[\s\S]*?'\/app\.js'/.test(swJs), 'STATIC_ASSETS tidak boleh mem-precache app.js tanpa versi');
     assert.ok(swJs.includes('if (isCode) {'), 'JS/CSS memakai jalur network-first');
-    assert.ok(swJs.includes('xstarzg-pwa-v2027.104'), 'sw.js memiliki versi cache segar v2027.104');
+    assert.ok(swJs.includes('xstarzg-pwa-v2027.105'), 'sw.js memiliki versi cache segar v2027.105');
   });
 
   await t.test('6. app.js controllerchange mencegah refresh loop pada kunjungan pertama', () => {
@@ -104,7 +104,7 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     assert.ok(indexHtml.includes('id="hdrLivePrice" class="live-price-big">--</span>'), 'hdrLivePrice tidak memuat kuotasi hardcode');
     assert.ok(indexHtml.includes('id="valEntry" class="val" style="color:#38bdf8;font-size:16px;">--</span>'), 'valEntry tidak memuat level hardcode');
     assert.ok(!indexHtml.includes('>2,680.00</span>'), 'tidak ada harga emas statis yang bisa basi');
-    assert.ok(appJs.includes("setTxt('hdrLivePrice', formatPrice(price, a.symbol))"), 'engine mengisi harga live');
+    assert.ok(appJs.includes("isPriceCompatibleWithSymbol(price, a.symbol) ? formatPrice(price, a.symbol) : '--'"), 'engine mengisi harga live yang cocok dengan simbol judul');
     assert.ok(appJs.includes("setTxt('valEntry', isEst ? '--' : formatPrice(L.entry, a.symbol))"), 'engine mengisi level entry / -- saat estimasi');
   });
 

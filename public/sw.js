@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.104';
+const CACHE_NAME = 'xstarzg-pwa-v2027.105';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -22,7 +22,9 @@ const STATIC_ASSETS = [
   '/manifest.webmanifest'
 ];
 
-const NAV_TIMEOUT_MS = 4000;
+/* 4000 ms menahan aplikasi di layar kosong setiap kali jaringan lambat.
+   1200 ms cukup untuk jaringan normal; lewat itu shell dari cache dipakai. */
+const NAV_TIMEOUT_MS = 1200;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -173,23 +175,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Kode aplikasi (JS/CSS) SELALU network-first: setelah deploy, bundle baru
-  // langsung dipakai dan cache hanya menjadi cadangan saat offline. Ini menutup
-  // celah "sudah deploy tapi HP masih menjalankan app.js lama".
+  /* Kode aplikasi (JS/CSS): cache-first pada URL PERSIS (termasuk ?v=).
+     Setiap rilis menaikkan ?v=, jadi entri cache hanya bisa berisi versi yang
+     sedang diminta — tidak ada risiko bundle lama. Dulu kode selalu
+     network-first, sehingga pembukaan aplikasi di HP harus menunggu app.js
+     (636 KB) dan berkas bahasa selesai diunduh; itulah sebab aplikasi terasa
+     lambat dibuka. Sekarang buka kedua dan seterusnya langsung dari cache,
+     dan versi baru diambil di latar belakang untuk pemakaian berikutnya. */
   const isCode = /\.(js|css)$/i.test(url.pathname);
   if (isCode) {
     event.respondWith(
-      fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+      caches.match(event.request, { ignoreSearch: false }).then((cached) => {
+        const networkFetch = fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          }
+          return networkResponse;
+        });
+        if (cached) {
+          networkFetch.catch(() => {});
+          return cached;
         }
-        return networkResponse;
-      }).catch(() =>
-        caches.match(event.request, { ignoreSearch: true }).then((cached) =>
-          cached || new Response('/* asset offline */', { status: 503 })
-        )
-      )
+        return networkFetch.catch(() =>
+          caches.match(event.request, { ignoreSearch: true }).then((old) =>
+            old || new Response('/* asset offline */', { status: 503 })
+          )
+        );
+      })
     );
     return;
   }

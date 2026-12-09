@@ -96,7 +96,9 @@ const HIGH_SCORE = {
   atr: 120,
   regime: 'Bullish Institutional Flow',
   anchorClosedTime: 9000,
-  levels: { entry: 59000, sl: 58500, tp1: 59500, tp2: 60000, tp3: 60500 }
+  /* Entry harus dekat harga live (60000). Level 59000 lama berarti setup sudah
+     berjalan 2R saat diumumkan; gerbang entry telat sekarang menahannya. */
+  levels: { entry: 59900, sl: 59550, tp1: 60100, tp2: 60300, tp3: 60500 }
 };
 
 await asyncChk('sinyal matang dikirim walau tidak ada posisi jurnal/alarm (web ditutup)', async () => {
@@ -184,6 +186,29 @@ await asyncChk('skor di bawah ambang tetap TIDAK dikirim (tidak ada pelonggaran)
 
   chk('tidak ada pesan untuk setup skor rendah', sent === 0 && messages.length === 0);
   chk('cooldown tidak dicatat untuk setup yang ditahan', !cache.scanCooldown['BTC/USDT|M5']);
+});
+
+/* ---------- 3b. Gerbang entry telat ---------- */
+await asyncChk('setup yang harganya sudah berjalan >0,5R tidak diumumkan (entry telat)', async () => {
+  const inst = { sym: 'BTC/USDT', tf: 'M5', type: 'crypto', hz: 'scalping' };
+  const late = {
+    ...HIGH_SCORE,
+    levels: { entry: 59000, sl: 58500, tp1: 59500, tp2: 60000, tp3: 60500 }
+  };
+  const cache = { notified: {}, slPlusLocks: {} };
+  const messages = [];
+  const opts = {
+    basket: [inst],
+    size: 1,
+    loadCandlesFn: async () => makeCandles(),
+    analyzeFn: () => ({ ...late }),
+    sendFn: async (text) => { messages.push(text); return true; },
+    btcTrend: 'NEUTRAL'
+  };
+  await scanWatchlistSlice(cache, opts);
+  const sent = await scanWatchlistSlice(cache, opts);
+  chk('tidak ada pesan untuk setup yang harganya sudah lewat', sent === 0 && messages.length === 0);
+  chk('setup yang dianggap telat tidak dicatat terkirim', Object.keys(cache.notified).length === 0);
 });
 
 /* ---------- 4. Pemanggilan di runSentinel ---------- */

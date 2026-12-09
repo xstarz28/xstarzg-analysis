@@ -1,4 +1,5 @@
 import { authenticateRequest, signJwt, isOwnerEmail, isPrivilegedVip } from '../../lib/auth.js';
+import { addPair, parsePairs, removePair, serialisePairs } from '../../lib/pair-scope.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -313,10 +314,17 @@ export async function onRequest(context) {
   // GET: Menghasilkan link deep-link terotentikasi & status subscriber saat ini
     if (request.method === 'GET') {
     let linkedChatId = null;
+    let pairs = [];
     try {
       if (env && env.DB) {
-        const row = await env.DB.prepare('SELECT chat_id FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
+        let row = null;
+        try {
+          row = await env.DB.prepare('SELECT chat_id, pairs FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
+        } catch (eCol) {
+          row = await env.DB.prepare('SELECT chat_id FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
+        }
         if (row && row.chat_id) linkedChatId = row.chat_id;
+        pairs = parsePairs(row && row.pairs);
       }
     } catch (e) {}
 
@@ -412,6 +420,7 @@ export async function onRequest(context) {
       activationCode,
       linkedChatId,
       isLinked: !!linkedChatId,
+      pairs,
       webhookSecretSet: isOwner ? await webhookSecretPresent(env) : false
     }, { status: 200, headers: CORS });
   }
@@ -487,6 +496,38 @@ export async function onRequest(context) {
             ? 'Pengaturan bot & webhook secret berhasil disimpan!'
             : 'Pengaturan bot resmi berhasil disimpan!'
         }, { status: 200, headers: CORS });
+      }
+
+      /* ---- Cakupan pair (item: bot tidak boleh mengirim pair yang tidak dibuka) ----
+         Aplikasi memanggil follow_pair setiap kali pengguna membuka pair di
+         Terminal, dan set_pair_scope saat pengguna memilih "semua pair".
+         Tanpa daftar ini, bot hanya diam untuk sinyal pemindaian pasar. */
+      if (action === 'follow_pair' || action === 'set_pair_scope') {
+        if (!env || !env.DB) {
+          return Response.json({ ok: false, error: 'Database belum siap.' }, { status: 503, headers: CORS });
+        }
+        try {
+          await env.DB.prepare("ALTER TABLE telegram_subscribers ADD COLUMN pairs TEXT DEFAULT ''").run();
+        } catch (e) {}
+        let current = [];
+        try {
+          const row = await env.DB.prepare('SELECT pairs FROM telegram_subscribers WHERE email = ?1').bind(user.email).first();
+          current = parsePairs(row && row.pairs);
+        } catch (e) {}
+        let next = current;
+        if (action === 'set_pair_scope') {
+          next = body.all ? ['*'] : [];
+        } else {
+          const sym = String(body.symbol || '').trim().toUpperCase();
+          next = body.follow === false ? removePair(current, sym) : addPair(current, sym);
+        }
+        try {
+          await env.DB.prepare('UPDATE telegram_subscribers SET pairs = ?1 WHERE LOWER(email) = LOWER(?2)')
+            .bind(serialisePairs(next), user.email).run();
+        } catch (e) {
+          return Response.json({ ok: false, error: 'Gagal menyimpan daftar pair.' }, { status: 500, headers: CORS });
+        }
+        return Response.json({ ok: true, pairs: parsePairs(next) }, { status: 200, headers: CORS });
       }
 
       if (action === 'unlink') {

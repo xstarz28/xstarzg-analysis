@@ -1,4 +1,5 @@
 import { authenticateRequest, isOwnerEmail, OWNER_EMAILS } from '../../lib/auth.js';
+import { parsePairs, pairMatches } from '../../lib/pair-scope.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -119,24 +120,54 @@ async function telegramBotTokenFor(env) {
   return token;
 }
 
-async function telegramTargetsFor(env) {
+/* Siapa yang menerima pengumuman entry:
+   - ownerEmail terisi -> HANYA akun itu (jurnal pribadi tidak boleh bocor).
+   - ownerEmail kosong -> sinyal bot, hanya subscriber yang membuka pair itu.
+   Dulu semua VIP menerima semua pair dan semua entri manual orang lain. */
+async function telegramTargetsFor(env, symbol, ownerEmail) {
   if (!env || !env.DB) return [];
   const now = Date.now();
-  try {
-    const res = await env.DB.prepare(`
-      SELECT chat_id, email, lang FROM telegram_subscribers
+  const where = `
       WHERE is_owner = 1 OR is_affiliate = 1 OR tier = 'OWNER' OR tier = 'OWNER_VIP'
         OR (vip_until IS NOT NULL AND vip_until > ?1)
-    `).bind(now).all();
-    return ((res && res.results) || [])
+    `;
+  let rows = [];
+  const owner = String(ownerEmail || '').trim().toLowerCase();
+  if (owner) {
+    try {
+      const res = await env.DB.prepare('SELECT chat_id, email, lang FROM telegram_subscribers WHERE LOWER(email) = ?1')
+        .bind(owner).all();
+      rows = (res && res.results) || [];
+    } catch (e) {
+      return [];
+    }
+    return rows
       .filter(row => row && row.chat_id)
       .map(row => ({
         chatId: String(row.chat_id),
         lang: String(row.lang || '').toLowerCase().trim() === 'id' ? 'id' : 'en'
       }));
-  } catch (e) {
-    return [];
   }
+  try {
+    const res = await env.DB.prepare(`SELECT chat_id, email, lang, pairs FROM telegram_subscribers ${where}`)
+      .bind(now).all();
+    rows = (res && res.results) || [];
+  } catch (e) {
+    try {
+      const res = await env.DB.prepare(`SELECT chat_id, email, lang FROM telegram_subscribers ${where}`)
+        .bind(now).all();
+      rows = (res && res.results) || [];
+    } catch (e2) {
+      return [];
+    }
+  }
+  return rows
+    .filter(row => row && row.chat_id)
+    .filter(row => pairMatches(parsePairs(row.pairs), symbol))
+    .map(row => ({
+      chatId: String(row.chat_id),
+      lang: String(row.lang || '').toLowerCase().trim() === 'id' ? 'id' : 'en'
+    }));
 }
 
 export function buildEntryAlert(lock, lang) {
@@ -195,7 +226,7 @@ async function announceEntryLock(env, lock) {
   try {
     const token = await telegramBotTokenFor(env);
     if (!token) return false;
-    const targets = await telegramTargetsFor(env);
+    const targets = await telegramTargetsFor(env, lock && lock.symbol, lock && lock.ownerEmail);
     if (!targets.length) return false;
     const idText = buildEntryAlert(lock, 'id');
     const enText = buildEntryAlert(lock, 'en');
@@ -479,6 +510,9 @@ export async function onRequestPost(context) {
         const alertLock = {
           ...item,
           id,
+          /* Pemilik entri ikut dikirim: jurnal manual hanya diumumkan ke akunnya
+             sendiri, bukan ke semua subscriber VIP. */
+          ownerEmail: scope.channel === 'user' ? scope.email : '',
           score: Number(item.score) || Number(item.analysis && (item.analysis.confluenceScore || item.analysis.convictionScore)) || 0
         };
         const announce = (async () => {

@@ -3832,8 +3832,11 @@ function renderHeader(a) {
       el.innerHTML = '<span class="pulse-dot"></span>' + T('ui.eFeedLive', 'LIVE REAL-TIME') + ' • ' + src + ' • ' + (a.timeframe || state.tf);
     }
   }
-  var price = num(state.livePrice) > 0 ? state.livePrice : a.lastPrice;
-  setTxt('hdrLivePrice', formatPrice(price, a.symbol));
+  /* Harga di header hanya boleh berasal dari simbol yang tertulis di judul.
+     Dulu state.livePrice sisa MON/USDT (0,0075) tampil di bawah judul XAU/USD. */
+  var liveOk = num(state.livePrice) > 0 && isPriceCompatibleWithSymbol(state.livePrice, a.symbol);
+  var price = liveOk ? state.livePrice : a.lastPrice;
+  setTxt('hdrLivePrice', isPriceCompatibleWithSymbol(price, a.symbol) ? formatPrice(price, a.symbol) : '--');
   var chg = num(state.liveChangePct, a.changePct);
   var chgEl = $id('hdrLiveChange');
   if (chgEl) {
@@ -3842,8 +3845,13 @@ function renderHeader(a) {
   }
   if (state.candles && state.candles.length) {
     var last = state.candles[state.candles.length - 1];
-    setTxt('hdrHigh', formatPrice(last.high, a.symbol));
-    setTxt('hdrLow', formatPrice(last.low, a.symbol));
+    if (isPriceCompatibleWithSymbol(last.close, a.symbol)) {
+      setTxt('hdrHigh', formatPrice(last.high, a.symbol));
+      setTxt('hdrLow', formatPrice(last.low, a.symbol));
+    } else {
+      setTxt('hdrHigh', '--');
+      setTxt('hdrLow', '--');
+    }
   }
   setTxt('hdrATR', num(a.indicators.atr).toPrecision(4));
   var cw = window.__calcWidget;
@@ -3853,6 +3861,12 @@ function renderHeader(a) {
 }
 function renderAllVisuals(analysis) {
   if (!analysis) return;
+  /* Analisis milik simbol lain tidak boleh menimpa judul, panel, dan level.
+     Dulu jawaban lama (mis. XAU/USD) bisa mendarat setelah pengguna pindah ke
+     MON/USDT sehingga judul dan angka tidak lagi satu instrumen. */
+  try {
+    if (analysis.symbol && state.symbol && String(analysis.symbol).toUpperCase() !== String(state.symbol).toUpperCase()) return;
+  } catch (eSym) {}
   var sk = document.getElementById('tvChartLoadingSkeleton');
   if (sk) { try { sk.style.display = 'none'; } catch (e) {} }
   try { analysis.symbol = analysis.symbol || state.symbol; } catch (e) {}
@@ -7283,6 +7297,48 @@ function drawMemeCandleChart(item, candleList) {
   ctx.restore();
 }
 
+/* Saat instrumen berganti, judul, harga, high/low, ATR, dan candle lama WAJIB
+   dibersihkan. Tanpa ini chart dan angka simbol sebelumnya tertinggal di bawah
+   judul simbol baru, dan terlihat seperti data yang salah. */
+function resetHeaderForSymbol(sym) {
+  var meta = {};
+  try { meta = getMeta(sym) || {}; } catch (e) {}
+  setTxt('hdrSymbolTitle', sym + (meta.name ? ' — ' + meta.name : ''));
+  try { setTxt('hdrAssetCategory', catLabelOf(meta)); } catch (e) {}
+  setTxt('hdrLivePrice', '--');
+  var chgEl = $id('hdrLiveChange');
+  if (chgEl) chgEl.textContent = '--';
+  setTxt('hdrHigh', '--');
+  setTxt('hdrLow', '--');
+  setTxt('hdrATR', '--');
+  setTxt('lblEngineStatus', '⏳ MEMUAT ' + (state.tf || '') + ' — mengambil candle broker…');
+  try { if (candleSeries) candleSeries.setData([]); } catch (e) {}
+  try { if (chartInstance && chartInstance.timeScale) chartInstance.timeScale().fitContent(); } catch (e) {}
+}
+
+/* Pair yang dibuka pengguna dicatat sekali per sesi. Sentinel memakai catatan
+   ini supaya bot tidak mengirim sinyal pair yang tidak pernah dibuka.
+   Tanpa token (tamu / belum login) tidak ada yang dikirim ke server. */
+var __xstarzgFollowedPairs = {};
+function recordFollowedPair(sym) {
+  try {
+    var s = String(sym || '').trim().toUpperCase();
+    if (!s || !/^[A-Z0-9][A-Z0-9._/-]{1,19}$/.test(s)) return;
+    if (__xstarzgFollowedPairs[s]) return;
+    __xstarzgFollowedPairs[s] = true;
+    if (typeof ensureAuthToken !== 'function') return;
+    ensureAuthToken().then(function (token) {
+      if (!token) return null;
+      return fetch('/api/notify/telegram-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ action: 'follow_pair', symbol: s }),
+        keepalive: true
+      });
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 function gotoInstrument(sym, tf) {
   if (!sym) return;
   if (!ensureQuotaFor(sym)) { renderInstrumentCatalog(); return; }
@@ -7294,6 +7350,10 @@ function gotoInstrument(sym, tf) {
      instrumen default yang dimuat otomatis saat situs dibuka tidak. */
   state.manualSearch = true;
   state.symbol = sym;
+  state.livePrice = 0;
+  state.liveChangePct = 0;
+  resetHeaderForSymbol(sym);
+  recordFollowedPair(sym);
   if (tf && TF_SECONDS[tf]) {
     state.tf = tf;
     state.timeframe = tf;
@@ -10028,6 +10088,47 @@ function bindUiEvents() {
   var currentDeepLinkUrl = null;
   var currentBotUsername = '';
 
+  /* ---- Cakupan pair: bot hanya mengirim pair yang dibuka pengguna ---- */
+  function renderPairScope(pairs) {
+    var list = $id('tgPairScopeList');
+    var allBox = $id('tgFollowAllPairs');
+    var arr = [];
+    if (Array.isArray(pairs)) {
+      for (var i = 0; i < pairs.length; i++) {
+        var v = String(pairs[i] || '').trim();
+        if (v) arr.push(v);
+      }
+    }
+    var allOn = arr.indexOf('*') >= 0;
+    if (allBox) allBox.checked = allOn;
+    if (!list) return;
+    if (allOn) {
+      list.textContent = T('ui.tgPairsAllOn', 'All pairs are on — the bot sends every pair it finds.');
+    } else if (!arr.length) {
+      list.textContent = T('ui.tgPairsEmpty', 'No pair yet — open a pair in the Terminal to follow it.');
+    } else {
+      list.textContent = arr.slice(0, 12).join(' · ') + (arr.length > 12 ? ' +' + (arr.length - 12) : '');
+    }
+  }
+
+  function savePairScope(all) {
+    var msg = $id('msgTgPairScope');
+    ensureAuthToken().then(function (token) {
+      if (!token) throw new Error('login');
+      return fetch('/api/notify/telegram-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ action: 'set_pair_scope', all: !!all })
+      }).then(function (r) { return r.json(); });
+    }).then(function (d) {
+      if (!d || !d.ok) throw new Error((d && d.error) || 'gagal');
+      renderPairScope(d.pairs);
+      if (msg) { msg.style.color = '#10b981'; msg.textContent = T('ui.tgPairsSaved', '✅ Saved.'); }
+    }).catch(function (e) {
+      if (msg) { msg.style.color = '#f43f5e'; msg.textContent = '❌ ' + (e && e.message ? e.message : 'gagal'); }
+    });
+  }
+
   function openTelegramVipModal(opts) {
     var curUser = state.user;
     /* Sesi Owner dari server memakai tier 'OWNER' (bukan 'OWNER_VIP'), sehingga
@@ -10095,6 +10196,7 @@ function bindUiEvents() {
               hookInput.value = '';
               hookInput.placeholder = T('ui.tgWebhookSaved', 'Webhook secret tersimpan — biarkan kosong bila tidak diubah');
             }
+            renderPairScope(d.pairs);
             if (d.linkedChatId) {
               telegramConfig.chatId = String(d.linkedChatId).trim();
               savePersistedTelegramConfig();
@@ -10204,6 +10306,13 @@ function bindUiEvents() {
 
   function closeTelegramVipModal() {
     if (modalTgVip) modalTgVip.classList.add('hidden');
+  }
+
+  var chkFollowAllPairs = $id('tgFollowAllPairs');
+  if (chkFollowAllPairs) {
+    chkFollowAllPairs.addEventListener('change', function () {
+      savePairScope(!!chkFollowAllPairs.checked);
+    });
   }
 
   bind('btnTelegramVipAccess', openTelegramVipModal);
@@ -10699,11 +10808,14 @@ function selectSymbol(sym) {
      instrumen default yang dimuat otomatis saat situs dibuka tidak. */
   state.manualSearch = true;
   state.symbol = sym;
+  state.livePrice = 0;
+  state.liveChangePct = 0;
   state.candles = [];
   state.lastAnalysis = null;
   state.bestTfBoard = null;
   state.feedSource = '-';
   try { auditAndCleanseCorruptedStorage(); } catch (e) {}
+  resetHeaderForSymbol(sym);
   renderInstrumentCatalog();
   saveSession(); // preferensi ikut tersimpan agar refresh tidak keluar
   if (typeof window.runFullAnalysis === 'function') window.runFullAnalysis(true);
@@ -11247,6 +11359,20 @@ if (document.readyState === 'loading') {
   window.SEED_PRICES = SEED_PRICES;
   let analysisRequestSeq = 0;
   let activeAnalysisController = null;
+  /* Gagal-feed yang JUJUR: bersihkan data lama, hentikan spinner, dan katakan
+     sebabnya. Dulu tiga jalur hanya `return` tanpa mengubah layar, sehingga
+     pengguna melihat spinner 15 detik lalu "chart tidak selesai dimuat" —
+     padahal jawabannya sudah datang tetapi ditolak (simbol/skala salah). */
+  function failFeedStatus(reason) {
+    state.candles = [];
+    state.lastAnalysis = null;
+    state.livePrice = 0;
+    state.feedSource = 'UNAVAILABLE';
+    try { if (candleSeries) candleSeries.setData([]); } catch (e) {}
+    setTxt('lblEngineStatus', reason);
+    setChartStatus('error', T('ui.chartFailed', 'Chart belum bisa dimuat. Periksa koneksi lalu tekan Coba lagi.'));
+    clearChartLoadingWatchdog();
+  }
   // Do not block the UI with a second full quant calculation on synthetic seed candles.
   // Seed candles are only a visual placeholder; the complete engine runs once real data arrives.
   window.runFullAnalysis = async function (forceRecalc = false) {
@@ -11295,13 +11421,19 @@ if (document.readyState === 'loading') {
       const data = await fetchRealMarketCandles(reqSymbol, reqTf, requestController);
       // Ignore responses from requests superseded by a newer symbol/timeframe selection.
       if (mySeq !== analysisRequestSeq || state.symbol !== reqSymbol || state.tf !== reqTf) return;
-      if (data && data.symbol && data.symbol !== reqSymbol) return;
+      if (data && data.symbol && data.symbol !== reqSymbol) {
+        failFeedStatus('⚠ Feed menjawab untuk ' + data.symbol + ', bukan ' + reqSymbol + '. Data itu tidak dipakai. Coba lagi atau pilih TF lain.');
+        return;
+      }
 
       // Successful HTTP responses can still contain broker-fallback/synthetic candles.
       // Show them as an unverified preview only; never spend a full quant pass on them.
       if (data && Array.isArray(data.candles) && data.candles.length >= 5 && feedIsEstimate(data.source)) {
         const estimatedLastBar = data.candles[data.candles.length - 1];
-        if (!isPriceCompatibleWithSymbol(estimatedLastBar.close, reqSymbol)) return;
+        if (!isPriceCompatibleWithSymbol(estimatedLastBar.close, reqSymbol)) {
+          failFeedStatus('⚠ Feed ' + reqSymbol + ' mengembalikan harga skala lain (' + formatPrice(estimatedLastBar.close, reqSymbol) + '). Data itu tidak dipakai. Coba lagi.');
+          return;
+        }
         state.candles = data.candles;
         state.livePrice = Number(data.price) || estimatedLastBar.close;
         state.liveChangePct = Number(data.changePct) || 0;
@@ -11319,7 +11451,10 @@ if (document.readyState === 'loading') {
 
       if (data && Array.isArray(data.candles) && data.candles.length >= 5) {
         const lastBar = data.candles[data.candles.length - 1];
-        if (!isPriceCompatibleWithSymbol(lastBar.close, reqSymbol)) return;
+        if (!isPriceCompatibleWithSymbol(lastBar.close, reqSymbol)) {
+          failFeedStatus('⚠ Feed ' + reqSymbol + ' mengembalikan harga skala lain. Data itu tidak dipakai. Coba lagi atau pilih TF lain.');
+          return;
+        }
         state.candles = data.candles;
         state.livePrice = Number(data.price) || lastBar.close;
         state.liveChangePct = Number(data.changePct) || 0.25;

@@ -15,9 +15,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="asset-version" content="cf6946fa6b" />
+  <meta name="asset-version" content="fc7fc0a704" />
   <script src="/js/version-guard.js?v=2027.104"></script>
-  <link rel="stylesheet" href="/styles.css?v=cf6946fa6b" />
+  <link rel="stylesheet" href="/styles.css?v=fc7fc0a704" />
   <!-- SEO & Search Engine Discovery -->
   <meta name="description" content="XStarZG Analysis — Terminal Analisis Kuantitatif, Smart Money Concepts (SMC) & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Komoditas & Saham IDX). Presisi institusional dengan manajemen risiko otomatis." />
   <meta name="keywords" content="XStarZG, XStarZG Analysis, Trading Terminal, Quantitative Analysis, Smart Money Concepts, SMC, ICT Order Block, Fair Value Gap, FVG, Crypto Screener, Forex Signals, XAUUSD, Emas IDR, Saham IDX, Risk Management, Trading Decision Support" />
@@ -1195,6 +1195,18 @@
           <div id="pushNotifyState" style="font-size:11px;margin-top:6px;min-height:14px;"></div>
         </div>
 
+        <!-- Cakupan pair: bot hanya mengirim pair yang benar-benar dibuka -->
+        <div id="tgPairScopeBox" style="margin-top:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:12px;">
+          <div style="font-weight:700;color:#34d399;margin-bottom:6px;" data-i18n="ui.tgPairsTitle">Pair alerts</div>
+          <p style="margin:0 0 8px;font-size:11.5px;color:#93a3bd;line-height:1.45;" data-i18n="ui.tgPairsHint">The bot only alerts the pairs you open in the Terminal. Open a pair to add it here.</p>
+          <div id="tgPairScopeList" style="font-size:11.5px;color:#e2e8f0;line-height:1.5;word-break:break-word;margin-bottom:8px;">—</div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#cbd5e1;cursor:pointer;">
+            <input type="checkbox" id="tgFollowAllPairs" style="width:16px;height:16px;cursor:pointer;" />
+            <span data-i18n="ui.tgPairsAll">Alert all pairs (more messages)</span>
+          </label>
+          <div id="msgTgPairScope" style="font-size:11px;margin-top:6px;min-height:14px;"></div>
+        </div>
+
         <div style="margin-top:10px;font-size:11px;color:#94a3b8;line-height:1.45;background:rgba(2,6,23,0.5);padding:8px 10px;border-radius:8px;border:1px solid rgba(51,65,85,0.4);" data-i18n="ui.tgNoteBody">
           💡 <strong>Notification Delivery Notes:</strong><br/>
           The Telegram bot only messages you when a <b>New Signal is Published (Score ≥ 75%)</b> or an active <b>SL+ Protection (0-Risk)</b> is triggered. The bot <i>never spams</i> past signals that already closed (TP Hit / SL Hit / Expired) in the journal.
@@ -1362,7 +1374,7 @@
 
   <!-- ================= PERINGATAN RISIKO PERMANEN (20 bahasa) ================= -->
   <div class="risk-disclaimer-bar" data-i18n="ui.eDisclaimer">⚠️ Bukan nasihat keuangan. Semua keputusan & hasil investasi/trading sepenuhnya tanggung jawabmu sendiri — jangan lupa money management (atur risiko per posisi & disiplin stop-loss).</div>
-  <script defer src="/app.js?v=cf6946fa6b"></script>
+  <script defer src="/app.js?v=fc7fc0a704"></script>
   <script type="module" src="/i18n/boot.js?v=2027.104"></script>
   <script type="module" src="/js/push-client.js?v=2027.104"></script>
 </body>
