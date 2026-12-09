@@ -771,6 +771,7 @@ export default {
     "deskPillarNote": "Source: this site's economic calendar (also used by the Morning Desk Note).",
     "newsReleasedNoActual": "🕓 RELEASED — official number not in feed yet",
     "newsUpcoming": "⏭ UPCOMING — next on the agenda (UTC)",
+    "newsHistory": "Geçmiş — tamamlanan açıklamalar ({n})",
     "newsAccuracyHead": "Prediction accuracy: {ok}/{n} official releases matched ({pct}%) · {surprise} surprises",
     "newsAccuracyNone": "Accuracy audit starts once official release numbers arrive — pre-news bias is a scenario, not a result.",
     "newsVolTag": "~{x}× ATR • guard ±{m} min",

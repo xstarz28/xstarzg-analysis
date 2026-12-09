@@ -76,8 +76,13 @@ chk('pemantau berhenti sendiri sebelum batas job',
 
 chk('sentinel 5 menit dilewati saat pemantau detik hidup (anti pesan dobel)',
   /id: guard/.test(sentinelWorkflow) &&
-  /actions\/workflows\/live-monitor.yml\/runs\?status=in_progress/.test(sentinelWorkflow) &&
+  /actions\/workflows\/live-monitor\.yml\/runs\?per_page=10/.test(sentinelWorkflow) &&
+  /'in_progress','queued'/.test(sentinelWorkflow) &&
   (sentinelWorkflow.match(/if: steps\.guard\.outputs\.skip != 'true'/g) || []).length >= 5);
+
+chk('sentinel menyalakan pemantau detik bila ia mati (penjadwal GitHub tidak bisa diandalkan)',
+  /gh workflow run live-monitor\.yml/.test(sentinelWorkflow) &&
+  /actions: write/.test(sentinelWorkflow));
 
 chk('panduan menyebut jalur tanpa kartu (GitHub Actions)',
   docs.includes('GitHub Actions') && docs.includes('tanpa kartu'));

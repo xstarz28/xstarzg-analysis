@@ -771,6 +771,7 @@ export default {
     "deskPillarNote": "Sumber: kalendar ekonomi laman ini (juga digunakan oleh Nota Meja Pagi).",
     "newsReleasedNoActual": "🕓 DILEPASKAN — angka rasmi belum masuk suapan",
     "newsUpcoming": "⏭ UPCOMING — next on the agenda (UTC)",
+    "newsHistory": "Sejarah — berita selesai ({n})",
     "newsAccuracyHead": "Ketepatan ramalan: {ok}/{n} pelepasan rasmi sepadan ({pct}%) · {surprise} kejutan",
     "newsAccuracyNone": "Audit ketepatan bermula apabila angka pelepasan rasmi tiba — bias pra-berita ialah senario, bukan keputusan.",
     "newsVolTag": "~{x}× ATR • guard ±{m} min",

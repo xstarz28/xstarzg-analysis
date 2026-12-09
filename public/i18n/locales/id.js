@@ -771,6 +771,7 @@ export default {
     "deskPillarNote": "Sumber: kalender ekonomi situs ini (juga dipakai Morning Desk Note).",
     "newsReleasedNoActual": "🕓 RILIS LEWAT — angka resmi belum masuk feed",
     "newsUpcoming": "⏭ BERIKUTNYA — agenda selanjutnya (UTC)",
+    "newsHistory": "History — rilis selesai ({n})",
     "newsAccuracyHead": "Akurasi prakiraan: {ok}/{n} rilis resmi sesuai ({pct}%) · {surprise} kejutan",
     "newsAccuracyNone": "Audit akurasi mulai setelah angka rilis resmi masuk — bias pra-news adalah skenario, bukan hasil.",
     "newsVolTag": "~{x}× ATR • jaga ±{m} menit",

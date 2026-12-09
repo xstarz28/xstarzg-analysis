@@ -938,7 +938,12 @@ function getSymbolReferencePrice(symbol) {
   try {
     var meta = (typeof getMeta === 'function' ? getMeta(s) : null) ||
                (typeof QC !== 'undefined' && QC && QC.getInstrumentMeta ? QC.getInstrumentMeta(s) : null);
-    if (meta && Number(meta.basePrice) > 0) return Number(meta.basePrice);
+    /* Pair dinamis (hasil pencarian bursa, mis. SNDKB/USDT) didaftarkan dengan
+       basePrice: 1 sebagai pengisi tempat, bukan harga pasar. Dulu angka itu
+       dipakai sebagai jangkar skala, sehingga harga sah 86,80 ditolak sebagai
+       "skala lain" dan chart kosong. Pair dinamis tidak punya jangkar statis. */
+    if (meta && meta.isDynamic) return 0;
+    if (meta && Number(meta.basePrice) > 0 && Number(meta.basePrice) !== 1) return Number(meta.basePrice);
   } catch (e) {}
   return 0;
 }
@@ -5036,7 +5041,7 @@ function renderNewsPanel() {
     newsState.events = getClientInstitutionalEvents(now);
   }
   var evs = [];
-  var pastCount = 0;
+  var pastEvs = [];
   var passFilter = function (e) {
     if (newsState.filter === 'high') return e.impact === 'HIGH';
     if (newsState.filter === 'verified') return !!e.actual || (e.ts <= now);
@@ -5045,26 +5050,24 @@ function renderNewsPanel() {
     return !(e.impacts || []).length && newsCcyClass(e.ccy) === newsState.filter;
   };
   if (newsState.filter === 'verified') {
-    evs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
+    pastEvs = (newsState.events || []).filter(passFilter).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 60);
   } else {
-    /* v2027.104: dulu semua event lebih tua dari 12 jam dibuang, sehingga rilis
-       besar seperti Nonfarm Payrolls 13:30 UTC Jumat sudah hilang pada Sabtu
-       pagi — panel tampak "tidak punya" berita yang jelas ada di feed. Sekarang
-       24 jam terakhir tetap ditampilkan (terbaru di atas), lalu agenda depan. */
-    var pastEvs = (newsState.events || [])
+    /* Agenda depan tampil DULU, rilis yang sudah selesai masuk ke bagian
+       History yang bisa dibuka-tutup. Dulu hasil rilis 24 jam terakhir
+       ditaruh di atas, sehingga agenda berikutnya terkubur di bawah puluhan
+       kartu lama dan pengguna harus menggulir jauh ke bawah. */
+    pastEvs = (newsState.events || [])
       .filter(function (e) { return e.ts < now && e.ts >= now - 24 * 3600e3; })
       .filter(passFilter)
       .sort(function (a, b) { return b.ts - a.ts; })
-      .slice(0, 30);
-    var nextEvs = (newsState.events || [])
+      .slice(0, 40);
+    evs = (newsState.events || [])
       .filter(function (e) { return e.ts >= now; })
       .filter(passFilter)
       .sort(function (a, b) { return a.ts - b.ts; })
       .slice(0, 40);
-    pastCount = pastEvs.length;
-    evs = pastEvs.concat(nextEvs);
   }
-  if (!evs.length) {
+  if (!evs.length && !pastEvs.length) {
     // Jika semua agenda minggu ini telah selesai (misal di akhir pekan), tarik proyeksi minggu depan
     var nextWeekEvs = getClientInstitutionalEvents(now + 3 * 86400e3);
     evs = nextWeekEvs.filter(function (ev) { return ev.ts >= now - 12 * 3600e3; });
@@ -5076,19 +5079,18 @@ function renderNewsPanel() {
     });
     if (!evs.length) evs = nextWeekEvs.slice(0, 12);
   }
-  /* 70 kartu: hasil rilis 24 jam terakhir + agenda 40 berikutnya. */
+  /* 70 kartu agenda depan; rilis selesai dipisah ke bagian History. */
   evs = evs.slice(0, 70);
-  if (!evs.length) {
+  if (!evs.length && !pastEvs.length) {
     grid.innerHTML = '<div class="radar-card" style="cursor:default;grid-column:1/-1;"><span class="r-name">' + T('ui.eNewsEmpty', 'Tidak ada agenda berdampak dalam 7 hari ke depan yang terpetakan ke instrumen katalog.') + '</span></div>';
     return;
   }
   var html = '';
-  for (var i = 0; i < evs.length; i++) {
-    if (pastCount > 0 && i === pastCount) {
-      html += '<div class="radar-card" style="cursor:default;grid-column:1/-1;padding:7px 10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">' +
-        '<span style="font-size:11px;font-weight:800;color:#7dd3fc;">' + T('ui.newsUpcoming', '⏭ UPCOMING — agenda berikutnya (UTC)') + '</span></div>';
-    }
-    var ev = evs[i];
+  if (evs.length) {
+    html += '<div class="radar-card" style="cursor:default;grid-column:1/-1;padding:7px 10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">' +
+      '<span style="font-size:11px;font-weight:800;color:#7dd3fc;">' + T('ui.newsUpcoming', '⏭ UPCOMING — agenda berikutnya (UTC)') + '</span></div>';
+  }
+  var newsCardHtml = function (ev) {
     var diffMin = ev.ts - now;
     var done = diffMin <= 0;
     var soon = !done && diffMin <= 90 * 60e3; // ⏰ khusus event MENDATANG (<90 mnt)
@@ -5153,6 +5155,17 @@ function renderNewsPanel() {
       verBox +
       brokerAlert +
     '</div>';
+  };
+  for (var i = 0; i < evs.length; i++) html += newsCardHtml(evs[i]);
+  if (pastEvs.length) {
+    /* History tertutup secara bawaan: agenda depan tetap di atas, riwayat
+       tidak menumpuk dan tidak perlu digulir jauh. */
+    html += '<details' + (newsState.filter === 'verified' ? ' open' : '') + ' style="grid-column:1/-1;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.28);border-radius:10px;padding:8px 12px;">' +
+      '<summary style="cursor:pointer;font-size:11.5px;font-weight:800;color:#94a3b8;">🗂️ ' +
+      fillTpl(T('ui.newsHistory', 'History — rilis selesai ({n})'), { n: pastEvs.length }) + '</summary>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:9px;">';
+    for (var h = 0; h < pastEvs.length; h++) html += newsCardHtml(pastEvs[h]);
+    html += '</div></details>';
   }
   grid.innerHTML = html;
   Array.prototype.forEach.call(grid.querySelectorAll('.btn-news-sym[data-sym]'), function (btn) {
@@ -11521,6 +11534,17 @@ if (document.readyState === 'loading') {
 
       if (data && Array.isArray(data.candles) && data.candles.length >= 5) {
         const lastBar = data.candles[data.candles.length - 1];
+        /* Skala candle harus cocok dengan harga live dari respons yang SAMA.
+           Pair dinamis tidak punya harga jangkar statis, jadi perbandingan ini
+           yang menangkap deret candle berskala lain. */
+        var respPrice = Number(data.price) || 0;
+        if (respPrice > 0 && lastBar.close > 0) {
+          var scaleRatio = lastBar.close / respPrice;
+          if (scaleRatio < 0.2 || scaleRatio > 5) {
+            failFeedStatus('⚠ Feed ' + reqSymbol + ' mengembalikan candle skala lain (' + formatPrice(lastBar.close, reqSymbol) + ' vs harga ' + formatPrice(respPrice, reqSymbol) + '). Data itu tidak dipakai. Coba lagi atau pilih TF lain.');
+            return;
+          }
+        }
         if (!isPriceCompatibleWithSymbol(lastBar.close, reqSymbol)) {
           failFeedStatus('⚠ Feed ' + reqSymbol + ' mengembalikan harga skala lain. Data itu tidak dipakai. Coba lagi atau pilih TF lain.');
           return;
