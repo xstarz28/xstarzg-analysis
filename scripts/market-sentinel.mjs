@@ -1663,7 +1663,12 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
   // 2e. Cek eksekusi Stop Loss atau BE+ Exit
   // HANYA dianggap BE_SAVED jika trader MEMANG TELAH DIBERI TAHU untuk memasang SL+ sebelumnya!
   const wasAlertedSlPlus = !!(activeLock.notifiedSlPlus || activeLock.slPlusAlerted);
-  const effectiveSl = (wasAlertedSlPlus && activeLock.slPlus) ? Number(activeLock.slPlus) : sl;
+  /* Level 0-Risk tidak pernah lebih buruk dari harga entry. Lock lama bisa
+     menyimpan SL+ di bawah entry untuk SELL — itu bukan stop yang sah dan
+     membuat posisi yang belum bergerak dianggap sudah tersentuh. */
+  const effectiveSl = (wasAlertedSlPlus && activeLock.slPlus)
+    ? Math.max(Number(activeLock.slPlus), Number(entry))
+    : sl;
   const sameBarAsSlPlus = wasAlertedSlPlus && activeLock.slPlusBarTime === lastBar.time;
   const sameBarAsFill = activeLock.fillBarTime && activeLock.fillBarTime === lastBar.time;
 
@@ -1805,7 +1810,8 @@ export function replayFilledLockOutcome(lock, candles) {
   const tp1 = Number(lock.tp1);
   if (!Number.isFinite(entry) || !Number.isFinite(sl) || !Number.isFinite(tp1)) return null;
   const effectiveSl = (Number.isFinite(Number(lock.slPlus)) && (lock.notifiedSlPlus || lock.bePlusActive || lock.slPlusAlerted))
-    ? Number(lock.slPlus) : sl;
+    ? Math.max(Number(lock.slPlus), Number(lock.entry))
+    : sl;
   const startTime = Number(lock.fillBarTime || lock.anchorClosedTime || lock.created || 0);
   const bars = (Array.isArray(candles) ? candles : [])
     .filter(c => c && Number.isFinite(Number(c.time)) && c.time >= startTime)

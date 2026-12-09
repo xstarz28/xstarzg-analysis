@@ -497,12 +497,17 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
     gating: { winRate: 75 }, backtest: { winRate: 75 }
   };
   const lockScalp = SE.createSignalLock(scalpAnalysis, 'ETH/USDT', 'trader', 'futures');
-  chk('lock Scalp membawa slPlus & brain SCALP', !!lockScalp && lockScalp.brain === 'SCALP' && lockScalp.slPlus > 2000);
+  // SL+ = break-even (entry), bukan entry + buffer: itu level stop yang sah di broker.
+  chk('lock Scalp membawa slPlus break-even & brain SCALP', !!lockScalp && lockScalp.brain === 'SCALP' && lockScalp.slPlus >= 2000);
 
-  // Scalp: naik 35% jarak target (target 40 -> 35% = 14 -> price 2014) -> pemicu bePlusActive
-  const cUp = [{ time: 1300, open: 2002, high: 2016, low: 2001, close: 2015, volume: 100 }];
+  // Aturan pemilik: SL+ hanya setelah harga menempuh 50% jarak ke TP1.
+  // Target 40 poin -> 50% = 20 -> harga 2020. Di 2014 (35%) BELUM boleh.
+  const cEarly = [{ time: 1300, open: 2002, high: 2016, low: 2001, close: 2015, volume: 100 }];
+  const vEarly = SE.validateSignalLock(lockScalp, cEarly, null);
+  chk('scalp 35% target -> bePlusActive tetap FALSE (belum 50%)', vEarly.status === 'ACTIVE' && vEarly.bePlusActive === false);
+  const cUp = [{ time: 1300, open: 2002, high: 2024, low: 2001, close: 2022, volume: 100 }];
   const vScalp = SE.validateSignalLock(lockScalp, cUp, null);
-  chk('scalp mencapai 30%+ target -> bePlusActive TRUE (saran 0-risk)', vScalp.status === 'ACTIVE' && vScalp.bePlusActive === true && vScalp.slPlus > 2000);
+  chk('scalp mencapai 50%+ target -> bePlusActive TRUE (saran 0-risk)', vScalp.status === 'ACTIVE' && vScalp.bePlusActive === true && vScalp.slPlus >= 2000);
 
   // Jika setelah bePlusActive harga berbalik dan kena SL lama -> ditandai beProtected
   const cDrop = [{ time: 1400, open: 2010, high: 2012, low: 1975, close: 1978, volume: 100 }];

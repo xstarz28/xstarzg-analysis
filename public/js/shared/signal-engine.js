@@ -2004,7 +2004,9 @@ export function createSignalLock(a, symbol, mode, subMode) {
   const brain = tfSec <= 900 ? 'SCALP' : 'SNIPER';
   const risk = Math.max(Math.abs(entry - sl), 1e-12);
   const beBuffer = Math.max(risk * 0.08, entry * 0.0003); // buffer tipis di atas entry (menutup fee spread)
-  const slPlus = a.direction === 'LONG' ? entry + beBuffer : entry - beBuffer;
+  /* SL+ = break-even (entry) untuk kedua arah. Level entry ± buffer di bawah
+     harga untuk posisi SELL bukan stop loss yang sah di broker. */
+  const slPlus = entry;
 
   const lastP = Number(a.lastPrice || a.anchorClosedClose || entry);
   const isExplicitLimit = a.entryType === 'LIMIT' || (a.atr ? Math.abs(entry - lastP) > 0.05 * a.atr : Math.abs(entry - lastP) > 1e-6);
@@ -2096,7 +2098,8 @@ export function validateSignalLock(lock, closedCandles, fresh) {
     // Batas pemicu saran SL+ (0-Risk):
     // SCALP (M1-M15): 30% jarak ke TP1
     // SNIPER (M30+): bernapas hingga 38% jarak ke TP1
-    const beTriggerRatio = brain === 'SCALP' ? 0.30 : 0.38;
+    /* Aturan pemilik: SL+ hanya setelah harga menempuh 50% jarak ke TP1. */
+    const beTriggerRatio = 0.5;
 
     let newBars = 0;
     let maxFavorableDist = 0;

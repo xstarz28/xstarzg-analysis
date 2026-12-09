@@ -652,9 +652,10 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     const entry = Number(createdLock.entry);
     const tp1 = Number(createdLock.tp1);
     const lastClosed = candles[candles.length - 1];
-    const rallyPrice = entry + (tp1 - entry) * 0.45;
+    // Aturan pemilik: SL+ baru aktif setelah harga menempuh 50% jarak ke TP1.
+    const rallyPrice = entry + (tp1 - entry) * 0.65;
     const nextCandles = candles.concat([
-      // Closed bar 1: pullback mengisi entry limit lalu naik melampaui ambang BE+ (30% ke TP1)
+      // Closed bar 1: pullback mengisi entry limit lalu naik melampaui ambang BE+ (65% ke TP1)
       { time: lastClosed.time + 300, open: lastClosed.close, high: rallyPrice, low: entry - 0.05, close: rallyPrice, volume: 3500 },
       // Forming bar saat ini (akan di-trim oleh trimClosedCandles)
       { time: lastClosed.time + 600, open: rallyPrice, high: rallyPrice + 0.1, low: rallyPrice - 0.1, close: rallyPrice, volume: 1200 }
@@ -666,7 +667,7 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     const updatedLock = rt.getSignalLock('SOL/USDT', 'M5');
     assert.ok(updatedLock);
     assert.equal(updatedLock.filled, true, 'Order harus terisi setelah candle baru menjemput entry');
-    assert.equal(updatedLock.bePlusActive, true, 'SL+ (BE+) harus aktif setelah harga melaju >=30% menuju TP1');
+    assert.equal(updatedLock.bePlusActive, true, 'SL+ (BE+) harus aktif setelah harga melaju >=50% menuju TP1');
     assert.ok(updatedLock.analysis && updatedLock.analysis.manualSelection === true, 'Snapshot analysis tetap utuh saat update lock');
     assert.equal(rt.cloudCalls.length, 2, 'Pembuatan awal + update fill/SL+ keduanya tersinkron ke cloud');
     assert.equal(rt.cloudCalls[1].status, 200);

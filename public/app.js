@@ -3532,7 +3532,12 @@ function renderScalpPlan(a, L, isEst) {
   var has = !isEst && entry > 0 && risk > 0;
   var dir = a.direction === 'LONG' ? 'BUY' : a.direction === 'SHORT' ? 'SELL' : '—';
   var fmt = function (v) { return has && num(v) > 0 ? formatPrice(num(v), a.symbol) : '--'; };
-  var slPlus = has ? (a.direction === 'SHORT' ? entry - risk * 0.3 : entry + risk * 0.3) : 0;
+  /* SL+ = harga break-even (entry), bukan entry ± 30% risiko.
+     Untuk posisi SELL, level di BAWAH entry bukan stop loss yang sah — broker
+     menolaknya, dan mesin keluar mengecek `price >= slPlus` sehingga posisi
+     langsung dianggap "terselamatkan" padahal harga belum bergerak. Break-even
+     selalu sah di kedua arah: posisi hanya tertutup bila harga kembali ke entry. */
+  var slPlus = has ? entry : 0;
   setTxt('scalpPlanTitle', '⚡ SCALPING ' + tf + (dir !== '—' ? ' · ' + dir : ''));
   setTxt('scalpHoldChip', '⏱ ≤ ' + scalpMaxHoldMinutes(tf) + 'm');
   grid.appendChild(scalpCell('Entry', fmt(entry), '#7dd3fc'));
@@ -4147,9 +4152,16 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
   var risk = Math.max(Math.abs(entry - sl), 1e-12);
   var targetDist = Math.max(Math.abs(tp1 - entry), 1e-12);
   var brain = lock.brain || (['M1', 'M5', 'M15'].indexOf(tf) > -1 ? 'SCALP' : 'SNIPER');
-  var beTriggerRatio = brain === 'SCALP' ? 0.35 : 0.40;
+  /* SL+ baru disarankan setelah harga menempuh 50% jarak menuju TP1.
+     Sebelum itu harga masih bisa bolak-balik di sekitar entry (chop), dan
+     menggeser SL ke BE terlalu dini hanya memicu pesan palsu + stop lebih cepat. */
+  var beTriggerRatio = 0.5;
 
   var effectiveSl = (lock.bePlusActive && num(lock.slPlus) > 0) ? num(lock.slPlus) : sl;
+  /* Lock lama menyimpan SL+ di bawah entry untuk SELL. Level itu bukan stop yang
+     sah di broker dan membuat harga yang belum bergerak dianggap sudah tersentuh.
+     Mulai sekarang level 0-Risk tidak pernah lebih buruk dari harga entry. */
+  if (lock.bePlusActive) effectiveSl = Math.max(Number(effectiveSl) || entry, entry);
   var isPostFillBar = lock.fillBarTime && currentBarTime > lock.fillBarTime;
   var tpHit = isLong ? (price >= tp1 || (isPostFillBar && high >= tp1)) : (price <= tp1 || (isPostFillBar && low <= tp1));
   var slHit = isLong ? (price <= effectiveSl || (isPostFillBar && low <= effectiveSl)) : (price >= effectiveSl || (isPostFillBar && high >= effectiveSl));
@@ -4187,7 +4199,10 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
   // HANYA boleh dihitung dari harga LIVE saat ini setelah order terisi,
   // BUKAN dari high lampau candle sebelum order terjemput!
   var favDist = isLong ? (price - entry) : (entry - price);
-  if (!lock.bePlusActive && favDist >= beTriggerRatio * targetDist) {
+  /* Skala harga harus cocok dengan simbol. Feed berskala lain (pair hasil
+     pencarian bursa) tidak boleh memicu alarm 0-Risk. */
+  var livePriceOk = num(price) > 0 && (typeof isPriceCompatibleWithSymbol !== 'function' || isPriceCompatibleWithSymbol(price, symbol));
+  if (livePriceOk && !lock.bePlusActive && targetDist > 0 && favDist >= beTriggerRatio * targetDist) {
     lock.bePlusActive = true;
     lock.notifiedSlPlus = true;
     lock.slPlusAlerted = true;
@@ -8267,23 +8282,15 @@ function notifySlPlusTriggered(symbol, tf, lock) {
       'Asset: <b>' + symbol + '</b> (' + (tf || 'M5') + ')\n' +
       'Direction: <b>' + (isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT') + '</b>\n' +
       'Initial Entry: <b>' + entryTxt + '</b>\n' +
-      (isLong ?
-        ('Move Stop Loss to: <b>' + (slPriceFormatted || 'BE+') + ' (0-Risk BE+)</b>\n<i>(Placed ABOVE entry price ' + entryTxt + ' to lock in profit / risk-free trade)</i>\n\n' +
-         '⚠️ <i>Price reached the 0-Risk safety threshold! Open your exchange/broker now and adjust your Stop Loss up to ' + (slPriceFormatted || 'BE+') + ' to protect 100% of your capital!</i>') :
-        ('Move Stop Loss to: <b>' + (slPriceFormatted || 'BE+') + ' (0-Risk BE+)</b>\n<i>(Placed BELOW entry price ' + entryTxt + ' to lock in profit / risk-free trade)</i>\n\n' +
-         '⚠️ <i>Price reached the 0-Risk safety threshold! Open your exchange/broker now and adjust your Stop Loss down to ' + (slPriceFormatted || 'BE+') + ' to protect 100% of your capital!</i>')
-      )
+      ('Move Stop Loss to break-even: <b>' + (slPriceFormatted || 'BE+') + '</b>\n<i>(Exactly at the entry price. Price has already travelled 50% of the way to TP1.)</i>\n\n' +
+       '⚠️ <i>Open your exchange/broker now and set the Stop Loss to ' + (slPriceFormatted || 'BE+') + ' so the trade can no longer lose money.</i>')
     ) : (
       '🛡️ <b>[XSTARZG 24/7 CLOUD — SL+ TERPICU — 0-RISK ALERT]</b>\n\n' +
       'Aset: <b>' + symbol + '</b> (' + (tf || 'M5') + ')\n' +
       'Arah: <b>' + (isLong ? '🟢 BUY / LONG' : '🔴 SELL / SHORT') + '</b>\n' +
       'Entry Awal: <b>' + entryTxt + '</b>\n' +
-      (isLong ?
-        ('Target Geser SL: <b>' + (slPriceFormatted || 'BE+') + ' (0-Risk BE+)</b>\n<i>(Pasang DI ATAS harga entry ' + entryTxt + ' untuk mengunci profit / posisi bebas risiko)</i>\n\n' +
-         '⚠️ <i>Harga telah mencapai zona aman 0-Risk! Buka exchange/broker Anda sekarang dan naikkan Stop Loss ke ' + (slPriceFormatted || 'BE+') + ' agar modal terlindungi 100%!</i>') :
-        ('Target Geser SL: <b>' + (slPriceFormatted || 'BE+') + ' (0-Risk BE+)</b>\n<i>(Pasang DI BAWAH harga entry ' + entryTxt + ' untuk mengunci profit / posisi bebas risiko)</i>\n\n' +
-         '⚠️ <i>Harga telah mencapai zona aman 0-Risk! Buka exchange/broker Anda sekarang dan turunkan Stop Loss ke ' + (slPriceFormatted || 'BE+') + ' agar modal terlindungi 100%!</i>')
-      )
+      ('Geser Stop Loss ke break-even: <b>' + (slPriceFormatted || 'BE+') + '</b>\n<i>(Tepat di harga entry. Harga sudah menempuh 50% jarak menuju TP1.)</i>\n\n' +
+       '⚠️ <i>Buka exchange/broker Anda sekarang dan pasang Stop Loss di ' + (slPriceFormatted || 'BE+') + ' supaya posisi ini tidak bisa rugi lagi.</i>')
     );
     try { sendTelegramAlert(tgSlPlusMsg); } catch (e) {}
   }
