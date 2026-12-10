@@ -43,7 +43,7 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     // menang atas '/app.js?v=baru', sehingga perangkat menjalankan bundle lama.
     assert.ok(!/STATIC_ASSETS = \[[\s\S]*?'\/app\.js'/.test(swJs), 'STATIC_ASSETS tidak boleh mem-precache app.js tanpa versi');
     assert.ok(swJs.includes('if (isCode) {'), 'JS/CSS memakai jalur network-first');
-    assert.ok(swJs.includes('xstarzg-pwa-v2027.117'), 'sw.js memiliki versi cache segar v2027.105');
+    assert.ok(swJs.includes('xstarzg-pwa-v2027.118'), 'sw.js memiliki versi cache segar v2027.105');
   });
 
   await t.test('6. app.js controllerchange mencegah refresh loop pada kunjungan pertama', () => {

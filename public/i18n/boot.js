@@ -11,7 +11,7 @@ import {
   getLanguage,
   t,
   applyTranslationsToDOM
-} from './index.js?v=2027.116';
+} from './index.js?v=2027.118';
 
 function fillLangSelects() {
   document.querySelectorAll('select[data-lang-select]').forEach(function (sel) {

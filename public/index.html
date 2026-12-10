@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="asset-version" content="8fea067094" />
-  <script src="/js/version-guard.js?v=2027.104"></script>
+  <script src="/js/version-guard.js?v=2027.118"></script>
   <link rel="stylesheet" href="/styles.css?v=8fea067094" />
   <!-- SEO & Search Engine Discovery -->
   <meta name="description" content="XStarZG Analysis — Terminal Analisis Kuantitatif, Smart Money Concepts (SMC) & Valuasi Multi-Aset Real-Time (Crypto, Forex, Emas XAU/USD, Komoditas & Saham IDX). Presisi institusional dengan manajemen risiko otomatis." />
@@ -236,7 +236,7 @@
               Instagram: @xstarzganalysis
             </a>
           </div>
-          <p id="lblIgBannerDesc" style="margin:4px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;">
+          <p id="lblIgBannerDesc" style="margin:4px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;" data-i18n="ui.igFollowNote">
             Follow akun resmi <strong>@xstarzganalysis</strong> untuk berdiskusi, memberikan komentar di postingan kami, serta kirimkan <strong>Direct Message (DM Chat)</strong> pesan pribadi untuk masukan, saran fitur, atau kritik langsung kepada tim pengembang.
           </p>
         </div>
@@ -535,7 +535,7 @@
               <button type="button" id="paAddBtn" class="btn-secondary-outline" style="padding:6px 10px;font-size:11.5px;border-color:rgba(251,191,36,0.5);color:#fbbf24;white-space:nowrap;">Pasang</button>
             </div>
             <div id="paList" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;"></div>
-            <div id="paHint" style="margin-top:6px;font-size:10px;line-height:1.4;color:#94a3b8;">Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.</div>
+            <div id="paHint" style="margin-top:6px;font-size:10px;line-height:1.4;color:#94a3b8;" data-i18n="ui.paHint">Berbunyi saat harga melintasi level ini (naik atau turun) selama terminal terbuka — alat tunggu, bukan perintah order.</div>
           </div>
           <!-- INSTITUTIONAL CONFLUENCE MATRIX (Pro Terminal Style) -->
           <div id="confluenceMatrixBox" style="margin-bottom:10px;padding:8px 10px;background:rgba(15,23,42,0.65);border:1px solid var(--border-subtle);border-radius:10px;">
@@ -1072,7 +1072,7 @@
         <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:5px;font-weight:600;" data-i18n="ui.payTxLbl">Transaction Hash (TxHash BSC BEP-20)</label>
         <input type="text" id="inpTxHash" class="ctrl-input" placeholder="0x..." style="width:100%;padding:10px 12px;font-family:monospace;" />
       </div>
-      <p style="font-size:11.5px;color:#94a3b8;line-height:1.6;margin:0 0 10px;">
+      <p style="font-size:11.5px;color:#94a3b8;line-height:1.6;margin:0 0 10px;" data-i18n="ui.payConsent">
         Dengan membayar, kamu menyetujui <a href="/legal/#terms" style="color:#7dd3fc;">Syarat Layanan</a>,
         <a href="/legal/#refund" style="color:#7dd3fc;">Kebijakan Pengembalian Dana</a> (3 hari sejak pembayaran terverifikasi),
         dan <a href="/legal/#risk" style="color:#7dd3fc;">Pernyataan Risiko</a>. Trading dapat menghabiskan seluruh modalmu.
@@ -1155,8 +1155,8 @@
               💾 Save
             </button>
           </div>
-          <input type="password" id="inpTgWebhookSecret" class="ctrl-input" autocomplete="new-password" placeholder="Webhook secret — 8-256 karakter: huruf, angka, _ atau - (opsional)" style="width:100%;margin-bottom:6px;font-size:11.5px;padding:7px 10px;" />
-          <div style="font-size:10.5px;color:#94a3b8;margin-bottom:6px;line-height:1.45;">Webhook secret mengunci pintu masuk bot Telegram: hanya update dari Telegram yang membawa secret ini yang diproses. Isi sekali, simpan dengan tombol di atas; server mendaftarkan ulang webhook-nya otomatis.</div>
+          <input type="password" id="inpTgWebhookSecret" class="ctrl-input" autocomplete="new-password" data-i18n-ph="ui.tgWebhookSecretPh" placeholder="Webhook secret — 8-256 karakter: huruf, angka, _ atau - (opsional)" style="width:100%;margin-bottom:6px;font-size:11.5px;padding:7px 10px;" />
+          <div style="font-size:10.5px;color:#94a3b8;margin-bottom:6px;line-height:1.45;" data-i18n="ui.tgWebhookSecretNote">Webhook secret mengunci pintu masuk bot Telegram: hanya update dari Telegram yang membawa secret ini yang diproses. Isi sekali, simpan dengan tombol di atas; server mendaftarkan ulang webhook-nya otomatis.</div>
           <div id="msgTgOfficialBotStatus" style="font-size:11px;min-height:14px;"></div>
         </div>
 
@@ -1375,7 +1375,7 @@
   <!-- ================= PERINGATAN RISIKO PERMANEN (20 bahasa) ================= -->
   <div class="risk-disclaimer-bar" data-i18n="ui.eDisclaimer">⚠️ Bukan nasihat keuangan. Semua keputusan & hasil investasi/trading sepenuhnya tanggung jawabmu sendiri — jangan lupa money management (atur risiko per posisi & disiplin stop-loss).</div>
   <script defer src="/app.js?v=8fea067094"></script>
-  <script type="module" src="/i18n/boot.js?v=2027.116"></script>
+  <script type="module" src="/i18n/boot.js?v=2027.118"></script>
   <script type="module" src="/js/push-client.js?v=2027.104"></script>
 </body>
 </html>

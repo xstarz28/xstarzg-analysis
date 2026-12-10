@@ -22,6 +22,17 @@
       return v ? String(v) : '';
     } catch (e) { return ''; }
   }
+  /* Setelah versi cocok, penanda di URL dihapus dari address bar. Dulu penanda
+     ini tertinggal selamanya (?xsver=...), sehingga tampilan alamat jadi kotor
+     dan pengguna mengira harus menghapus riwayat. */
+  function stripMarker() {
+    try {
+      var u = new URL(window.location.href);
+      if (!u.searchParams.has(RELOAD_PARAM)) return;
+      u.searchParams.delete(RELOAD_PARAM);
+      window.history.replaceState(null, '', u.toString());
+    } catch (e) {}
+  }
   function reloadOnce(want) {
     try {
       var u = new URL(window.location.href);
@@ -36,11 +47,11 @@
     var want = meta && String(meta.getAttribute('content') || '').trim();
     if (!want || want === 'dev') return;
     /* Muat sebelumnya sudah mencoba versi ini -> berhenti, jangan muat ulang lagi. */
-    if (urlMarker() === want) return;
+    if (urlMarker() === want) { stripMarker(); return; }
     var KEY = 'xstarzg_asset_version';
     var have = null;
     try { have = localStorage.getItem(KEY); } catch (e) { have = null; }
-    if (have === want) return;
+    if (have === want) { stripMarker(); return; }
     /* Perangkat yang belum pernah menyimpan versi juga dibersihkan sekali: bisa
        jadi ia masih memegang service worker/bundle dari build sebelum penjaga ini
        ada (persis kasus "sudah di-deploy tapi HP masih versi lama"). */

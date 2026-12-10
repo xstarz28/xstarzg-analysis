@@ -1,4 +1,4 @@
-import { formatNumber } from '../i18n/index.js?v=2027.116';
+import { formatNumber } from '../i18n/index.js?v=2027.118';
 export class PositionCalculator {
   constructor() {
     this.marketPrice = 0;
