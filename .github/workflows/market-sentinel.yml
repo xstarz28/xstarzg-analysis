@@ -156,3 +156,36 @@ jobs:
           else
             node scripts/market-sentinel.mjs
           fi
+
+  news:
+    name: Pengingat News (selalu jalan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore Sentinel Cache
+        uses: actions/cache@v4
+        with:
+          path: .sentinel-cache.json
+          key: news-alert-cache-${{ github.run_id }}
+          restore-keys: |
+            news-alert-cache-
+            sentinel-cache-
+            live-monitor-cache-
+      - name: Install Web Push sender
+        run: npm install --no-save --no-fund web-push@3.6.7
+      - name: Kirim pengingat news
+        env:
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN || secrets.BOT_TOKEN }}
+          SENTINEL_SECRET: ${{ secrets.SENTINEL_SECRET }}
+          XSTARZG_API_HOST: 'https://xstarzganalysis.pages.dev'
+        run: node scripts/news-alert.mjs
