@@ -577,6 +577,19 @@ function scanCryptoOnce() {
   const targets = crypto.concat(extraSyms.map(sym => ({
     symbol: sym, name: sym, assetClass: 'CRYPTO', binanceSymbol: sym.replace('/', ''), extra: true
   })));
+  /* Baris yang sedang memegang level READY (latch) dipindai ulang tiap siklus
+     supaya skor H1-nya tidak basi dan keputusannya tetap sinkron dengan terminal. */
+  try {
+    const latchedSyms = Array.from(state.m5Latch ? state.m5Latch.keys() : []);
+    const already = new Set(targets.map(t => String(t.symbol).toUpperCase()));
+    latchedSyms.forEach(sym => {
+      const row = (state.cexRows && state.cexRows.get(sym)) || (state.cexExtraRows && state.cexExtraRows.get(sym));
+      if (row && !already.has(String(row.symbol).toUpperCase())) {
+        targets.push({ symbol: row.symbol, name: row.name || row.symbol, assetClass: 'CRYPTO', binanceSymbol: row.binanceSymbol || String(row.symbol).replace('/', ''), extra: true });
+        already.add(String(row.symbol).toUpperCase());
+      }
+    });
+  } catch (e) {}
   const scanAt = Date.now();
   return mapLimit(targets, CFG.cexConcurrency, inst => {
     // D1 native supaya tier makro (1D-4H) benar-benar terbaca, bukan hasil
@@ -804,7 +817,21 @@ function enrichTriggers(rows) {
     scalpPool = rows.filter(r => !r.pass)
       .sort((a, b) => (Number(b.quality) || 0) - (Number(a.quality) || 0)).slice(0, 10);
   }
-  const candidates = passRows.concat(scalpPool);
+  /* Baris yang sedang memegang level READY (latch) HARUS ikut diperiksa M5
+     supaya level lama langsung gugur bila pasar sudah berubah — tanpa ini
+     latch lama tetap tayang (scaler) dan tidak sinkron dengan terminal. */
+  const latchedPool = rows.filter(r => state.m5Latch && state.m5Latch.has(String(r.symbol).toUpperCase()));
+  const candidateSet = new Set();
+  const candidates = [];
+  const pushCandidate = (r) => {
+    const k = String(r && r.symbol ? r.symbol : '').toUpperCase();
+    if (!k || candidateSet.has(k)) return;
+    candidateSet.add(k);
+    candidates.push(r);
+  };
+  passRows.forEach(pushCandidate);
+  scalpPool.forEach(pushCandidate);
+  latchedPool.forEach(pushCandidate);
   return mapLimit(candidates, 4, row => {
     const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
     return binanceKlines(bs, '5m', 300)
