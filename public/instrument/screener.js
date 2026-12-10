@@ -884,16 +884,21 @@ function enrichTradFiTriggers(rows) {
   const nowTs = Date.now();
   if (state.tradfiM5At && nowTs - state.tradfiM5At < 60000) return Promise.resolve();
   state.tradfiM5At = nowTs;
-  return mapLimit(list, 2, row => fetch('/api/market/ohlcv?symbol=' + encodeURIComponent(row.symbol) + '&tfs=H1,M5&limit=300', { cache: 'no-store' })
+  return mapLimit(list, 2, row => fetch('/api/market/ohlcv?symbol=' + encodeURIComponent(row.symbol) + '&tfs=D1,H4,H1,M5&limit=300', { cache: 'no-store' })
     .then(res => (res.ok ? res.json() : null))
     .then(j => {
       if (!j || !j.ok || !j.series) return;
       const m5 = j.series.M5 && j.series.M5.candles;
+      const d1 = j.series.D1 && j.series.D1.candles;
+      const h4 = j.series.H4 && j.series.H4.candles;
       const h1 = j.series.H1 && j.series.H1.candles;
       if (!Array.isArray(m5) || m5.length < 60) return;
       row.h1Candles = Array.isArray(h1) ? h1 : null;
-      const stack = (Array.isArray(h1) && h1.length >= 40) ? { H1: h1 } : null;
-      applyM5Trigger(row, m5, stack);
+      const stack = {};
+      if (Array.isArray(d1) && d1.length >= 40) stack.D1 = d1;
+      if (Array.isArray(h4) && h4.length >= 40) stack.H4 = h4;
+      if (Array.isArray(h1) && h1.length >= 40) stack.H1 = h1;
+      applyM5Trigger(row, m5, Object.keys(stack).length ? stack : null);
     })
     .catch(() => {}));
 }
