@@ -11745,6 +11745,65 @@ if (document.readyState === 'loading') {
         } else {
           window.addEventListener('load', registerSW);
         }
+        /* v2027.110: perangkat memperbarui dirinya SENDIRI.
+           Dulu satu-satunya jalan mendapat build baru adalah menghapus cache atau
+           memasang ulang APK, karena HTML/bundle lama bisa terus disajikan cache.
+           Sekarang halaman menanyakan /version.json (selalu dari jaringan). Bila
+           token berbeda, cache + service worker lama dilepas lalu halaman dimuat
+           ulang sekali. Pengguna tidak perlu menyentuh apa pun. */
+        var updateCheckBusy = false;
+        function checkAppUpdate() {
+          if (updateCheckBusy) return;
+          updateCheckBusy = true;
+          var meta = document.querySelector('meta[name="asset-version"]');
+          var mine = meta ? String(meta.getAttribute('content') || '') : '';
+          if (!mine || mine === 'dev') { updateCheckBusy = false; return; }
+          fetch('/version.json?ts=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (info) {
+              var want = info && info.asset ? String(info.asset) : '';
+              updateCheckBusy = false;
+              if (!want || want === mine) return;
+              var key = 'xstarzg_autoupdate_' + want;
+              try {
+                var last = Number(sessionStorage.getItem(key) || 0);
+                if (last && Date.now() - last < 180000) return;
+                sessionStorage.setItem(key, String(Date.now()));
+              } catch (e) {}
+              var jobs = [];
+              try {
+                if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+                  jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    return Promise.all(regs.map(function (r) { try { return r.unregister(); } catch (e) { return null; } }));
+                  }).catch(function () {}));
+                }
+              } catch (e) {}
+              try {
+                if (window.caches && caches.keys) {
+                  jobs.push(caches.keys().then(function (keys) {
+                    return Promise.all(keys.map(function (k) { try { return caches.delete(k); } catch (e) { return null; } }));
+                  }).catch(function () {}));
+                }
+              } catch (e) {}
+              Promise.all(jobs).then(function () {
+                try {
+                  var u = new URL(window.location.href);
+                  u.searchParams.set('xsver', want);
+                  window.location.replace(u.toString());
+                } catch (e) { try { window.location.reload(); } catch (e2) {} }
+              });
+            }, function () { updateCheckBusy = false; });
+        }
+        checkAppUpdate();
+        setInterval(function () {
+          try { if (document.hidden) return; } catch (e) {}
+          checkAppUpdate();
+        }, 600000);
+        try {
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) checkAppUpdate();
+          });
+        } catch (e) {}
         var isInitialController = !!navigator.serviceWorker.controller;
         var swPageStartTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
         var refreshing = false;

@@ -29,6 +29,15 @@ html = html.replace(/(\/styles\.css\?v=)[\w.-]+/g, `$1${version}`);
 // melepas service worker & cache-nya sekali, lalu memuat ulang.
 html = html.replace(/(<meta name="asset-version" content=")[^"]*(")/g, `$1${version}$2`);
 
+/* Berkas versi yang SELALU dibaca dari jaringan (tidak lewat service worker).
+   Halaman yang masih memegang bundle lama membandingkan token di sini dengan
+   token di HTML-nya, lalu memuat ulang sendiri — tanpa pengguna menghapus
+   cache atau memasang ulang APK. */
+fs.writeFileSync(
+  path.join(root, 'public/version.json'),
+  JSON.stringify({ asset: version, built: new Date().toISOString() }, null, 2) + '\n'
+);
+
 if (html !== before) {
   fs.writeFileSync(indexPath, html);
   console.log(`[stamp] versi aset diperbarui → ${version}`);

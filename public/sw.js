@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.108';
+const CACHE_NAME = 'xstarzg-pwa-v2027.110';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -119,6 +119,12 @@ self.addEventListener('fetch', (event) => {
 
   // Biarkan panggilan API market / auth selalu lewat jaringan (realtime)
   if (url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Berkas versi harus SELALU dari jaringan. Kalau ikut ter-cache, perangkat
+  // tidak pernah tahu ada build baru dan terus menjalankan bundle lama.
+  if (url.pathname === '/version.json') {
     return;
   }
 
