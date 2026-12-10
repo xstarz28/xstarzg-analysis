@@ -38,7 +38,7 @@ chk('index.html memakai versi aset ber-hash (styles)', /styles\.css\?v=[a-z0-9]{
 chk('index.html memuat app.js ber-versi secara defer', /<script defer src="\/app\.js\?v=[a-z0-9]{6,}">/i.test(html));
 chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('index.html memakai versi cache i18n boot module', /<script type="module" src="\/i18n\/boot\.js\?v=2027\.\d+">/.test(html));
-chk('engine-boot import shared v=2027.108 (2x)', /quant-core\.js\?v=2027\.\d+/.test(boot) && /signal-engine\.js\?v=2027\.114/.test(boot));
+chk('engine-boot import shared v=2027.108 (2x)', /quant-core\.js\?v=2027\.\d+/.test(boot) && /signal-engine\.js\?v=2027\.117/.test(boot));
 chk('i18n index import locale memakai versi cache yang naik', /locales\/\$\{currentLang\}\.js\?v=2027\.\d+/.test(i18nIndex) && !/locales\/\$\{currentLang\}\.js\?v=2027\.104/.test(i18nIndex));
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
 chk('label TP tidak mencetak R statis (1.5R/2.5R/4.0R)', !/lblTP1[^\n]*1\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP2[^\n]*2\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP3[^\n]*4\.0R/.test(html + R('../public/i18n/locales/en.js')));
@@ -61,7 +61,7 @@ chk('input kalkulator hanya memicu updateRiskSizing', calcInputBindings.includes
 chk('kalkulator menolak menghitung saat tidak ada sinyal terkunci', app.includes("valCalcLotSize', '--'"));
 
 
-chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.116') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.117') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('pemindaian Best TF otomatis dinonaktifkan', /function scheduleBestTfScan\(\) \{\s*return;/.test(app));
 chk('cache candle radar memakai URL stabil tanpa timestamp unik', !/api\/market\/analyze\?symbol=' \+ encodeURIComponent\(symbol\) \+ '&tf=' \+ encodeURIComponent\(tf \|\| 'H1'\) \+ '&_t='/.test(app));
 chk('expanded crypto catalog hanya dimuat saat kategori CRYPTO dipilih', app.includes("if (catSel.value === 'CRYPTO')") && app.includes('lazyLoadCryptoPairs()'));

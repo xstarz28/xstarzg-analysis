@@ -1945,6 +1945,10 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     signalEligible: eligible,
     scalpEligible,
     brain,
+    /* Skor mentah 0-100 sebelum ditahan agar tidak melabeli tanpa sinyal.
+       Screener memakainya untuk melihat seberapa dekat sebuah instrumen ke
+       gerbang; angka yang dibagikan ke pengguna tetap confluenceScore. */
+    rawQualityScore: Math.round(Math.max(0, Math.min(100, qualityScore))),
     /* Profil yang benar-benar dipakai: bobot ember + daftar pilar aktif.
        Dashboard membaca ini, jadi judul dan isi pilar tidak bisa lagi
        berbeda dari mesin. */

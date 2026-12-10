@@ -597,6 +597,7 @@ function scanCryptoOnce() {
       price: a.lastPrice,
       changePct: a.changePct,
       score: a.confluenceScore,
+      quality: Number(a.rawQualityScore) || Number(a.confluenceScore) || 0,
       tier: tierOf(a.confluenceScore, a.signalTier),
       eligible: a.signalEligible === true,
       direction: a.direction,
@@ -746,6 +747,7 @@ function applyM5Trigger(row, candles, stack) {
         direction: m5.direction,
         eligible: m5.signalEligible === true,
         levels: latch ? latch.levels : levelsNow,
+        quality: m5.rawQualityScore != null ? Number(m5.rawQualityScore) : m5.confluenceScore,
         readyNow,
         readySince,
         stableMs,
@@ -768,7 +770,7 @@ function enrichTriggers(rows) {
     /* Ambil 10 skor tertinggi tanpa ambang: papan scalping harus tetap terisi
        walaupun sniper H1 sedang menahan semua instrumen. */
     scalpPool = rows.filter(r => !r.pass)
-      .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0)).slice(0, 10);
+      .sort((a, b) => (Number(b.quality) || 0) - (Number(a.quality) || 0)).slice(0, 10);
   }
   const candidates = passRows.concat(scalpPool);
   return mapLimit(candidates, 4, row => {
@@ -1411,6 +1413,10 @@ function renderGatePanel(all) {
       const tdScore = document.createElement('td');
       tdScore.className = 'num ' + (isFinite(row.score) && row.score >= CFG.minScore ? 'up' : 'down');
       tdScore.textContent = isFinite(row.score) ? String(row.score) : '—';
+      if (isFinite(row.quality) && row.quality !== row.score) {
+        tdScore.textContent += ' (' + Math.round(row.quality) + ')';
+        tdScore.title = 'angka dalam kurung = skor mentah sebelum ditahan gerbang';
+      }
       const tdCond = document.createElement('td');
       tdCond.innerHTML = (row.eligible === true ? '<span class="up">✓</span> ' : '<span class="down">✗</span> ') + 'engine · ' +
         (row.vetoes && row.vetoes.length ? '<span class="down">✗</span> ' : '<span class="up">✓</span> ') + tx('tanpa veto', 'no veto') + ' · ' +
@@ -2107,6 +2113,7 @@ function scanTeaserOnce() {
         name: inst.name,
         direction: bias === 'LONG' || bias === 'SHORT' ? bias : tx('NETRAL', 'NEUTRAL'),
         score: a.confluenceScore,
+        quality: Number(a.rawQualityScore) || Number(a.confluenceScore) || 0,
         tier: tierOf(a.confluenceScore, a.signalTier),
         entry: Number(lv.entry) || 0,
         sl: Number(lv.sl) || 0,
@@ -2148,18 +2155,22 @@ function scalpRows() {
     if (!r || !r.m5) return;
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
-    const score = Number(r.m5.score);
+    /* Skor mentah M5 dipakai di papan ini: skor publik sengaja ditahan di bawah
+       ambang saat belum layak, sehingga papan scalping akan selalu terlihat
+       lemah padahal arah dan tekanannya sudah jelas. */
+    const score = Number(r.m5.quality) || Number(r.m5.score);
     /* Tampilkan arah yang sudah ada walau skornya belum 60, supaya papan tidak
        kosong tanpa penjelasan; status WAIT/LEMAH membuat bedanya jelas. */
     if (!Number.isFinite(score) || score < 45) return;
     out.push({
       symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
+      quality: Number(r.m5.quality) || score,
       ready: !!(r.m5.ready), lv: r.m5.levels || {}
     });
   });
   push([...state.cexRows.values()], 'CRYPTO');
   push(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [], 'TRADFI');
-  return out.sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || b.score - a.score);
+  return out.sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || b.quality - a.quality);
 }
 function renderScalpBoard() {
   const body = el('rowsScalp');
