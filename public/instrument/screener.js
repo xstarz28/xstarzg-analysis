@@ -866,7 +866,20 @@ function refreshCexTriggers() {
    yang identik dengan crypto.
    Kuota dijaga: hanya 3 baris skor tertinggi, maksimal sekali per menit. */
 function enrichTradFiTriggers(rows) {
-  const list = (rows || []).filter(r => r && r.symbol).slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+  const base = (rows || []).filter(r => r && r.symbol);
+  /* Baris yang sedang memegang level READY (latch) HARUS ikut diperiksa M5
+     supaya level lama langsung gugur bila pasar sudah berubah. */
+  const latchedSyms = Array.from(state.m5Latch ? state.m5Latch.keys() : []);
+  const latchedRows = latchedSyms.map(sym => base.find(r => String(r.symbol).toUpperCase() === String(sym).toUpperCase()) || { symbol: sym, score: 0 });
+  const topRows = base.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+  const seen = new Set();
+  const list = [];
+  for (const r of topRows.concat(latchedRows)) {
+    const k = String(r.symbol).toUpperCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    list.push(r);
+  }
   if (!list.length) return Promise.resolve();
   const nowTs = Date.now();
   if (state.tradfiM5At && nowTs - state.tradfiM5At < 60000) return Promise.resolve();
