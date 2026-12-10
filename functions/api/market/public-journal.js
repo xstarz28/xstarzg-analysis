@@ -47,7 +47,21 @@ function round2(n) {
 function toTrade(row) {
   const issuedAt = num(row.issued_at);
   const closedAt = num(row.outcome_at);
+  /* Payload lock menyimpan snapshot keputusan mesin (tier, daftar gerbang,
+     bukti backtest). Ikut ditampilkan supaya setiap trade bisa diaudit: lolos
+     gerbang apa, atau ditahan karena apa. */
+  let gates = [];
+  if (typeof row.gates_json === 'string') {
+    try {
+      const parsed = JSON.parse(row.gates_json);
+      if (Array.isArray(parsed)) gates = parsed.filter(g => typeof g === 'string').slice(0, 12);
+    } catch (e) { gates = []; }
+  }
   return {
+    tier: row.tier || null,
+    gates,
+    evidenceWinRate: num(row.evidence_wr),
+    evidenceSample: num(row.evidence_n),
     symbol: row.symbol,
     tf: row.tf,
     direction: row.direction,
@@ -128,7 +142,11 @@ export async function onRequest({ request, env }) {
   try {
     const res = await env.DB.prepare(`
       SELECT symbol, tf, direction, entry, sl, tp1, tp2, tp3, score,
-             issued_at, filled, outcome_status, outcome_reason, outcome_at
+             issued_at, filled, outcome_status, outcome_reason, outcome_at,
+             json_extract(payload, '$.signalTier') AS tier,
+             json_extract(payload, '$.gates') AS gates_json,
+             json_extract(payload, '$.evidenceWinRate') AS evidence_wr,
+             json_extract(payload, '$.evidenceSample') AS evidence_n
       FROM cloud_signal_locks
       WHERE outcome_status IS NOT NULL AND outcome_at IS NOT NULL AND channel = 'sentinel'
       ORDER BY outcome_at DESC

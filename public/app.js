@@ -1596,6 +1596,13 @@ function buildManualJournalAnalysisSnapshot(a, symbol, tf, feedSource) {
     action: act,
     signalEligible: a.signalEligible === true,
     signalTier: a.signalTier || null,
+    /* Daftar gerbang yang dilewati/diblokir ikut disimpan. Tanpa ini, klaim
+       "lolos gerbang X" tidak bisa dibuktikan dari jurnal. */
+    gates: Array.isArray(a.gating && a.gating.active) ? a.gating.active.slice(0, 12)
+      : (Array.isArray(a.gateReasons) ? a.gateReasons.slice(0, 12) : []),
+    evidenceWinRate: a.gating && Number.isFinite(Number(a.gating.winRate)) ? Number(a.gating.winRate)
+      : (a.backtest && Number.isFinite(Number(a.backtest.winRate)) ? Number(a.backtest.winRate) : null),
+    evidenceSample: a.backtest && Number.isFinite(Number(a.backtest.sampleSize)) ? Number(a.backtest.sampleSize) : null,
     confluenceScore: sc,
     convictionScore: num(a.convictionScore, sc),
     htfLtfAligned: htfLtfAligned,
