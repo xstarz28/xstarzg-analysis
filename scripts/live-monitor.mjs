@@ -36,7 +36,8 @@ import {
   loadCandles,
   inferInstrument,
   WATCHLIST,
-  isAssetMarketOpen
+  isAssetMarketOpen,
+  alertUpcomingNews
 } from './market-sentinel.mjs';
 import { runFullAnalysis } from '../public/js/shared/signal-engine.js';
 
@@ -56,6 +57,7 @@ const LOCK_TICK_MS = envNumber('LIVE_LOCK_TICK_MS', 15000, 5000, 120000);
 const ALARM_TICK_MS = envNumber('LIVE_ALARM_TICK_MS', 15000, 5000, 120000);
 const SCAN_TICK_MS = envNumber('LIVE_SCAN_TICK_MS', 60000, 20000, 600000);
 const SCAN_SIZE = envNumber('LIVE_SCAN_SIZE', SCAN_BASKET.length, 1, SCAN_BASKET.length);
+const NEWS_TICK_MS = envNumber('LIVE_NEWS_TICK_MS', 300000, 60000, 600000);
 const CONCURRENCY = envNumber('LIVE_CONCURRENCY', 4, 1, 8);
 /* Batas umur proses. Dipakai saat pemantau dijalankan di GitHub Actions: satu
    job hanya boleh hidup beberapa jam, jadi proses berhenti sendiri SEBELUM
@@ -158,6 +160,16 @@ async function scanOnce() {
   await scanWatchlistSlice(cache, { size: SCAN_SIZE });
 }
 
+/* ---------- 4. Pengingat news (agar tetap jalan walau sentinel dilewati) ---------- */
+async function checkNews() {
+  try {
+    const n = await alertUpcomingNews(cache);
+    if (n) console.log('  [news] ' + n + ' pengingat news dikirim.');
+  } catch (e) {
+    console.log('  [news] gagal: ' + String((e && e.message) || e).slice(0, 120));
+  }
+}
+
 function schedule(name, everyMs, job) {
   const tick = async () => {
     if (running[name]) return;
@@ -182,6 +194,7 @@ if (!ONCE) {
   timers.push(schedule('lock', LOCK_TICK_MS, sweepLocks));
   timers.push(schedule('alarm', ALARM_TICK_MS, sweepAlarms));
   timers.push(schedule('scan', SCAN_TICK_MS, scanOnce));
+  timers.push(schedule('news', NEWS_TICK_MS, checkNews));
 }
 
 function shutdown(signal) {
@@ -201,7 +214,7 @@ if (RUN_FOR_MS > 0 && !ONCE) {
 }
 
 if (ONCE) {
-  Promise.all([sweepLocks(), sweepAlarms(), scanOnce()]).then(() => {
+  Promise.all([sweepLocks(), sweepAlarms(), scanOnce(), checkNews()]).then(() => {
     saveCache(cache);
     console.log('✅ [LIVE MONITOR] satu putaran selesai.');
     process.exit(0);

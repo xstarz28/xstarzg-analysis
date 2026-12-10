@@ -93,7 +93,7 @@ export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, window
   return out;
 }
 
-async function alertUpcomingNews(cache) {
+export async function alertUpcomingNews(cache) {
   const hosts = [
     process.env.XSTARZG_API_HOST,
     'https://xstarzganalysis.pages.dev',
