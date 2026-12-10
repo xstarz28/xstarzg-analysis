@@ -21,7 +21,9 @@ function response(data, status = 200) {
   return Response.json(data, { status, headers: CORS });
 }
 
+let _pushSubscriptionsTableReady = false;
 async function ensureTable(db) {
+  if (_pushSubscriptionsTableReady) return;
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       endpoint     TEXT PRIMARY KEY,
@@ -33,6 +35,7 @@ async function ensureTable(db) {
       user_agent   TEXT
     )
   `).run();
+  _pushSubscriptionsTableReady = true;
 }
 
 function sentinelAuthorized(request, env) {

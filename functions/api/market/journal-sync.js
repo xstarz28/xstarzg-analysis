@@ -9,6 +9,11 @@ const CORS = {
   'Cache-Control': 'no-store'
 };
 const MAX_ACTIVE_AGE = 24 * 60 * 60 * 1000;
+// Per-isolate caches: DDL and maintenance must not run on every request, because
+// scanning whole tables each call is what exhausts the D1 rows_read quota.
+let _journalTablesReady = false;
+let _journalLastMaintenance = 0;
+let _journalLastStaleSweep = 0;
 const memoryLocks = new Map();
 const memoryOutcomes = [];
 const memoryTombstones = new Map();
@@ -18,43 +23,51 @@ export async function onRequestOptions() {
 }
 
 async function ensureTable(db) {
-  await db.prepare(`
-    CREATE TABLE IF NOT EXISTS cloud_signal_locks (
-      id TEXT PRIMARY KEY, symbol TEXT NOT NULL, tf TEXT NOT NULL,
-      direction TEXT NOT NULL, entry REAL NOT NULL, sl REAL NOT NULL,
-      tp1 REAL NOT NULL, tp2 REAL, tp3 REAL, sl_plus REAL,
-      be_plus_active INTEGER DEFAULT 0, filled INTEGER DEFAULT 0,
-      score INTEGER NOT NULL, status TEXT DEFAULT 'ACTIVE',
-      issued_at INTEGER NOT NULL, outcome_status TEXT,
-      outcome_reason TEXT, outcome_at INTEGER, payload TEXT,
-      owner_email TEXT, channel TEXT DEFAULT 'sentinel'
-    )
-  `).run();
-  for (const column of ['owner_email TEXT', "channel TEXT DEFAULT 'sentinel'"]) {
-    try {
-      await db.prepare(`ALTER TABLE cloud_signal_locks ADD COLUMN ${column}`).run();
-    } catch (error) {
-      if (!/duplicate column name/i.test(String(error && error.message || error))) throw error;
+  // DDL hanya sekali per isolate — tidak perlu diulang tiap request.
+  if (!_journalTablesReady) {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cloud_signal_locks (
+        id TEXT PRIMARY KEY, symbol TEXT NOT NULL, tf TEXT NOT NULL,
+        direction TEXT NOT NULL, entry REAL NOT NULL, sl REAL NOT NULL,
+        tp1 REAL NOT NULL, tp2 REAL, tp3 REAL, sl_plus REAL,
+        be_plus_active INTEGER DEFAULT 0, filled INTEGER DEFAULT 0,
+        score INTEGER NOT NULL, status TEXT DEFAULT 'ACTIVE',
+        issued_at INTEGER NOT NULL, outcome_status TEXT,
+        outcome_reason TEXT, outcome_at INTEGER, payload TEXT,
+        owner_email TEXT, channel TEXT DEFAULT 'sentinel'
+      )
+    `).run();
+    for (const column of ['owner_email TEXT', "channel TEXT DEFAULT 'sentinel'"]) {
+      try {
+        await db.prepare(`ALTER TABLE cloud_signal_locks ADD COLUMN ${column}`).run();
+      } catch (error) {
+        if (!/duplicate column name/i.test(String(error && error.message || error))) throw error;
+      }
     }
+    // Satu kali per isolate: baris lama yang channel-nya NULL tidak boleh hilang.
+    try { await db.prepare("UPDATE cloud_signal_locks SET channel = 'sentinel' WHERE channel IS NULL").run(); } catch (e) {}
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cloud_journal_tombstones (
+        owner_email TEXT PRIMARY KEY, cleared_at INTEGER NOT NULL
+      )
+    `).run();
+    for (const ddl of [
+      'CREATE INDEX IF NOT EXISTS idx_csl_channel_status ON cloud_signal_locks(channel, status, issued_at)',
+      'CREATE INDEX IF NOT EXISTS idx_csl_channel_owner ON cloud_signal_locks(channel, owner_email, status)',
+      'CREATE INDEX IF NOT EXISTS idx_csl_outcome ON cloud_signal_locks(channel, status, outcome_at)'
+    ]) {
+      try { await db.prepare(ddl).run(); } catch (e) {}
+    }
+    _journalTablesReady = true;
   }
-  await db.prepare("UPDATE cloud_signal_locks SET channel = 'sentinel' WHERE channel IS NULL").run();
-  await db.prepare(`
-    CREATE TABLE IF NOT EXISTS cloud_journal_tombstones (
-      owner_email TEXT PRIMARY KEY, cleared_at INTEGER NOT NULL
-    )
-  `).run();
-  // Indeks: query journal memfilter channel/status/issued_at dan outcome_at.
-  // Tanpa indeks, D1 memindai seluruh tabel tiap panggilan (biaya rows_read).
-  for (const ddl of [
-    'CREATE INDEX IF NOT EXISTS idx_csl_channel_status ON cloud_signal_locks(channel, status, issued_at)',
-    'CREATE INDEX IF NOT EXISTS idx_csl_channel_owner ON cloud_signal_locks(channel, owner_email, status)',
-    'CREATE INDEX IF NOT EXISTS idx_csl_outcome ON cloud_signal_locks(channel, status, outcome_at)'
-  ]) {
-    try { await db.prepare(ddl).run(); } catch (e) {}
+  // Pemangkasan hanya sesekali (maks 1x per jam per isolate) supaya tidak
+  // memindai seluruh tabel tiap request.
+  const now = Date.now();
+  if (now - _journalLastMaintenance > 60 * 60 * 1000) {
+    _journalLastMaintenance = now;
+    try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status != 'ACTIVE' AND issued_at < ?1").bind(now - 180 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
+    try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status = 'ACTIVE' AND issued_at < ?1").bind(now - 7 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
   }
-  // Pangkas baris lama agar tabel tidak tumbuh tanpa batas (mengurangi rows_read).
-  try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status != 'ACTIVE' AND issued_at < ?1").bind(Date.now() - 180 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
-  try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status = 'ACTIVE' AND issued_at < ?1").bind(Date.now() - 7 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
 }
 
 async function resolveScope(request, env) {
@@ -323,7 +336,12 @@ export async function onRequestGet(context) {
       : access.channel === 'sentinel'
       ? env.DB.prepare("UPDATE cloud_signal_locks SET status = 'EXPIRED', outcome_status = 'EXPIRED', outcome_reason = 'Stale lock auto-expired (>24h)', outcome_at = ?1 WHERE channel = 'sentinel' AND status = 'ACTIVE' AND issued_at < ?2").bind(now, staleThreshold)
       : env.DB.prepare("UPDATE cloud_signal_locks SET status = 'EXPIRED', outcome_status = 'EXPIRED', outcome_reason = 'Stale lock auto-expired (>24h)', outcome_at = ?1 WHERE channel = ?2 AND owner_email = ?3 AND status = 'ACTIVE' AND issued_at < ?4").bind(now, access.channel, access.email, staleThreshold);
-    await stale.run();
+    // Penyapuan stale (ACTIVE -> EXPIRED) memindai baris; batasi agar tidak
+    // berjalan pada setiap GET. Hasil aktif tetap disaring issued_at >= threshold.
+    if (Date.now() - _journalLastStaleSweep > 5 * 60 * 1000) {
+      _journalLastStaleSweep = Date.now();
+      await stale.run();
+    }
     const activeQuery = sentinelAuthorized
       ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status = 'ACTIVE' AND issued_at >= ?${ownerEmails.length + 1} ORDER BY issued_at DESC LIMIT 60`)
         .bind(...ownerEmails, staleThreshold)

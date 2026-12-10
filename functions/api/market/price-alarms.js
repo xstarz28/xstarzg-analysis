@@ -12,6 +12,8 @@ const CORS = {
 // walau dashboard sudah ditutup. Disimpan di D1 (cloud_price_alarms);
 // tanpa D1 (mode uji) dipakai Map di memori.
 const memoryAlarms = new Map();
+let _alarmsTablesReady = false;
+let _alarmsLastMaintenance = 0;
 
 function response(data, status = 200) {
   return Response.json(data, { status, headers: CORS });
@@ -22,20 +24,27 @@ export async function onRequestOptions() {
 }
 
 async function ensureTable(db) {
-  await db.prepare(`
-    CREATE TABLE IF NOT EXISTS cloud_price_alarms (
-      id TEXT PRIMARY KEY, owner_email TEXT NOT NULL, symbol TEXT NOT NULL,
-      tf TEXT NOT NULL, kind TEXT DEFAULT 'signal', entry REAL,
-      status TEXT DEFAULT 'ACTIVE', created_at INTEGER NOT NULL, payload TEXT
-    )
-  `).run();
-  for (const ddl of [
-    'CREATE INDEX IF NOT EXISTS idx_cpa_status_owner ON cloud_price_alarms(status, owner_email)',
-    'CREATE INDEX IF NOT EXISTS idx_cpa_status_created ON cloud_price_alarms(status, created_at)'
-  ]) {
-    try { await db.prepare(ddl).run(); } catch (e) {}
+  if (!_alarmsTablesReady) {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cloud_price_alarms (
+        id TEXT PRIMARY KEY, owner_email TEXT NOT NULL, symbol TEXT NOT NULL,
+        tf TEXT NOT NULL, kind TEXT DEFAULT 'signal', entry REAL,
+        status TEXT DEFAULT 'ACTIVE', created_at INTEGER NOT NULL, payload TEXT
+      )
+    `).run();
+    for (const ddl of [
+      'CREATE INDEX IF NOT EXISTS idx_cpa_status_owner ON cloud_price_alarms(status, owner_email)',
+      'CREATE INDEX IF NOT EXISTS idx_cpa_status_created ON cloud_price_alarms(status, created_at)'
+    ]) {
+      try { await db.prepare(ddl).run(); } catch (e) {}
+    }
+    _alarmsTablesReady = true;
   }
-  try { await db.prepare("DELETE FROM cloud_price_alarms WHERE status = 'FIRED' AND created_at < ?1").bind(Date.now() - 30 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
+  const now = Date.now();
+  if (now - _alarmsLastMaintenance > 60 * 60 * 1000) {
+    _alarmsLastMaintenance = now;
+    try { await db.prepare("DELETE FROM cloud_price_alarms WHERE status = 'FIRED' AND created_at < ?1").bind(now - 30 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
+  }
 }
 
 function sentinelAuthorized(request, env) {
