@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "ở đỉnh chu kỳ — rủi ro exit liquidity",
     "fmCycleLo": "ở đáy chu kỳ — rủi ro bật lại",
     "fmPersist": "8. Độ bền momentum (50 nến)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. Phân vị biến động ATR",
     "fmVolPctVal": "ATR hiện tại ở phân vị {p}% của 120 quan sát",
     "fmVolExt": "biến động ngoại lai — SL dễ bị quét bởi nhiễu",

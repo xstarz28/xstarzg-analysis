@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "no topo do ciclo — risco de liquidez de saída",
     "fmCycleLo": "no fundo do ciclo — risco de repique",
     "fmPersist": "8. Persistência do momentum (50 velas)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. Percentil de volatilidade ATR",
     "fmVolPctVal": "O ATR atual está no percentil {p}% de 120 observações",
     "fmVolExt": "volatilidade atípica — o SL fica vulnerável ao ruído",

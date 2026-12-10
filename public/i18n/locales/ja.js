@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "サイクル天井 — 出口流動性リスク",
     "fmCycleLo": "サイクル底 — 反発リスク",
     "fmPersist": "8. モメンタム持続性（50本）",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATRボラティリティ百分位",
     "fmVolPctVal": "現在のATRは120観測値の{p}%パーセンタイル",
     "fmVolExt": "ボラティリティ外れ値 — ノイズでSLが狩られやすい",

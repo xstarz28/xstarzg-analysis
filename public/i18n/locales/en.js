@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "at cycle top — exit-liquidity risk",
     "fmCycleLo": "at cycle bottom — bounce risk",
     "fmPersist": "8. Momentum Persistence (50 candles)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR Volatility Percentile",
     "fmVolPctVal": "Current ATR sits at the {p}% percentile of 120 observations",
     "fmVolExt": "volatility outlier — SL easily clipped by noise",

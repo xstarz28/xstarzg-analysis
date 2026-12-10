@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "di puncak — rawan jadi exit liquidity",
     "fmCycleLo": "di dasar siklus — rawan pantulan",
     "fmPersist": "8. Persistensi Momentum (50 candle)",
+    "fmPersistVal": "{p}% candle ditutup naik",
     "fmVolPct": "9. Persentil Volatilitas ATR",
     "fmVolPctVal": "ATR saat ini berada di persentil {p}% dari 120 pengamatan",
     "fmVolExt": "volatilitas outlier — SL mudah tersambar noise",

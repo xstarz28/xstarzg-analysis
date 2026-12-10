@@ -69,6 +69,11 @@ const EN_PHRASES = {
   'Tangga TF + trigger M5': 'TF ladder + M5 trigger',
   'Aksi order & level': 'Order action & levels',
   'Token': 'Token',
+  'Skor M5': 'M5 score',
+  '⚡ SCALPING — otak M5': '⚡ SCALPING — M5 brain',
+  'Menunggu siklus M5 pertama…': 'Waiting for the first M5 cycle…',
+  'Riwayat 24 jam — level yang keluar daftar': '24-hour history — levels that left the list',
+  'Riwayat 24 jam — instrumen yang keluar daftar': '24-hour history — instruments that left the list',
   'Likuiditas': 'Liquidity',
   'Vol 24j': '24h Vol',
   'Beli/Jual': 'Buy/Sell',
@@ -716,6 +721,14 @@ function applyM5Trigger(row, candles, stack) {
           const sl = latch.levels.sl;
           if (latch.dir === 'LONG' ? lastClose < sl : lastClose > sl) why = 'sl';
         }
+        /* Harga sudah mencapai TP1 dari level yang tayang = rencana SELESAI.
+           Tanpa pemeriksaan ini level lama tetap ditayangkan sebagai "pasang
+           alarm di ..." padahal harga sudah lewat — persis yang membuat trader
+           menunggu level yang tidak akan kembali. */
+        if (!why && latch.levels && isFinite(latch.levels.tp1) && isFinite(lastClose)) {
+          const tp1 = Number(latch.levels.tp1);
+          if (latch.dir === 'LONG' ? lastClose >= tp1 : lastClose <= tp1) why = 'tp1';
+        }
         if (!why && (vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
           latch.bad = (latch.bad || 0) + 1;
           if (latch.bad >= CFG.releaseBadCycles) why = vetoes.length ? 'veto' : 'score';
@@ -742,11 +755,30 @@ function applyM5Trigger(row, candles, stack) {
         readySince = 0;
       }
 
+      /* Level acuan yang DIPAKAI. Bila ada latch, level beku itu yang berlaku;
+         bila belum, level M5 terbaru. Dipakai juga untuk menandai "harga sudah
+         melewati entry / TP1" supaya kolom rencana tidak menyuruh menunggu
+         level yang sudah dilewati pasar. */
+      const refLevels = latch ? latch.levels : levelsNow;
+      const refDir = latch ? latch.dir : m5.direction;
+      let entryPassed = false;
+      let tp1Passed = false;
+      if (refLevels && isFinite(lastClose)) {
+        const up = refDir === 'LONG';
+        const e = Number(refLevels.entry);
+        const t1 = Number(refLevels.tp1);
+        if (isFinite(e)) entryPassed = up ? lastClose >= e : lastClose <= e;
+        if (isFinite(t1)) tp1Passed = up ? lastClose >= t1 : lastClose <= t1;
+      }
       row.m5 = {
         score: m5.confluenceScore,
         direction: m5.direction,
         eligible: m5.signalEligible === true,
-        levels: latch ? latch.levels : levelsNow,
+        scalpEligible: m5.scalpEligible === true,
+        levels: refLevels,
+        livePrice: isFinite(lastClose) ? lastClose : null,
+        entryPassed,
+        tp1Passed,
         quality: m5.rawQualityScore != null ? Number(m5.rawQualityScore) : m5.confluenceScore,
         readyNow,
         readySince,
@@ -1227,11 +1259,36 @@ function saveSeen() {
 /* Sebab pembatalan READY, ditulis apa adanya. Tanpa ini kolom rencana hanya
    bilang "READY gugur" dan pembaca menebak-nebak apa yang berubah. */
 function lostReasonText(reason) {
+  if (reason === 'tp1') return tx('harga mencapai TP1 level yang tayang — rencana selesai', 'price reached TP1 of the level that was shown — the plan is complete');
   if (reason === 'sl') return tx('harga menembus SL level yang tayang', 'price broke the stop of the level that was shown');
   if (reason === 'dir') return tx('arah M5 berbalik', 'M5 direction flipped');
   if (reason === 'veto') return tx('gate menolak 2 siklus berturut-turut', 'the gate rejected it for 2 consecutive cycles');
   if (reason === 'score') return tx('skor jatuh 2 siklus berturut-turut', 'the score fell for 2 consecutive cycles');
   return tx('trigger tidak lagi searah', 'the trigger is no longer aligned');
+}
+
+/* Alasan entry belum terbit, dibaca dari angka siklus ini (bukan tebakan).
+   Beda sebab, beda tindakan: arah lawan = tunggu pembalikan; gate menolak =
+   tunggu struktur HTF; skor kurang = tunggu konfluensi. Kalau semuanya ditulis
+   "M5 belum searah", trader menunggu hal yang salah. */
+function m5BlockReason(row) {
+  const m5 = row.m5;
+  if (!m5) return tx('M5 belum dihitung', 'M5 not computed');
+  const dirTxt = (m5.direction || '—') + (m5.score != null ? ' ' + m5.score + '/100' : '');
+  if (m5.direction !== row.direction) {
+    return tf('M5 {m5} — M5 tidak searah dengan bias {tf}', 'M5 {m5} — M5 is not aligned with the {tf} bias',
+      { m5: dirTxt, tf: row.timeframe || 'H1' });
+  }
+  if (m5.eligible !== true && m5.scalpEligible !== true) {
+    return tf('M5 {m5} searah, tetapi engine belum menyatakan setup siap — alasan lengkap ada di terminal (Entry M5)',
+      'M5 {m5} is aligned, but the engine has not declared the setup ready — the full reason is in the terminal (Entry M5)',
+      { m5: dirTxt });
+  }
+  if (Number(m5.score) < CFG.minScore) {
+    return tf('skor {score} < {min} (M5)', 'score {score} < {min} (M5)', { score: m5.score, min: CFG.minScore });
+  }
+  return tx('trigger M5 sudah searah — level entry menunggu matang 2 menit',
+    'M5 aligned — the entry level is holding for 2 minutes');
 }
 
 function planCell(row) {
@@ -1296,16 +1353,42 @@ function planCell(row) {
         ' · <em>SL</em> ' + fmtPrice(m5lv.sl) + ' · <em>TP1</em> ' + fmtPrice(m5lv.tp1) + '</span>';
     }
   } else {
-    const why = m5
-      ? 'M5 ' + (m5.direction || '—') + (m5.score != null ? ' ' + m5.score + '/100' : '')
-      : tx('M5 belum dihitung', 'M5 not computed');
-    const refEntry = row.levels && row.levels.entry;
-    const refSl = row.levels && (row.levels.sl != null ? row.levels.sl : row.levels.stopLoss);
-    td.innerHTML =
-      '<strong style="color:#fb7185;letter-spacing:.2px;">' + tx('BELUM ADA ORDER — TUNGGU', 'NO ORDER YET — WAIT') + '</strong>' +
-      '<span class="sub">' + why + ' · ' + tx('trigger M5 belum searah', 'M5 trigger is not aligned yet') + '</span>' +
-      '<span class="sub">' + tx('acuan saja', 'reference only') + ': ' + tx('zona', 'zone') + ' ' + fmtPrice(refEntry) +
-      ' · SL ' + fmtPrice(refSl) + ' (' + tx('bukan order', 'not an order') + ')</span>';
+    /* Kenapa entry belum ada, ditulis APA ADANYA. Dulu semua kasus ditulis
+       "trigger M5 belum searah" — padahal sering kali arah M5 sudah sama dan
+       yang menahan adalah gerbang engine. Kalimat yang salah membuat trader
+       menunggu hal yang tidak akan terjadi. */
+    const why = m5BlockReason(row);
+    /* Level acuan: pakai level M5 engine (angka yang SAMA dengan terminal).
+       Level snapshot H4 hanya dipakai bila M5 belum dihitung siklus ini. */
+    const lvSrc = (m5 && m5.levels) ? m5.levels : (row.levels || null);
+    const lvLabel = (m5 && m5.levels)
+      ? tx('acuan M5 (sama seperti terminal)', 'M5 reference (same as the terminal)')
+      : tf('acuan snapshot {tf} — M5 belum dihitung',
+        '{tf} snapshot reference — M5 not computed yet', { tf: row.timeframe || 'H4' });
+    const refEntry = lvSrc ? lvSrc.entry : null;
+    const refSl = lvSrc ? (lvSrc.sl != null ? lvSrc.sl : lvSrc.stopLoss) : null;
+    const refTp1 = lvSrc ? lvSrc.tp1 : null;
+    const livePrice = m5 && Number.isFinite(m5.livePrice) ? m5.livePrice : null;
+    let head = '<strong style="color:#fb7185;letter-spacing:.2px;">' + tx('BELUM ADA ORDER — TUNGGU', 'NO ORDER YET — WAIT') + '</strong>';
+    let note = '';
+    if (m5 && m5.tp1Passed) {
+      /* Harga sudah melewati TP1 level ini: bukan lagi "tunggu order",
+         melainkan level basi. Menyuruh menunggu di sini = sinyal palsu. */
+      head = '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('SUDAH LEWAT — TUNGGU SETUP BARU', 'ALREADY MISSED — WAIT FOR A NEW SETUP') + '</strong>';
+      note = tf('harga {p} sudah melewati TP1 {t}; level ini basi — jangan dikejar, tunggu setup berikutnya',
+        'price {p} already passed TP1 {t}; this level is stale — do not chase it, wait for the next setup',
+        { p: fmtPrice(livePrice), t: fmtPrice(refTp1) });
+    } else if (m5 && m5.entryPassed) {
+      head = '<strong style="color:#fbbf24;letter-spacing:.2px;">' + tx('LEVEL SUDAH TERSENTUH — MENUNGGU KONFIRMASI M5', 'LEVEL ALREADY TOUCHED — WAITING FOR M5 CONFIRMATION') + '</strong>';
+      note = tf('harga {p} sudah menyentuh zona {e}; entry tidak lagi di harga itu',
+        'price {p} already reached the zone at {e}; the entry is no longer at that price',
+        { p: fmtPrice(livePrice), e: fmtPrice(refEntry) });
+    }
+    td.innerHTML = head +
+      '<span class="sub">' + why + '</span>' +
+      '<span class="sub">' + lvLabel + ': ' + tx('zona', 'zone') + ' ' + fmtPrice(refEntry) +
+      ' · SL ' + fmtPrice(refSl) + ' (' + tx('bukan order', 'not an order') + ')</span>' +
+      (note ? '<span class="sub" style="color:#fbbf24;">' + note + '</span>' : '');
     const lost = state.m5Lost.get(row.symbol);
     if (lost && Date.now() - lost.at < 10 * 60 * 1000) {
       const note = document.createElement('span');
@@ -2272,10 +2355,14 @@ function applyScreenerView(view) {
   const sub = el('screenerSubtitle');
   if (v === 'scalping') {
     if (title) title.textContent = '⚡ XSTARZG SCALPING Screener';
-    if (sub) sub.textContent = 'Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 1:1 / 1:2 / 1:3';
+    /* Subjudul ini dulu ditulis langsung dalam Bahasa Indonesia, jadi halaman
+       berbahasa Inggris menampilkan satu kalimat Indonesia di kepalanya. */
+    if (sub) sub.textContent = tx('Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 1:1 / 1:2 / 1:3',
+      'M5 brain: VWAP30 · EMA9/21 · RSI7 · orderflow pressure · targets 1:1 / 1:2 / 1:3');
   } else {
     if (title) title.textContent = '🎯 XSTARZG SNIPER Screener';
-    if (sub) sub.textContent = 'Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine';
+    if (sub) sub.textContent = tx('Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine',
+      'M15–H1 entries with M5 confirmation · only instruments that pass the engine gate');
   }
   Array.prototype.forEach.call(document.querySelectorAll('.view-tab'), b => {
     b.classList.toggle('active', b.getAttribute('data-view') === v);

@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "位於週期頂部——退出流動性風險",
     "fmCycleLo": "位於週期底部——反彈風險",
     "fmPersist": "8. 動能持續性（50根K線）",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR波動率百分位",
     "fmVolPctVal": "當前ATR位於120次觀測的{p}%百分位",
     "fmVolExt": "波動率異常值——止損容易被噪音掃掉",

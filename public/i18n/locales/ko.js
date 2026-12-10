@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "사이클 고점 — 출구 유동성 위험",
     "fmCycleLo": "사이클 저점 — 반등 위험",
     "fmPersist": "8. 모멘텀 지속성(50 캔들)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR 변동성 백분위",
     "fmVolPctVal": "현재 ATR은 120개 관측치의 {p}% 백분위",
     "fmVolExt": "변동성 이상치 — 노이즈에 SL이 쉽게 걸림",

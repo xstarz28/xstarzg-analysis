@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "au sommet du cycle — risque de liquidité de sortie",
     "fmCycleLo": "au creux du cycle — risque de rebond",
     "fmPersist": "8. Persistance du momentum (50 chandeliers)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. Percentile de volatilité ATR",
     "fmVolPctVal": "L'ATR actuel se situe au {p}e percentile de 120 observations",
     "fmVolExt": "volatilité aberrante — le SL est vulnérable au bruit",

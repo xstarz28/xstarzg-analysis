@@ -2995,7 +2995,7 @@ function renderPillars(a) {
       pillarHtml(T('ui.ePmCat', '6. Katalis Terdekat'), deskCatalystValue(state.symbol, fc.upcomingCatalyst), deskCatalystNote(state.symbol, fc.macroDriver), 'neutral') +
       // Fundamental TERUKUR dari data candle nyata (bukan kutipan statis)
       pillarHtml(T('ui.fmCycle', '7. Posisi Siklus Harga (Terukur)'), fillTpl(T('ui.fmCycleVal', '{p}% of cycle range • DD {d}% from peak'), { p: mq.posCyclePct, d: mq.drawdownPct }), mq.posCyclePct > 88 ? T('ui.fmCycleHi', 'di puncak — rawan jadi exit liquidity') : mq.posCyclePct < 12 ? T('ui.fmCycleLo', 'di dasar siklus — rawan pantulan') : null, mq.posCyclePct > 88 || mq.posCyclePct < 12 ? 'bear' : 'neutral') +
-      pillarHtml(T('ui.fmPersist', '8. Persistensi Momentum (50 candle)'), mq.upClosesPct + '% candle ditutup naik', null, mq.upClosesPct >= 55 ? 'bull' : mq.upClosesPct <= 42 ? 'bear' : 'neutral') +
+      pillarHtml(T('ui.fmPersist', '8. Persistensi Momentum (50 candle)'), fillTpl(T('ui.fmPersistVal', '{p}% candles closed up'), { p: mq.upClosesPct }), null, mq.upClosesPct >= 55 ? 'bull' : mq.upClosesPct <= 42 ? 'bear' : 'neutral') +
       pillarHtml(T('ui.fmVolPct', '9. Persentil Volatilitas ATR'), T('ui.fmVolPctVal', 'ATR saat ini berada di persentil {p}% dari 120 pengamatan').replace('{p}', mq.atrPercentile), mq.atrPercentile > 92 ? T('ui.fmVolExt', 'volatilitas outlier — SL mudah tersambar noise') : null, mq.atrPercentile > 92 ? 'bear' : 'neutral') +
       pillarHtml(T('ui.fmSession', '10. Kualitas Sesi & Keselarasan HTF'), (mq.sessionQuality || '-') + ' • ' + (mq.htfAligned ? T('ui.fmHtfOk', 'HTF selaras dengan arah sinyal') : T('ui.fmHtfNo', 'HTF melawan — wajib ekstra hati-hati')), null, mq.htfAligned ? 'bull' : 'bear');
   }

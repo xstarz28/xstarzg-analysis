@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "op cycluspiek — exit-liquiditeitsrisico",
     "fmCycleLo": "op cyclusdiepte — stuiterrisico",
     "fmPersist": "8. Momentum-persistentie (50 candles)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR-volatiliteitspercentiel",
     "fmVolPctVal": "Huidige ATR zit op het {p}%-percentiel van 120 waarnemingen",
     "fmVolExt": "volatiliteitsafwijking — SL wordt snel door ruis geraakt",

@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "处于周期顶部——退出流动性风险",
     "fmCycleLo": "处于周期底部——反弹风险",
     "fmPersist": "8. 动量持续性（50根K线）",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR波动率百分位",
     "fmVolPctVal": "当前ATR处于120次观测的{p}%百分位",
     "fmVolExt": "波动率异常值——止损容易被噪音扫掉",

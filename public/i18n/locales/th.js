@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "ที่จุดสูงของวงจร — เสี่ยงเป็น exit liquidity",
     "fmCycleLo": "ที่จุดต่ำของวงจร — เสี่ยงเด้งกลับ",
     "fmPersist": "8. ความต่อเนื่องโมเมนตัม (50 แท่ง)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. เปอร์เซ็นไทล์ความผันผวน ATR",
     "fmVolPctVal": "ATR ปัจจุบันอยู่ที่เปอร์เซ็นไทล์ {p}% จาก 120 ครั้ง",
     "fmVolExt": "ความผันผวนผิดปกติ — SL โดนล้างด้วยสัญญาณรบกวนง่าย",

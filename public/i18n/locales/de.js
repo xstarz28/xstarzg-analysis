@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "am Zyklushoch — Exit-Liquidity-Risiko",
     "fmCycleLo": "am Zyklustief — Abprallrisiko",
     "fmPersist": "8. Momentum-Persistenz (50 Kerzen)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR-Volatilitätsperzentil",
     "fmVolPctVal": "Aktueller ATR liegt im {p}%-Perzentil von 120 Beobachtungen",
     "fmVolExt": "Volatilitätsausreißer — SL wird leicht von Rauschen getroffen",

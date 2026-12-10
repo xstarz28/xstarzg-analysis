@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "عند قمة الدورة — خطر سيولة الخروج",
     "fmCycleLo": "عند قاع الدورة — خطر الارتداد",
     "fmPersist": "8. استمرارية الزخم (50 شمعة)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. النسبة المئوية لتقلب ATR",
     "fmVolPctVal": "يقع ATR الحالي عند المئوي {p}% من 120 ملاحظة",
     "fmVolExt": "قيمة تقلب شاذة — وقف الخسارة عرضة للضوضاء",

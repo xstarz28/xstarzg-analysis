@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "na szczycie cyklu — ryzyko płynności wyjścia",
     "fmCycleLo": "na dnie cyklu — ryzyko odbicia",
     "fmPersist": "8. Trwałość momentum (50 świec)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. Percentyl zmienności ATR",
     "fmVolPctVal": "Bieżący ATR na {p} percentylu z 120 obserwacji",
     "fmVolExt": "odstająca zmienność — SL łatwo wybija szum",

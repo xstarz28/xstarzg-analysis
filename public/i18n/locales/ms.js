@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "di puncak kitaran — risiko exit liquidity",
     "fmCycleLo": "di dasar kitaran — risiko lantunan",
     "fmPersist": "8. Persistensi Momentum (50 batang)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. Persentil Kemeruapan ATR",
     "fmVolPctVal": "ATR semasa pada persentil {p}% daripada 120 cerapan",
     "fmVolExt": "kemeruapan luar biasa — SL mudah kena noise",

@@ -602,6 +602,7 @@ export default {
     "fmCycleHi": "döngü tepesinde — çıkış likiditesi riski",
     "fmCycleLo": "döngü dibinde — tepki riski",
     "fmPersist": "8. Momentum sürekliliği (50 mum)",
+    "fmPersistVal": "{p}% candles closed up",
     "fmVolPct": "9. ATR Volatilite Yüzdeliği",
     "fmVolPctVal": "Mevcut ATR, 120 gözlemin %{p} yüzdeliğinde",
     "fmVolExt": "volatilite aykırı değeri — SL gürültüye kolay yakalanır",
