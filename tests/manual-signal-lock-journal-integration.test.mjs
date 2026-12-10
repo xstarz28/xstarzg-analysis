@@ -350,6 +350,12 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     const email = 'trader-short-e2e@example.test';
     const token = await signJwt({ email, role: 'user', tier: 'VIP' });
     const rt = createJournalRuntime({ email, token, env: {} });
+    /* Jam DIPAKU. Dulu deret candle dibuat dari jam dinding, sehingga susunan
+       H4/H1 hasil resample bergeser tiap beberapa menit dan tes ini kadang
+       lulus kadang gagal tanpa ada perubahan kode. */
+    const realNowShort = Date.now;
+    const FIXED_NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
+    Date.now = () => FIXED_NOW;
     const bearishCandles = QC.generateInstitutionalSeries('BNB/USDT', 'M30', 300);
 
     // 2a. Trader Spot (1-arah LONG-only): SHORT dilarang membuat lock
@@ -437,6 +443,7 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
       env: {}
     });
     assert.equal(resSpotShort.status, 422);
+    Date.now = realNowShort;
   });
 
   await t.test('3. manualSelection hanya aktif pada jalur manual yang sah; jalur non-manual & lock tanpa analysis ditolak', async () => {

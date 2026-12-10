@@ -149,7 +149,23 @@ async function alertUpcomingNews(cache) {
        Telegram hanya untuk entry, SL+, TP, alarm harga, dan harga instrumen.
        Dulu news dikirim ke dua kanal sehingga Telegram penuh kabar yang sama
        sementara push hanya sampai ke sebagian perangkat. */
-    const delivered = !!(result && result.ok);
+    /* v2027.108: news juga dikirim ke Telegram.
+       Dulu news hanya lewat Web Push. Bila perangkat belum berlangganan push
+       (atau kunci VAPID belum diisi), pengingat rilis seperti FOMC tidak pernah
+       sampai ke HP — pengguna hanya melihat acaranya sudah "done". Telegram
+       sudah terbukti sampai, jadi dipakai sebagai kanal kedua dengan teks yang
+       sama. Event tetap ditandai terkirim hanya sekali (cache.newsNotified). */
+    let tgOk = false;
+    try {
+      tgOk = await sendTelegramMessage(
+        '📅 <b>NEWS ' + item.minutes + ' MENIT LAGI</b> — ' + escTg(ccy) + ' (' + escTg(impact) + ')\n' +
+        escTg(event.title) + '\nRilis ' + timeUtc + ' UTC. Siapkan pair/aset terkait; hindari entry tepat saat rilis.',
+        { scope: 'news' }
+      );
+    } catch (eTg) {
+      console.log('[news] Telegram gagal: ' + String((eTg && eTg.message) || eTg).slice(0, 120));
+    }
+    const delivered = !!(result && result.ok) || tgOk === true;
     /* BARU ditandai terkirim kalau benar-benar ada kanal yang sampai. Dulu
        penandaan dilakukan tanpa syarat, sehingga satu kegagalan (kunci sentinel
        tidak cocok, tidak ada perangkat) membuat agenda itu dianggap sudah
@@ -157,7 +173,7 @@ async function alertUpcomingNews(cache) {
        "done" di dalam aplikasi. Sekarang yang gagal dicoba lagi pada putaran
        berikutnya sampai jam rilisnya lewat. */
     if (delivered) cache.newsNotified[item.key] = now;
-    if (result && result.ok) { sent++; pushOk++; }
+    if (result && result.ok) { sent++; pushOk++; } else if (tgOk === true) { sent++; }
     if (!delivered) {
       console.log(`[news] ❌ ${ccy} ${event.title}: Web Push gagal (${(result && (result.skipped || 'gagal')) || 'gagal'}) — dicoba lagi putaran berikutnya.`);
       console.log(`::warning title=News ${ccy} belum terkirim::${event.title.slice(0, 80)} — push: ${(result && (result.skipped || 'gagal')) || 'gagal'}.`);

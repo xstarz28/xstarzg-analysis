@@ -57,12 +57,14 @@ test('klik notifikasi membuka panel terkait, bukan selalu dashboard trader', () 
   const sentinel = fs.readFileSync('scripts/market-sentinel.mjs', 'utf8');
   assert.ok(sentinel.includes("url: '/?mode=news'"), 'notifikasi news menuju kalender');
   assert.ok(sentinel.includes("url: '/?symbol=' + encodeURIComponent(sym)"), 'notifikasi sinyal menuju instrumen');
-  /* Pembagian tugas kanal yang diminta pemilik: news HANYA ke Web Push
-     (aplikasi/HP), Telegram hanya untuk entry, SL+, TP, dan alarm harga. */
-  assert.ok(sentinel.includes('const delivered = !!(result && result.ok);'),
-    'news hanya bergantung pada hasil Web Push');
-  assert.ok(!/NEWS \$\{item\.minutes\} MENIT LAGI[\s\S]{0,400}sendTelegramMessage/.test(sentinel),
-    'news tidak boleh dikirim ke Telegram');
+  /* v2027.108 (permintaan pemilik): news dikirim ke DUA kanal. Web Push saja
+     ternyata tidak sampai ke HP (perangkat belum berlangganan / kunci VAPID),
+     sehingga rilis seperti FOMC lewat tanpa satu pun notifikasi. Telegram ikut
+     mengirim teks yang sama sebagai kanal cadangan. */
+  assert.ok(sentinel.includes('const delivered = !!(result && result.ok) || tgOk === true;'),
+    'news dianggap terkirim bila push ATAU Telegram berhasil');
+  assert.ok(sentinel.includes("scope: 'news'"),
+    'news juga dikirim ke Telegram sebagai kanal cadangan');
   assert.ok(!sentinel.includes('payload.skipPush !== true'),
     'pesan Telegram tidak boleh menyalin dirinya ke Web Push');
 });

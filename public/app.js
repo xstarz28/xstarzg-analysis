@@ -1199,10 +1199,19 @@ function updateLandingCounts() {
        Kategori" dan lencana jumlah tetap memakai TOTAL katalog trader (225),
        padahal daftar investor lebih pendek dan berubah mengikuti katalog —
        angka itu salah dan membuat orang mengira ada aset yang hilang. */
-    var traderTotals = catalogTotals(realCatalog);
+    /* v2027.108: bar jumlah instrumen hanya menghitung katalog KURASI (baris
+       manual). Pair bursa (isDynamic) dulu ikut dijumlahkan, sehingga bar
+       menulis ~3.965 padahal katalog asli hanya sedikit di atas 200. Pair
+       bursa tetap bisa dicari di kolom pencarian dan jumlahnya disebut di
+       catatan di bawah bar. */
+    var curatedCatalog = realCatalog.filter(function (i) { return !(i && i.isDynamic); });
+    var traderTotals = catalogTotals(curatedCatalog.length ? curatedCatalog : realCatalog);
     if (!traderTotals.total) return;
     var investorMode = state.mode === 'investor';
-    var c = investorMode ? catalogTotals(investableUniverse()) : traderTotals;
+    var c = investorMode
+      ? catalogTotals(investableUniverse().filter(function (i) { return !(i && i.isDynamic); }))
+      : traderTotals;
+    if (!c.total) c = traderTotals;
     if (!c.total) return;
     window.__xsInstrumentTotal = traderTotals.total;
     /* Opsi "Semua Kategori" dulu menulis "(225 Aset Aktif)" dari HTML/locale.
