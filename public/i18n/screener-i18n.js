@@ -52,14 +52,10 @@ export function detectScreenerLang() {
     const saved = resolveScreenerLang(localStorage.getItem('xstarzg_lang'));
     if (saved) return saved;
   } catch (e) {}
-  for (const tag of browserTags()) {
-    const code = resolveScreenerLang(tag);
-    /* Bahasa Indonesia adalah teks sumber halaman ini. Dulu browser Inggris
-       langsung memilih English, sehingga kalimat Indonesia yang belum punya
-       padanan tampil bercampur. Sekarang Indonesia tetap jadi pilihan pertama
-       dan pembaca bahasa lain memakai pemilih bahasa di kepala halaman. */
-    if (code === 'id' || code === 'en') return code;
-  }
+  /* Bahasa Indonesia adalah teks sumber halaman ini. Dulu browser Inggris
+     langsung memilih English, sehingga kalimat Indonesia yang belum punya
+     padanan tampil bercampur Indonesia-Inggris. Sekarang Indonesia jadi
+     bawaan; pembaca bahasa lain memakai pemilih bahasa di kepala halaman. */
   return 'id';
 }
 

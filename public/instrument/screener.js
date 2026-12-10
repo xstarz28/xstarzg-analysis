@@ -15,7 +15,7 @@
 
 const ENGINE_VERSION = '2027.104';
 
-import { loadScreenerI18n, screenerLang, screenerDict, screenerDir, SCREENER_LANGUAGES, SCREENER_LANGUAGE_NAMES } from '/i18n/screener-i18n.js?v=2027.115';
+import { loadScreenerI18n, screenerLang, screenerDict, screenerDir, SCREENER_LANGUAGES, SCREENER_LANGUAGE_NAMES } from '/i18n/screener-i18n.js?v=2027.116';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN

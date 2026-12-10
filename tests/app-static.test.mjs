@@ -37,7 +37,7 @@ const chk = (n, c) => { if (c) { passed++; } else { failed++; console.log('FAIL:
 chk('index.html memakai versi aset ber-hash (styles)', /styles\.css\?v=[a-z0-9]{6,}/i.test(html));
 chk('index.html memuat app.js ber-versi secara defer', /<script defer src="\/app\.js\?v=[a-z0-9]{6,}">/i.test(html));
 chk('quant engine tidak dimuat saat landing', !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
-chk('index.html memakai v=2027.104 (i18n boot module)', /<script type="module" src="\/i18n\/boot\.js\?v=2027.104">/.test(html));
+chk('index.html memakai versi cache i18n boot module', /<script type="module" src="\/i18n\/boot\.js\?v=2027\.\d+">/.test(html));
 chk('engine-boot import shared v=2027.108 (2x)', /quant-core\.js\?v=2027\.\d+/.test(boot) && /signal-engine\.js\?v=2027\.114/.test(boot));
 chk('i18n index import locale memakai versi cache yang naik', /locales\/\$\{currentLang\}\.js\?v=2027\.\d+/.test(i18nIndex) && !/locales\/\$\{currentLang\}\.js\?v=2027\.104/.test(i18nIndex));
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
@@ -61,7 +61,7 @@ chk('input kalkulator hanya memicu updateRiskSizing', calcInputBindings.includes
 chk('kalkulator menolak menghitung saat tidak ada sinyal terkunci', app.includes("valCalcLotSize', '--'"));
 
 
-chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.115') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
+chk('PWA cache dan mesin kuantitatif menggunakan lazy loading yang baru', sw.includes('xstarzg-pwa-v2027.116') && !/<script type="module" src="\/js\/engine-boot\.js/.test(html) && app.includes("bootScript.src = '\/js/engine-boot.js?v=2027.104'") && app.includes('ensureQuantEnginesLoaded();'));
 chk('pemindaian Best TF otomatis dinonaktifkan', /function scheduleBestTfScan\(\) \{\s*return;/.test(app));
 chk('cache candle radar memakai URL stabil tanpa timestamp unik', !/api\/market\/analyze\?symbol=' \+ encodeURIComponent\(symbol\) \+ '&tf=' \+ encodeURIComponent\(tf \|\| 'H1'\) \+ '&_t='/.test(app));
 chk('expanded crypto catalog hanya dimuat saat kategori CRYPTO dipilih', app.includes("if (catSel.value === 'CRYPTO')") && app.includes('lazyLoadCryptoPairs()'));
@@ -622,12 +622,11 @@ chk('doktrin internal 4 pilar ada dan dipakai sentinel tanpa dirender di dashboa
   doctrineModule.includes('RISK MANAGEMENT') &&
   sentinelScript.includes('evaluateDoctrine({ analysis: a })') &&
   !html.includes('evaluateDoctrine'));
-chk('bahasa mengikuti sistem perangkat dan jatuh ke English bila tidak tersedia',
+chk('bahasa bawaan Indonesia dan pilihan tersimpan tetap menang',
   i18nIndex.includes("export const FALLBACK_LANGUAGE = 'en';") &&
-  i18nIndex.includes('function browserLanguageTags()') &&
   i18nIndex.includes('export function resolveLanguage(tag)') &&
-  i18nIndex.includes('return FALLBACK_LANGUAGE;') &&
-  !i18nIndex.includes("  // Default mutlak Bahasa Indonesia"));
+  i18nIndex.includes('const saved = resolveLanguage(localStorage.getItem(LANG_STORAGE_KEY));') &&
+  /if \(saved\) return saved;\s*\}\s*catch \(_\) \{\}\s*return 'id';/.test(i18nIndex));
 chk('notifikasi sentinel jatuh ke English bila bahasa penerima tidak dikenal',
   sentinelScript.includes("const lang = typeof rec === 'object' ? (rec.lang || 'en') : 'en';"));
 chk('halaman Performance & Track Record tersedia dan dihitung dari jurnal',

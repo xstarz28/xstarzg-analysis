@@ -9,12 +9,11 @@ const swJs = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
 const i18nIndex = fs.readFileSync(path.join(rootDir, 'public/i18n/index.js'), 'utf8');
 
 test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
-  await t.test('1. detectInitialLanguage mengikuti bahasa sistem lalu jatuh ke English', () => {
-    assert.ok(i18nIndex.includes("export const FALLBACK_LANGUAGE = 'en';"), 'fallback bahasa harus English');
-    assert.ok(i18nIndex.includes('function browserLanguageTags()'), 'deteksi harus membaca bahasa sistem perangkat');
-    assert.ok(i18nIndex.includes('export function resolveLanguage(tag)'), 'tag sistem harus dinormalisasi ke kode yang tersedia');
-    assert.ok(i18nIndex.includes('return FALLBACK_LANGUAGE;'), 'bahasa yang tidak kita miliki harus jatuh ke English');
+  await t.test('1. detectInitialLanguage memakai Indonesia sebagai bawaan, pilihan tersimpan menang', () => {
+    assert.ok(i18nIndex.includes("export const FALLBACK_LANGUAGE = 'en';"), 'kamus fallback tetap English');
+    assert.ok(i18nIndex.includes('export function resolveLanguage(tag)'), 'tag bahasa harus dinormalisasi ke kode yang tersedia');
     assert.ok(i18nIndex.includes('const saved = resolveLanguage(localStorage.getItem(LANG_STORAGE_KEY));'), 'pilihan tersimpan tetap diprioritaskan');
+    assert.ok(/return 'id';\s*\n\}/.test(i18nIndex), 'tanpa pilihan tersimpan, halaman berbahasa Indonesia');
   });
 
   await t.test('2. generateSeedCandles diekspos ke window dan tersedia di scope app.js', () => {
@@ -44,7 +43,7 @@ test('MOBILE STARTUP & LANGUAGE INTEGRITY', async (t) => {
     // menang atas '/app.js?v=baru', sehingga perangkat menjalankan bundle lama.
     assert.ok(!/STATIC_ASSETS = \[[\s\S]*?'\/app\.js'/.test(swJs), 'STATIC_ASSETS tidak boleh mem-precache app.js tanpa versi');
     assert.ok(swJs.includes('if (isCode) {'), 'JS/CSS memakai jalur network-first');
-    assert.ok(swJs.includes('xstarzg-pwa-v2027.115'), 'sw.js memiliki versi cache segar v2027.105');
+    assert.ok(swJs.includes('xstarzg-pwa-v2027.116'), 'sw.js memiliki versi cache segar v2027.105');
   });
 
   await t.test('6. app.js controllerchange mencegah refresh loop pada kunjungan pertama', () => {
