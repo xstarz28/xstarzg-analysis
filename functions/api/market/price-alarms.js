@@ -29,6 +29,13 @@ async function ensureTable(db) {
       status TEXT DEFAULT 'ACTIVE', created_at INTEGER NOT NULL, payload TEXT
     )
   `).run();
+  for (const ddl of [
+    'CREATE INDEX IF NOT EXISTS idx_cpa_status_owner ON cloud_price_alarms(status, owner_email)',
+    'CREATE INDEX IF NOT EXISTS idx_cpa_status_created ON cloud_price_alarms(status, created_at)'
+  ]) {
+    try { await db.prepare(ddl).run(); } catch (e) {}
+  }
+  try { await db.prepare("DELETE FROM cloud_price_alarms WHERE status = 'FIRED' AND created_at < ?1").bind(Date.now() - 30 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
 }
 
 function sentinelAuthorized(request, env) {

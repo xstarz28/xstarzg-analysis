@@ -90,8 +90,15 @@ async function inChunks(items, fn) {
 
 /* ---------- 1. Lock jurnal: SL+ / TP / penutupan ---------- */
 async function sweepLocks() {
-  const ok = await syncActiveLocksFromCloud(cache);
-  if (!ok) return;
+  // Sinkronisasi cloud (D1) tidak perlu tiap 15 detik: data lock berubah jarang.
+  // Proses SL+/TP tetap berjalan tiap tick memakai cache terakhir; D1 dibaca
+  // paling sering tiap 60 detik untuk menekan rows_read.
+  const now = Date.now();
+  if (!cache._lastLockSync || (now - Number(cache._lastLockSync)) > 60000) {
+    const ok = await syncActiveLocksFromCloud(cache);
+    if (!ok) return;
+    cache._lastLockSync = now;
+  }
   const targets = Object.entries(cache.slPlusLocks || {}).map(([journalLockKey, lock]) => {
     const watch = WATCHLIST.find(inst => inst.sym === lock.symbol && inst.tf === lock.tf);
     return {
@@ -124,8 +131,12 @@ async function sweepLocks() {
 
 /* ---------- 2. Alarm harga yang dipasang pengguna ---------- */
 async function sweepAlarms() {
-  const ok = await syncActiveAlarmsFromCloud(cache);
-  if (!ok) return;
+  const now = Date.now();
+  if (!cache._lastAlarmSync || (now - Number(cache._lastAlarmSync)) > 60000) {
+    const ok = await syncActiveAlarmsFromCloud(cache);
+    if (!ok) return;
+    cache._lastAlarmSync = now;
+  }
   const entries = Object.entries(cache.alarms || {});
   await inChunks(entries, async ([alarmId, alarm]) => {
     const inst = inferInstrument(alarm.symbol, alarm.tf);

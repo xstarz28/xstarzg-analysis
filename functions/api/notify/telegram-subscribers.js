@@ -53,6 +53,12 @@ export async function onRequestGet({ request, env }) {
       try {
         await env.DB.prepare("ALTER TABLE telegram_subscribers ADD COLUMN pairs TEXT DEFAULT ''").run();
       } catch (e) {}
+      for (const ddl of [
+        'CREATE INDEX IF NOT EXISTS idx_tg_vip_until ON telegram_subscribers(vip_until)',
+        'CREATE INDEX IF NOT EXISTS idx_tg_email ON telegram_subscribers(email)'
+      ]) {
+        try { await env.DB.prepare(ddl).run(); } catch (e) {}
+      }
 
       /* `pairs` berisi pair yang dibuka pengguna. Sentinel memakainya supaya
          bot tidak mengumumkan pair yang tidak pernah dibuka. Baris lama tanpa

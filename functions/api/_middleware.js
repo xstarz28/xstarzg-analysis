@@ -121,7 +121,11 @@ export async function checkRateLimit(options) {
    /api/* dulu menulis + membaca tabel rate_limit di D1 (3-4 operasi).
    Sekarang D1 hanya dipakai untuk endpoint mahal (label selain 'default');
    jaring pengaman umum 600/menit tetap ada tetapi dihitung di Cache API. */
-const D1_LIMIT_LABELS = new Set(['dex', 'fundamentals', 'billing-verify', 'billing', 'analyze', 'quotes', 'ohlcv', 'analysis', 'scanner']);
+/* D1 dinonaktifkan untuk rate limit: membaca/menulis tabel rate_limit di D1
+   justru memakan kuota rows_read yang sedang hampir habis. Semua batas laju
+   (termasuk endpoint mahal) dihitung lewat Cache API; batas per-isolate, tetapi
+   cukup untuk menahan penyalahgunaan dan tidak memakan kuota D1. */
+const D1_LIMIT_LABELS = new Set();
 
 async function exceeded(context, url) {
   const rule = limitFor(url.pathname);

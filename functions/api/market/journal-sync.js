@@ -43,6 +43,18 @@ async function ensureTable(db) {
       owner_email TEXT PRIMARY KEY, cleared_at INTEGER NOT NULL
     )
   `).run();
+  // Indeks: query journal memfilter channel/status/issued_at dan outcome_at.
+  // Tanpa indeks, D1 memindai seluruh tabel tiap panggilan (biaya rows_read).
+  for (const ddl of [
+    'CREATE INDEX IF NOT EXISTS idx_csl_channel_status ON cloud_signal_locks(channel, status, issued_at)',
+    'CREATE INDEX IF NOT EXISTS idx_csl_channel_owner ON cloud_signal_locks(channel, owner_email, status)',
+    'CREATE INDEX IF NOT EXISTS idx_csl_outcome ON cloud_signal_locks(channel, status, outcome_at)'
+  ]) {
+    try { await db.prepare(ddl).run(); } catch (e) {}
+  }
+  // Pangkas baris lama agar tabel tidak tumbuh tanpa batas (mengurangi rows_read).
+  try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status != 'ACTIVE' AND issued_at < ?1").bind(Date.now() - 180 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
+  try { await db.prepare("DELETE FROM cloud_signal_locks WHERE status = 'ACTIVE' AND issued_at < ?1").bind(Date.now() - 7 * 24 * 60 * 60 * 1000).run(); } catch (e) {}
 }
 
 async function resolveScope(request, env) {

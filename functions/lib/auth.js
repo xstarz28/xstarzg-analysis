@@ -111,7 +111,13 @@ export async function resolvePrivilegedAccess(request, env) {
   const payload = await verifyJwt(token, secret);
   if (!payload || !payload.email) return { ok: false, reason: 'invalid_session' };
   const email = String(payload.email).trim().toLowerCase();
-  const until = await d1VipUntil(env, email);
+  // Kurangi baca D1: entitlement baru perlu dicek saat sesi VIP kedaluwarsa atau
+  // mendekati kedaluwarsa (<=7 hari). Sesi yang masih jauh dari kedaluwarsa
+  // memakai nilai token.
+  const tokenUntil = Number(payload.vipUntil) || 0;
+  const until = (tokenUntil > Date.now() + 7 * 24 * 60 * 60 * 1000)
+    ? tokenUntil
+    : await d1VipUntil(env, email);
   const user = {
     email,
     name: payload.name,
