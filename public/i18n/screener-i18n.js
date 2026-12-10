@@ -15,6 +15,12 @@ export const SCREENER_LANGUAGES = [
   'id', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'ar', 'ru', 'es', 'pt',
   'fr', 'de', 'hi', 'tr', 'vi', 'th', 'ms', 'nl', 'it', 'pl'
 ];
+export const SCREENER_LANGUAGE_NAMES = {
+  id: 'Bahasa Indonesia', en: 'English', 'zh-CN': '简体中文', 'zh-TW': '繁體中文',
+  ja: '日本語', ko: '한국어', ar: 'العربية', ru: 'Русский', es: 'Español', pt: 'Português',
+  fr: 'Français', de: 'Deutsch', hi: 'हिन्दी', tr: 'Türkçe', vi: 'Tiếng Việt', th: 'ไทย',
+  ms: 'Bahasa Melayu', nl: 'Nederlands', it: 'Italiano', pl: 'Polski'
+};
 const RTL_LANGUAGES = new Set(['ar']);
 const DICT_VERSION = '2027.104';
 
@@ -48,9 +54,13 @@ export function detectScreenerLang() {
   } catch (e) {}
   for (const tag of browserTags()) {
     const code = resolveScreenerLang(tag);
-    if (code) return code;
+    /* Bahasa Indonesia adalah teks sumber halaman ini. Dulu browser Inggris
+       langsung memilih English, sehingga kalimat Indonesia yang belum punya
+       padanan tampil bercampur. Sekarang Indonesia tetap jadi pilihan pertama
+       dan pembaca bahasa lain memakai pemilih bahasa di kepala halaman. */
+    if (code === 'id' || code === 'en') return code;
   }
-  return 'en';
+  return 'id';
 }
 
 let lang = 'en';

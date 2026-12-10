@@ -2902,12 +2902,17 @@ function applyPillarProfile(a, grid, heading, isMacro) {
   });
   var used = grid.children.length;
   if (heading) {
+    var isId = (typeof window !== 'undefined' && window.XSI18N && typeof window.XSI18N.getLanguage === 'function'
+      ? window.XSI18N.getLanguage() : 'en') === 'id';
+    var brainTxt = prof.brain === 'SCALP' ? 'SCALPING' : 'SNIPER';
+    var assetTxt = String(prof.assetClass || '').toUpperCase();
     heading.removeAttribute('data-i18n');
     heading.textContent = isMacro
-      ? ('🌍 ' + used + ' Pilar Makroekonomi, Likuiditas & Institusional')
-      : ('🔬 ' + used + ' Pilar Teknikal & Smart Money Concepts (profil ' +
-        (prof.brain === 'SCALP' ? 'SCALPING' : 'SNIPER') + ' · ' +
-        String(prof.assetClass || '').toUpperCase() + ')');
+      ? (isId ? '🌍 ' + used + ' Pilar Makroekonomi, Likuiditas & Institusional'
+        : '🌍 ' + used + ' Macro, Liquidity & Institutional Pillars')
+      : (isId
+        ? '🔬 ' + used + ' Pilar Teknikal & Smart Money Concepts (profil ' + brainTxt + ' · ' + assetTxt + ')'
+        : '🔬 ' + used + ' Technical & Smart Money Concepts Pillars (' + brainTxt + ' · ' + assetTxt + ' profile)');
   }
 }
 function renderPillars(a) {

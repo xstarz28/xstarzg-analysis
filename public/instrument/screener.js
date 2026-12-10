@@ -15,7 +15,7 @@
 
 const ENGINE_VERSION = '2027.104';
 
-import { loadScreenerI18n, screenerLang, screenerDict, screenerDir } from '/i18n/screener-i18n.js';
+import { loadScreenerI18n, screenerLang, screenerDict, screenerDir, SCREENER_LANGUAGES, SCREENER_LANGUAGE_NAMES } from '/i18n/screener-i18n.js?v=2027.115';
 
 /* ---------------------------------------------------------------------------
    BAHASA HALAMAN
@@ -765,8 +765,10 @@ function enrichTriggers(rows) {
      dihitung M5-nya saat tab scalping aktif. */
   let scalpPool = [];
   if (scalpViewOn()) {
-    scalpPool = rows.filter(r => !r.pass && Number(r.score) >= CFG.minScore - 10)
-      .sort((a, b) => b.score - a.score).slice(0, 6);
+    /* Ambil 10 skor tertinggi tanpa ambang: papan scalping harus tetap terisi
+       walaupun sniper H1 sedang menahan semua instrumen. */
+    scalpPool = rows.filter(r => !r.pass)
+      .sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0)).slice(0, 10);
   }
   const candidates = passRows.concat(scalpPool);
   return mapLimit(candidates, 4, row => {
@@ -2277,7 +2279,27 @@ function applyScreenerView(view) {
   }
 }
 
+/* Pemilih bahasa di kepala halaman. Satu kunci dengan terminal, jadi pilihan
+   di sini juga dipakai halaman utama. */
+function bootLangPicker() {
+  const sel = el('screenerLang');
+  if (!sel) return;
+  sel.innerHTML = '';
+  SCREENER_LANGUAGES.forEach(code => {
+    const opt = document.createElement('option');
+    opt.value = code;
+    opt.textContent = SCREENER_LANGUAGE_NAMES[code] || code;
+    sel.appendChild(opt);
+  });
+  sel.value = XS_LANG;
+  sel.addEventListener('change', () => {
+    try { localStorage.setItem('xstarzg_lang', sel.value); } catch (e) {}
+    location.reload();
+  });
+}
+
 async function boot() {
+  bootLangPicker();
   Array.prototype.forEach.call(document.querySelectorAll('.view-tab'), b => {
     b.addEventListener('click', () => applyScreenerView(b.getAttribute('data-view')));
   });
