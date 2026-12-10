@@ -8089,7 +8089,13 @@ function initPriceAlarmUi() {
   } catch (e) {}
   paRenderList();
 }
-setInterval(paPoll, PA_TICK_MS);
+/* v2027.109: polling alarm harga tidak lagi jalan saat tab di latar belakang.
+   Dulu app terus meminta data tiap tick walau tidak dilihat, sehingga laptop
+   yang membiarkan tab terbuka ikut berat (Chrome kehabisan memori). */
+setInterval(function () {
+  try { if (typeof document !== 'undefined' && document.hidden) return; } catch (e) {}
+  paPoll();
+}, PA_TICK_MS);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) paPoll(true); });
 
 /* Alarm lonceng juga dicatat ke cloud agar bot cloud tetap memantaunya walau
