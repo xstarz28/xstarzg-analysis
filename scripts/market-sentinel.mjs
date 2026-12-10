@@ -118,7 +118,15 @@ export async function alertUpcomingNews(cache) {
   }
 
   const now = Date.now();
-  cache.newsNotified = cache.newsNotified || {};
+  /* Cache lama (sebelum live-monitor mengirim news) bisa berisi penanda
+     "sudah dikirim" yang sebenarnya gagal. Sekali ini saja, buang penanda lama
+     agar event dicoba ulang. */
+  if (cache.newsCacheVersion !== 2) {
+    cache.newsNotified = {};
+    cache.newsCacheVersion = 2;
+  } else {
+    cache.newsNotified = cache.newsNotified || {};
+  }
   for (const [key, at] of Object.entries(cache.newsNotified)) {
     if (now - Number(at) > 24 * 3600 * 1000) delete cache.newsNotified[key];
   }
