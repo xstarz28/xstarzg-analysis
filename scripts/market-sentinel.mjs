@@ -86,7 +86,7 @@ export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, window
     if (!NEWS_CURRENCIES.has(ccy)) continue;
     const ts = Number(event.ts);
     if (!Number.isFinite(ts) || ts <= now || ts - now > windowMs) continue;
-    const key = 'news-v2|' + (event.id || (ts + '|' + ccy + '|' + String(event.title || '').slice(0, 30)));
+    const key = 'news|' + (event.id || (ts + '|' + ccy + '|' + String(event.title || '').slice(0, 30)));
     if (seen[key]) continue;
     out.push({ key, event, impact, minutes: Math.max(1, Math.round((ts - now) / 60000)) });
   }
