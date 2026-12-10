@@ -379,6 +379,36 @@ function detectAmdPhase(candles, atrVal) {
   return { phase: null, manipSide: 0 };
 }
 
+/* Internal vs External Range Liquidity (IRL / ERL).
+   Dealing range = high & low tertinggi/terendah 120 candle terakhir (external
+   liquidity: target institusi). Di dalamnya ada swing terakhir (internal
+   liquidity: tempat harga biasanya bereaksi dulu). Harga yang menempel di tepi
+   range = EXTERNAL (target), di tengah = INTERNAL (bahan retracement). */
+function detectRangeLiquidity(candles, swings, atrVal) {
+  const w = candles.slice(-120);
+  if (w.length < 20) return { externalHigh: null, externalLow: null, internalHigh: null, internalLow: null, zone: null, bias: 0 };
+  const externalHigh = Math.max(...w.map(c => c.high));
+  const externalLow = Math.min(...w.map(c => c.low));
+  const span = externalHigh - externalLow;
+  if (!(span > 0)) return { externalHigh: null, externalLow: null, internalHigh: null, internalLow: null, zone: null, bias: 0 };
+  const lastPrice = w[w.length - 1].close;
+  const pos = (lastPrice - externalLow) / span;   // 0 = dasar range, 1 = puncak
+  /* Internal swings: dua swing terkonfirmasi terakhir di dalam range. */
+  const inside = (swings || []).filter(s => s && s.price >= externalLow && s.price <= externalHigh);
+  const highs = inside.filter(s => s.type === 'HIGH');
+  const lows = inside.filter(s => s.type === 'LOW');
+  const internalHigh = highs.length ? highs[highs.length - 1].price : (externalLow + span * 0.75);
+  const internalLow = lows.length ? lows[lows.length - 1].price : (externalLow + span * 0.25);
+  const edge = Math.max(0.12 * span, (atrVal || 0) * 0.35);
+  let zone = 'INTERNAL';
+  if (lastPrice >= externalHigh - edge) zone = 'EXTERNAL_HIGH';
+  else if (lastPrice <= externalLow + edge) zone = 'EXTERNAL_LOW';
+  /* Bias: di tepi atas = likuiditas atas sudah diambil (rawan balik turun),
+     di tepi bawah = likuiditas bawah sudah diambil (rawan balik naik). */
+  const bias = zone === 'EXTERNAL_HIGH' ? -1 : zone === 'EXTERNAL_LOW' ? 1 : 0;
+  return { externalHigh, externalLow, internalHigh, internalLow, zone, bias, pos: Number(pos.toFixed(3)) };
+}
+
 export function detectIctAtlas(candles, swings, atrVal, timefameParam, obs) {
   const a = Math.max(atrVal || 0, candles[candles.length - 1].close * 1e-8);
   const price = candles[candles.length - 1].close;
@@ -392,8 +422,9 @@ export function detectIctAtlas(candles, swings, atrVal, timefameParam, obs) {
   const drawAbove = above.length ? Math.min(...above) : null;
   const drawBelow = below.length ? Math.max(...below) : null;
   const bm = detectBreakerMitigation(candles, obs || {});
+  const range = detectRangeLiquidity(candles, swings, atrVal);
   return {
-    session: sess, cisd, fvg, ote, amd, bm,
+    session: sess, cisd, fvg, ote, amd, bm, range,
     draw: {
       above: drawAbove, aboveDistAtr: drawAbove != null ? Number(((drawAbove - price) / a).toFixed(2)) : null,
       below: drawBelow, belowDistAtr: drawBelow != null ? Number(((price - drawBelow) / a).toFixed(2)) : null
@@ -1861,6 +1892,10 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     txt(`[CFTC COT & Fundamental] Spekulan Institusi ${fundamentalCot.specLongPct}% Long (${fundamentalCot.institutionalBias}) | ${fundamentalCot.valuationMetrics}.`, `[CFTC COT & Fundamentals] Institutional Speculators ${fundamentalCot.specLongPct}% Long (${fundamentalCot.institutionalBias}) | ${fundamentalCot.valuationMetrics}.`),
     txt(`[Fundamental Terukur] Siklus ${macroQuant.posCyclePct}% range | Drawdown ${macroQuant.drawdownPct}% dari puncak | Momentum naik ${macroQuant.upClosesPct}% | Persentil ATR ${macroQuant.atrPercentile}% | ${macroQuant.sessionQuality} | HTF ${macroQuant.htfAligned ? 'SELARAS' : 'TIDAK SELARAS'} | Adj ${macroQuant.macroAdj > 0 ? '+' : ''}${macroQuant.macroAdj}.`, `[Measured Fundamentals] Cycle ${macroQuant.posCyclePct}% of range | Drawdown ${macroQuant.drawdownPct}% from peak | Up-momentum ${macroQuant.upClosesPct}% | ATR percentile ${macroQuant.atrPercentile}% | ${macroQuant.sessionQuality} | HTF ${macroQuant.htfAligned ? 'ALIGNED' : 'NOT ALIGNED'} | Adj ${macroQuant.macroAdj > 0 ? '+' : ''}${macroQuant.macroAdj}.`),
     txt(`[ICT Atlas] CISD ${ict.cisd.dir > 0 ? 'BULLISH ▲' : ict.cisd.dir < 0 ? 'BEARISH ▼' : 'netral'}${ict.cisd.level ? ' @ ' + Number(ict.cisd.level.toPrecision(7)) : ''} | AMD: ${amdLabel} | Draw on liquidity atas ${ict.draw.aboveDistAtr != null ? ict.draw.aboveDistAtr + ' ATR' : '-'} / bawah ${ict.draw.belowDistAtr != null ? ict.draw.belowDistAtr + ' ATR' : '-'}${ict.fvg.bpr ? ' | BPR aktif (zona seimbang kuat)' : ''}${ict.bm.bearBreaker || ict.bm.bullBreaker ? ' | Breaker ' + (ict.bm.bullBreaker ? 'BULL (support flip)' : 'BEAR (resisten flip)') : ''} | AdjAtlas ${ictAdj.val != null ? (ictAdj.val > 0 ? '+' : '') + ictAdj.val : 0}.`, `[ICT Atlas] CISD ${ict.cisd.dir > 0 ? 'BULLISH ▲' : ict.cisd.dir < 0 ? 'BEARISH ▼' : 'neutral'}${ict.cisd.level ? ' @ ' + Number(ict.cisd.level.toPrecision(7)) : ''} | AMD: ${amdLabel} | Draw on liquidity above ${ict.draw.aboveDistAtr != null ? ict.draw.aboveDistAtr + ' ATR' : '-'} / below ${ict.draw.belowDistAtr != null ? ict.draw.belowDistAtr + ' ATR' : '-'}${ict.fvg.bpr ? ' | BPR active (strong balance zone)' : ''}${ict.bm.bearBreaker || ict.bm.bullBreaker ? ' | Breaker ' + (ict.bm.bullBreaker ? 'BULL (support flip)' : 'BEAR (resistance flip)') : ''} | AdjAtlas ${ictAdj.val != null ? (ictAdj.val > 0 ? '+' : '') + ictAdj.val : 0}.`),
+    ict.range && ict.range.zone ? txt(
+      `[IRL/ERL] ${ict.range.zone === 'EXTERNAL_HIGH' ? 'EXTERNAL LIQUIDITY ATAS (target sudah diraih)' : ict.range.zone === 'EXTERNAL_LOW' ? 'EXTERNAL LIQUIDITY BAWAH (target sudah diraih)' : 'INTERNAL RANGE LIQUIDITY (di dalam range)'} | Range kerja ${Number(ict.range.externalLow.toPrecision(7))} – ${Number(ict.range.externalHigh.toPrecision(7))} | Internal ${Number(ict.range.internalLow.toPrecision(7))} – ${Number(ict.range.internalHigh.toPrecision(7))} | Posisi ${ict.range.pos} (0 = dasar, 1 = puncak). ${ict.range.bias < 0 ? 'Harga di tepi atas: likuiditas atas sudah diambil, rawan balik turun.' : ict.range.bias > 0 ? 'Harga di tepi bawah: likuiditas bawah sudah diambil, rawan balik naik.' : 'Harga di tengah range: target berikutnya tepi range (external liquidity).'}`,
+      `[IRL/ERL] ${ict.range.zone === 'EXTERNAL_HIGH' ? 'EXTERNAL LIQUIDITY ABOVE (target already taken)' : ict.range.zone === 'EXTERNAL_LOW' ? 'EXTERNAL LIQUIDITY BELOW (target already taken)' : 'INTERNAL RANGE LIQUIDITY (inside the range)'} | Dealing range ${Number(ict.range.externalLow.toPrecision(7))} – ${Number(ict.range.externalHigh.toPrecision(7))} | Internal ${Number(ict.range.internalLow.toPrecision(7))} – ${Number(ict.range.internalHigh.toPrecision(7))} | Position ${ict.range.pos} (0 = low, 1 = high). ${ict.range.bias < 0 ? 'Price at the top edge: upper liquidity is taken, reversal down is likely.' : ict.range.bias > 0 ? 'Price at the bottom edge: lower liquidity is taken, reversal up is likely.' : 'Price in the middle of the range: next target is a range edge (external liquidity).'}`
+    ) : [],
     txt(`[Rencana Master] Mode ${masterProfile.mode} | Risiko ${masterProfile.riskPct}% per posisi | Setengah di TP1 -> SL geser Break-Even | Runner TP2/TP3 | Maks ${masterProfile.maxActivePositions} posisi aktif berjalan.`, `[Master Plan] Mode ${masterProfile.mode} | Risk ${masterProfile.riskPct}% per position | Half off at TP1 -> SL to Break-Even | Runner TP2/TP3 | Max ${masterProfile.maxActivePositions} active positions.`),
     ...((!eligible && (cisdCounterVeto || fomoVeto || !persistOk || !seqOk)) ? [txt(`[Sabar Master] Disiplin master = MENUNGGU: ${cisdCounterVeto ? 'CISD masih lawan arah (delivery berbalik)' : fomoVeto ? 'harga sudah terlalu jauh dari zona OTE — jangan mengejar kereta' : !persistOk ? 'candle ke-2 searah belum lahir' : 'sweep→BOS + volume belum lengkap'}. Entry tergesa adalah penyebab loss terbesar; setup berikutnya pasti datang.`, `[Master Patience] Master discipline = WAIT: ${cisdCounterVeto ? 'CISD is still counter-trend (delivery reversed)' : fomoVeto ? 'price is already too far from the OTE zone — never chase the train' : !persistOk ? 'the 2nd aligned candle has not formed yet' : 'sweep→BOS + volume is incomplete'}. Rushed entries are the biggest cause of losses; the next setup will come.`)] : []),
     txt(`[${brain === 'SCALP' ? 'SCALP Micro' : 'SNIPER Struktur'}] ${brain === 'SCALP' ? `VWAP30 ${brainMetrics.microVwap} | EMA9/21 ${brainMetrics.ema9}/${brainMetrics.ema21} | RSI(7) ${brainMetrics.rsi7} | Tekanan orderflow BUY ${brainMetrics.buyVolPct}% | Kecepatan tape ${brainMetrics.tapeVelPct}%` : `Posisi range 90 candle ${brainMetrics.posInRangePct}% | BOS50 ${brainMetrics.bosDir > 0 ? 'NAIK' : brainMetrics.bosDir < 0 ? 'TURUN' : '-'} | Trend EMA200 ${brainMetrics.ema200Aligned ? 'SELARAS' : 'TIDAK'} | Zona demand ${brainMetrics.distDemandAtr} ATR / supply ${brainMetrics.distSupplyAtr} ATR`} | AdjOtak ${brainMetrics.brainAdj > 0 ? '+' : ''}${brainMetrics.brainAdj}.`, `[${brain === 'SCALP' ? 'SCALP Micro' : 'SNIPER Structure'}] ${brain === 'SCALP' ? `VWAP30 ${brainMetrics.microVwap} | EMA9/21 ${brainMetrics.ema9}/${brainMetrics.ema21} | RSI(7) ${brainMetrics.rsi7} | BUY orderflow pressure ${brainMetrics.buyVolPct}% | Tape velocity ${brainMetrics.tapeVelPct}%` : `90-candle range position ${brainMetrics.posInRangePct}% | BOS50 ${brainMetrics.bosDir > 0 ? 'UP' : brainMetrics.bosDir < 0 ? 'DOWN' : '-'} | EMA200 trend ${brainMetrics.ema200Aligned ? 'ALIGNED' : 'NOT'} | Demand zone ${brainMetrics.distDemandAtr} ATR / supply ${brainMetrics.distSupplyAtr} ATR`} | Brain adj ${brainMetrics.brainAdj > 0 ? '+' : ''}${brainMetrics.brainAdj}.`),
