@@ -5157,7 +5157,10 @@ function renderNewsPanel() {
       (ver.goldImpact ? ('<div style="font-size:9.8px;color:#fde68a;font-weight:600;">' + goldImpactHeader + escH(ver.goldImpact) + '</div>') : '') +
     '</div>';
 
-    html += '<div class="radar-card" style="cursor:default;' + (done ? 'opacity:0.85;' : '') + '">' +
+    /* Fungsi ini harus MENGEMBALIKAN string kartu, bukan menulis ke `html`.
+       Versi lama menulis ke `html` lalu mengembalikan undefined, sehingga
+       pemanggil menempelkan teks "undefined" untuk setiap kartu agenda/history. */
+    return '<div class="radar-card" style="cursor:default;' + (done ? 'opacity:0.85;' : '') + '">' +
       '<div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start;min-width:0;">' +
         '<span style="font-size:12px;font-weight:700;color:var(--text-bright);line-height:1.35;word-break:break-word;min-width:0;flex:1;">' + escH(ev.title) + '</span>' +
         '<span style="flex-shrink:0;font-size:10px;padding:2px 8px;border-radius:99px;background:' + impCol + '22;color:' + impCol + ';border:1px solid ' + impCol + '55;white-space:nowrap;">' + impTxt + '</span>' +

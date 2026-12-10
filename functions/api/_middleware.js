@@ -44,13 +44,19 @@ export function limitForBucket(pathname) {
 }
 
 /* Menambah hitungan satu permintaan. Mengembalikan objek blokir bila kuota lewat. */
+let rateTableReady = false;
+
 export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) {
   if (!db || !key || !max) return { blocked: false, error: 'no-db' };
   const windowMs = windowSec * 1000;
   const slot = Math.floor(nowMs / windowMs);
   let row = null;
   try {
-    await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
+    // DDL cukup sekali per isolate: dulu dijalankan pada SETIAP permintaan /api/*.
+    if (!rateTableReady) {
+      await db.prepare('CREATE TABLE IF NOT EXISTS rate_limit (key TEXT PRIMARY KEY, slot INTEGER NOT NULL, count INTEGER NOT NULL)').run();
+      rateTableReady = true;
+    }
     // Dua langkah deterministik: naikkan bila masih jendela yang sama, selain itu mulai dari 1.
     const bumped = await db.prepare('UPDATE rate_limit SET count = count + 1 WHERE key = ?1 AND slot = ?2')
       .bind(key, slot)
@@ -107,12 +113,18 @@ export async function checkRateLimit(options) {
   return null;
 }
 
+/* Kuota D1 harian (baris dibaca) cepat habis karena setiap panggilan
+   /api/* dulu menulis + membaca tabel rate_limit di D1 (3-4 operasi).
+   Sekarang D1 hanya dipakai untuk endpoint mahal (label selain 'default');
+   jaring pengaman umum 600/menit tetap ada tetapi dihitung di Cache API. */
+const D1_LIMIT_LABELS = new Set(['dex', 'fundamentals', 'billing-verify', 'billing', 'analyze', 'quotes', 'ohlcv', 'analysis', 'scanner']);
+
 async function exceeded(context, url) {
   const rule = limitFor(url.pathname);
   if (!rule) return null;
   const key = rule.label + ':' + clientIp(context.request);
   const env = context.env || {};
-  if (env.DB) return d1Limit(env.DB, key, rule.max);
+  if (env.DB && D1_LIMIT_LABELS.has(rule.label)) return d1Limit(env.DB, key, rule.max);
   if (typeof caches === 'undefined') return null;
   return checkRateLimit({
     cache: caches.default,
