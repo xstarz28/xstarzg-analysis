@@ -60,14 +60,21 @@ function browserLanguageTags() {
   return tags;
 }
 
-/* Urutan prioritas: pilihan tersimpan -> bahasa Indonesia (teks sumber).
-   Dulu bahasa sistem perangkat menang, sehingga browser Inggris mendapat
-   halaman setengah Indonesia setengah Inggris karena teks sumbernya Indonesia.
-   Pembaca bahasa lain mengganti lewat menu bahasa; pilihannya disimpan. */
+/* Urutan prioritas: pilihan tersimpan -> bahasa sistem/perangkat -> Indonesia.
+   Pilihan tersimpan tetap menang. Jika belum ada, ikuti bahasa browser/system
+   agar halaman tidak memaksa Indonesia pada pengguna yang sistemnya Inggris.
+   Fallback akhir tetap Indonesia (teks sumber) bila bahasa sistem tidak didukung. */
 export function detectInitialLanguage() {
   try {
     const saved = resolveLanguage(localStorage.getItem(LANG_STORAGE_KEY));
     if (saved) return saved;
+  } catch (_) {}
+  try {
+    const tags = browserLanguageTags();
+    for (const tag of tags) {
+      const resolved = resolveLanguage(tag);
+      if (resolved) return resolved;
+    }
   } catch (_) {}
   return 'id';
 }

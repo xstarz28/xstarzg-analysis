@@ -626,7 +626,7 @@ chk('bahasa bawaan Indonesia dan pilihan tersimpan tetap menang',
   i18nIndex.includes("export const FALLBACK_LANGUAGE = 'en';") &&
   i18nIndex.includes('export function resolveLanguage(tag)') &&
   i18nIndex.includes('const saved = resolveLanguage(localStorage.getItem(LANG_STORAGE_KEY));') &&
-  /if \(saved\) return saved;\s*\}\s*catch \(_\) \{\}\s*return 'id';/.test(i18nIndex));
+  /if \(saved\) return saved;[\s\S]*browserLanguageTags\(\)[\s\S]*return 'id';/.test(i18nIndex));
 chk('notifikasi sentinel jatuh ke English bila bahasa penerima tidak dikenal',
   sentinelScript.includes("const lang = typeof rec === 'object' ? (rec.lang || 'en') : 'en';"));
 chk('halaman Performance & Track Record tersedia dan dihitung dari jurnal',
