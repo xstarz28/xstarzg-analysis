@@ -22,7 +22,10 @@ async function test(name, fn) {
 }
 
 const HOUR = 3600 * 1000;
-const now = Date.now();
+/* Statistik jurnal direset mulai 10 Des 2026 00:00 UTC, jadi contoh trade di
+   sini dipaku setelah tanggal itu. Tanpa ini, trade "beberapa jam lalu" bisa
+   jatuh sebelum reset dan ikut dibuang dari hitungan tes. */
+const now = Date.UTC(2026, 11, 12, 12, 0, 0);
 
 const ROWS = [
   {

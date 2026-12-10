@@ -1973,10 +1973,17 @@ function readStoredJwt() {
    Sekarang 401/403 dicoba ulang dengan header Authorization. */
 function loadJson(url) {
   const jwt = readStoredJwt();
-  return fetch(url, { cache: 'no-store' })
+  /* v2027.112: token dikirim sejak permintaan PERTAMA. Dulu header baru
+     ditambahkan setelah 403, dan bila cookie sesi tidak ikut (PWA / Safari),
+     pemilik akun tetap jatuh ke teaser 3 instrumen — pemilik terlihat seperti
+     user free. */
+  const opts = jwt
+    ? { cache: 'no-store', headers: { Authorization: 'Bearer ' + jwt } }
+    : { cache: 'no-store' };
+  return fetch(url, opts)
     .then(res => {
       if ((res.status === 401 || res.status === 403) && jwt) {
-        return fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + jwt } });
+        return fetch(url, { cache: 'no-store', headers: { Authorization: 'Bearer ' + jwt, 'X-Xstarzg-Retry': '1' } });
       }
       return res;
     })

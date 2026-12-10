@@ -36,6 +36,9 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS });
 }
 
+/* Rekor direset dari nol; lihat catatan di public-journal.js. */
+const STATS_EPOCH_MS = Date.UTC(2026, 11, 10, 0, 0, 0);
+
 export function aggregatePerformance(rows = []) {
   let wins = 0, losses = 0, be = 0, invalid = 0;
   let totalR = 0, grossWin = 0, grossLoss = 0, equity = 0, peak = 0, maxDD = 0;
@@ -118,7 +121,13 @@ export async function onRequestGet({ env }) {
       ORDER BY COALESCE(outcome_at, issued_at) DESC
       LIMIT 500
     `).all();
-    const rows = (result && result.results) || [];
+    /* Rekor direset 10 Des 2026: trade dari mesin versi lama tidak ikut
+       dihitung. Disaring di sini (bukan di aggregatePerformance) supaya fungsi
+       murni itu tetap bisa diuji dengan data contoh. */
+    const rows = ((result && result.results) || []).filter((row) => {
+      const at = Number(row.at || row.issued_at || row.outcome_at || 0);
+      return !at || at >= STATS_EPOCH_MS;
+    });
     const stats = aggregatePerformance(rows.map(row => ({
       ...row,
       status: row.outcome_status || row.status,

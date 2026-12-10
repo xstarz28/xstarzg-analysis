@@ -67,8 +67,16 @@ function toTrade(row) {
   };
 }
 
+/* Rekor direset dari nol. Data sebelum 10 Des 2026 berasal dari masa ketika
+   mesin masih memberi skor tanpa keunggulan (WR 7%) dan sebagian levelnya
+   cacat (mis. SL 47% dari entry), jadi angka itu tidak boleh dicampur dengan
+   performa sinyal yang sekarang. Trade lama tetap tampil di daftar, tapi
+   tidak dihitung dalam statistik. */
+export const STATS_EPOCH_MS = Date.UTC(2026, 11, 10, 0, 0, 0);
+
 function summarise(trades) {
   const counts = {};
+  let considered = 0;
   let tp = 0;
   let sl = 0;
   let be = 0;
@@ -76,6 +84,9 @@ function summarise(trades) {
   let holdSum = 0;
   let holdCount = 0;
   for (const t of trades) {
+    const opened = Number(t.openedAt || 0);
+    if (opened && opened < STATS_EPOCH_MS) continue;
+    considered++;
     const status = String(t.status || '').toUpperCase();
     counts[status] = (counts[status] || 0) + 1;
     if (RESOLVED_TP.has(status)) tp++;
@@ -91,7 +102,8 @@ function summarise(trades) {
   }
   const decided = tp + sl;
   return {
-    closed: trades.length,
+    closed: considered,
+    statsSince: new Date(STATS_EPOCH_MS).toISOString(),
     tp,
     sl,
     be,
