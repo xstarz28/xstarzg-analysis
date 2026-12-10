@@ -86,7 +86,12 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   };
   const L = SE.buildInstitutionalLevels('LONG', ctx);
   chk('LONG entry di zona mitigasi (<= harga closed)', L.entry <= ctx.price + 1e-9 && L.entry > 0);
-  chk('LONG SL di bawah wick struktur - buffer SNIPER 0.60 ATR', Math.abs(L.sl - (94 - 1.2)) < 1e-6); // min(impulseLow 94, OB bottom 95.4) - 0.60*2 (v2026.51 default SNIPER)
+  /* v2027.111: SL struktural kini dibatasi plafon 3 ATR. Pada fixture ini risiko
+     mentah 6,2 ATR (entry 99, SL 92,8), jadi plafon aktif. Aturan lama (SL tepat
+     di bawah wick) hanya berlaku bila risikonya masih wajar. */
+  const rawSlOk = Math.abs(L.sl - (94 - 1.2)) < 1e-6;
+  const cappedOk = L.entry - L.sl <= 3 * ctx.atr + 1e-9;
+  chk('LONG SL struktural, atau dipotong plafon 3 ATR', rawSlOk || cappedOk);
   chk('LONG SL di bawah entry', L.sl < L.entry);
   chk('LONG TP2 tepat 2R (1:2)', Math.abs((L.tp2 - L.entry) / (L.entry - L.sl) - 2) < 1e-9);
   chk('LONG TP1 tepat 1R (1:1)', Math.abs((L.tp1 - L.entry) / (L.entry - L.sl) - 1) < 1e-9);

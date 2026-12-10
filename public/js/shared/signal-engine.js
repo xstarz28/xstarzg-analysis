@@ -127,6 +127,10 @@ export const STRICT_MIN_WINRATE = 78;    // tier ELITE (winrate historis >= 78%)
 export const PRO_MIN_SCORE = 62;         // tier PRO  (skor konfluensi >= 62)
 export const PRO_MIN_WINRATE = 50;       // tier PRO  (winrate historis >= 50% + expectancy positif)
 const SL_BUFFER_ATR = 0.45;
+/* Plafon jarak SL dalam ATR. SL struktural (swing/order block jauh) bisa
+   menghasilkan risiko puluhan persen, dan sinyal seperti itu tidak mungkin
+   menang karena TP1 = 1R. */
+const SL_MAX_ATR = 3.0;
 const OVEREXT_ATR = 1.2;
 const WALL_ROOM_ATR = 1.5;
 const MIN_RR_TP2 = 2.2;
@@ -618,6 +622,11 @@ export function buildInstitutionalLevels(dir, ctx) {
     if (sl >= entry) sl = entry - risk.min;
     const minRiskDist = (brainMode === 'SCALP' ? 1.0 : 1.2) * a;
     if (entry - sl < minRiskDist) sl = entry - minRiskDist;
+    /* v2027.111: SL struktural TIDAK boleh lebih jauh dari plafon risiko.
+       Bukti jurnal: MKR/USDT SHORT keluar dengan entry 992,22 dan SL 1460,37
+       (risiko 47%). Level sejauh itu tidak mungkin menang, karena TP1 = 1R
+       berarti target 47% di bawah harga. Sekarang risiko dipotong ke plafon. */
+    if (entry - sl > SL_MAX_ATR * a) sl = entry - SL_MAX_ATR * a;
     const r = entry - sl;
     tp1 = entry + 1.0 * r;
     tp2 = entry + 2.0 * r;
@@ -634,6 +643,8 @@ export function buildInstitutionalLevels(dir, ctx) {
   if (sl <= entry) sl = entry + risk.min;
   const minRiskDist = (brainMode === 'SCALP' ? 1.0 : 1.2) * a;
   if (sl - entry < minRiskDist) sl = entry + minRiskDist;
+  // Plafon risiko yang sama (lihat catatan pada cabang LONG di atas).
+  if (sl - entry > SL_MAX_ATR * a) sl = entry + SL_MAX_ATR * a;
   const r = sl - entry;
   tp1 = entry - 1.0 * r;
   tp2 = entry - 2.0 * r;
