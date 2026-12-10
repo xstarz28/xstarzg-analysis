@@ -76,10 +76,14 @@ export async function d1Limit(db, key, max, nowMs = Date.now(), windowSec = 60) 
         retryAfter: Math.max(1, Math.ceil((windowMs - (nowMs % windowMs)) / 1000))
       };
     }
-    // Bersihkan baris lama sesekali agar tabel tidak tumbuh tanpa batas.
-    if (Math.random() < 0.02) {
-      try { await db.prepare('DELETE FROM rate_limit WHERE slot < ?1').bind(slot - 5).run(); } catch (e) { /* opsional */ }
-    }
+    /* v2027.109: pembersihan baris lama DIHENTIKAN.
+       `DELETE ... WHERE slot < ?` tanpa indeks memindai SELURUH tabel, dan
+       D1 menghitung setiap baris yang dipindai sebagai `rows_read`. Dengan
+       tabel ribuan baris dan pembersihan tiap ~50 permintaan, ini membaca
+       ratusan ribu baris sehari tanpa satu pun pengguna membuka situs.
+       Tabel tidak perlu dibersihkan: satu baris per (label + IP), diperbarui
+       di tempat oleh UPDATE/ON CONFLICT, jadi ukurannya tidak tumbuh karena
+       jumlah permintaan. */
   } catch (e) {
     // DB bermasalah: jangan blokir pengguna, tetapi laporkan sebabnya lewat header.
     return { blocked: false, limit: max, count: null, error: String((e && e.message) || e).slice(0, 120) };
