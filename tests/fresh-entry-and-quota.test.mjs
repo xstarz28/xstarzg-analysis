@@ -10,7 +10,7 @@ const R = (p) => fs.readFileSync(path.join(ROOT, '..', p), 'utf8');
 test('sentinel tidak mengumumkan ulang posisi yang masih berjalan (anti entry telat)', () => {
   const sentinel = R('scripts/market-sentinel.mjs');
   assert.ok(sentinel.includes('const runningLock = cache.slPlusLocks ? cache.slPlusLocks[lockKey] : null;'));
-  assert.ok(sentinel.includes('!runningLive && a.signalEligible'), 'sinyal baru hanya saat tidak ada lock berjalan');
+  assert.ok(sentinel.includes('!runningLive && engineOk'), 'sinyal baru hanya saat tidak ada lock berjalan');
   assert.ok(sentinel.includes('anti entry telat'));
 });
 

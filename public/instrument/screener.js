@@ -606,6 +606,9 @@ function scanCryptoOnce() {
       winRate: a.gating && isFinite(a.gating.winRate) ? a.gating.winRate : null,
       levels: a.levels || {},
       vetoes: (a.direction === 'SHORT' ? (a.gating && a.gating.vetoShort) : (a.gating && a.gating.vetoLong)) || [],
+      /* Kode gerbang yang aktif, apa adanya dari mesin. Ini yang membuat
+         "kenapa belum ada sinyal" bisa dijawab dari data, bukan dugaan. */
+      gates: (a.gating && Array.isArray(a.gating.active)) ? a.gating.active : [],
       timeframe: 'H1',
       extra: inst.extra === true,
       scanAt: Date.now(),
@@ -678,7 +681,11 @@ function applyM5Trigger(row, candles, stack) {
         ? { entry: m5.levels.entry || null, sl: m5.levels.sl || null, tp1: m5.levels.tp1 || null }
         : null;
       const lastClose = Number(candles && candles.length ? candles[candles.length - 1].close : NaN);
-      const readyNow = m5.direction === row.direction && m5.signalEligible === true &&
+      /* SCALP punya kelayakan sendiri (scalpEligible) yang dihitung mesin sesuai
+         horizon cepat. Tanpa ini trigger M5 tidak pernah siap karena menunggu
+         gerbang sniper H1 yang jauh lebih ketat. */
+      const readyNow = m5.direction === row.direction &&
+        (m5.signalEligible === true || m5.scalpEligible === true) &&
         vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
 
       let readySince = state.m5ReadySince.get(row.symbol) || 0;
@@ -751,7 +758,18 @@ function applyM5Trigger(row, candles, stack) {
 
 /* Cek trigger M5 untuk baris crypto yang lolos gate H1 (maks 12 teratas). */
 function enrichTriggers(rows) {
-  const candidates = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);  return mapLimit(candidates, 4, row => {
+  const passRows = rows.filter(r => r.pass).sort((a, b) => b.score - a.score).slice(0, 12);
+  /* Tab SCALPING tidak boleh bergantung pada gate sniper H1. Dulu hanya baris
+     yang lolos gate H1 yang dihitung M5-nya, jadi kalau sniper kosong papan
+     scalping pasti kosong juga. Sekarang 6 kandidat skor tertinggi tetap
+     dihitung M5-nya saat tab scalping aktif. */
+  let scalpPool = [];
+  if (scalpViewOn()) {
+    scalpPool = rows.filter(r => !r.pass && Number(r.score) >= CFG.minScore - 10)
+      .sort((a, b) => b.score - a.score).slice(0, 6);
+  }
+  const candidates = passRows.concat(scalpPool);
+  return mapLimit(candidates, 4, row => {
     const bs = row.binanceSymbol || String(row.symbol).replace('/', '');
     return binanceKlines(bs, '5m', 300)
       .then(candles => {
@@ -770,7 +788,10 @@ function enrichTriggers(rows) {
 function refreshCexTriggers() {
   if (!state.cexRows.size) return Promise.resolve();
   return enrichTriggers([...state.cexRows.values()])
-    .then(() => renderCex())
+    .then(() => {
+      renderCex();
+      if (scalpViewOn()) { try { renderScalpBoard(); } catch (e) {} }
+    })
     .catch(() => {});
 }
 
@@ -1395,7 +1416,8 @@ function renderGatePanel(all) {
           ? '<span class="sub">—</span>'
           : (row.agreement >= CFG.minAgreement ? '<span class="up">✓</span> ' : '<span class="down">✗</span> ') + Math.round(row.agreement) + '%');
       const tdWhy = document.createElement('td');
-      tdWhy.textContent = gateReason(row);
+      tdWhy.textContent = gateReason(row) +
+        (row.gates && row.gates.length ? ' · ' + row.gates.join(', ') : '');
       tr.appendChild(tdSym);
       tr.appendChild(tdScore);
       tr.appendChild(tdCond);
@@ -2245,7 +2267,14 @@ function applyScreenerView(view) {
   Array.prototype.forEach.call(document.querySelectorAll('.view-tab'), b => {
     b.classList.toggle('active', b.getAttribute('data-view') === v);
   });
-  if (v === 'scalping') { try { renderScalpBoard(); } catch (e) {} }
+  if (v === 'scalping') {
+    try { renderScalpBoard(); } catch (e) {}
+    /* Saat tab scalping dibuka, hitung trigger M5 untuk kandidat tambahan
+       (yang belum lolos gate sniper H1) supaya papan tidak menunggu siklus
+       sniper berikutnya. */
+    try { refreshCexTriggers(); } catch (e) {}
+    try { enrichTradFiTriggers([...(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [])]); } catch (e) {}
+  }
 }
 
 async function boot() {

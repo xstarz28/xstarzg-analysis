@@ -191,7 +191,7 @@ export default {
     "vUnder": "TERKURANG NILAI (DISKAUN)",
     "vOver": "TERLEBIH NILAI (PREMIUM)",
     "vFair": "NILAI ADIL",
-    "secTech": "🔬 16 Tunjang Teknikal Kuantitatif & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Tunjang Teknikal Kuantitatif & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Tunjang Makroekonomi, Kecairan Global & Institusi",
     "radarTitle": "📡 Radar Cadangan Pelbagai Aset Masa Nyata",
     "hzScalp": "⚡ SCALP",

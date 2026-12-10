@@ -1123,8 +1123,13 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
     console.log(`  [${sym} ${tf}] ⏳ Cooldown sinyal 4 jam untuk pasangan ini — kandidat baru tidak diumumkan.`);
   }
 
-  const officialGate = !doctrineBlocked && !monitorOnly && !runningLive && a.signalEligible &&
-    (dir === 'LONG' || dir === 'SHORT') && score >= minScore && isTopDownAligned;
+  /* Scalping (M1-M15) memakai kelayakan otaknya sendiri. Dulu sentinel hanya
+     menerima a.signalEligible (gerbang sniper), sehingga sinyal M5/M15 tidak
+     pernah terbit walaupun mesin menyatakan scalpEligible. */
+  const scalpTf = tf === 'M1' || tf === 'M5' || tf === 'M15';
+  const engineOk = a.signalEligible === true || (scalpTf && a.scalpEligible === true);
+  const officialGate = !doctrineBlocked && !monitorOnly && !runningLive && engineOk &&
+    (dir === 'LONG' || dir === 'SHORT') && score >= minScore && (scalpTf || isTopDownAligned);
   if (officialGate && !execUnverified && !coolingDown) {
     /* GERBANG ENTRY TELAT (kualitas sinyal, bukan pelonggaran ambang):
        setup yang harganya sudah berjalan lebih dari 0,5R menuju TP1 tidak
@@ -1300,6 +1305,14 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
         created: Date.now(),
         issuedAt: Date.now(),
         anchorClosedTime: anchorClosedTime,
+        /* Jejak keputusan ikut disimpan supaya rekor bisa diaudit per otak:
+           sniper (M30+) atau scalping (M1-M15). */
+        score: score,
+        tier: a.signalTier || null,
+        brain: scalpTf ? 'SCALP' : 'SNIPER',
+        horizon: scalpTf ? 'scalping' : 'sniper',
+        gates: (a.gating && Array.isArray(a.gating.active)) ? a.gating.active : [],
+        evidenceWinRate: a.gating && Number.isFinite(Number(a.gating.winRate)) ? Number(a.gating.winRate) : null,
         justCreated: true
       };
       cache.slPlusLocks[lockKey] = lockObj;

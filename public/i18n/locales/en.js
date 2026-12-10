@@ -191,7 +191,7 @@ export default {
     "vUnder": "UNDERVALUED (DISCOUNT)",
     "vOver": "OVERVALUED (PREMIUM)",
     "vFair": "FAIR VALUE",
-    "secTech": "🔬 16 Quantitative Technical & Smart Money Concepts Pillars (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Quantitative Technical & Smart Money Concepts Pillars (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Macroeconomic, Global Liquidity & Institutional Pillars",
     "radarTitle": "📡 Confirmed Signal Radar (Top-Down Market Alignment)",
     "hzScalp": "⚡ SCALPING",

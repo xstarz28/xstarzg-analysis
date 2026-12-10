@@ -191,7 +191,7 @@ export default {
     "vUnder": "DÜŞÜK DEĞERLİ (İSKONTO)",
     "vOver": "AŞIRI DEĞERLİ (PRİM)",
     "vFair": "GERÇEK DEĞER",
-    "secTech": "🔬 16 Kantitatif Teknik ve Smart Money Concepts Sütunu (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Kantitatif Teknik ve Smart Money Concepts Sütunu (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Makroekonomik, Küresel Likidite ve Kurumsal Sütun",
     "radarTitle": "📡 Çok-Varlıklı Gerçek Zamanlı Öneri Radarı",
     "hzScalp": "⚡ SCALP",

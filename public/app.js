@@ -2211,11 +2211,17 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
               a.manualSelection === true &&
               state.mode === 'trader' && scope === 'create' &&
               String(symbol).toUpperCase() === String(state.symbol).toUpperCase() &&
-              tfA === state.tf && directionAligned && a.htfLtfAligned === true &&
+              tfA === state.tf && directionAligned &&
+              (a.htfLtfAligned === true || a.signalTier === 'SCALP') &&
               spotLongOnlyOk && !isWaitZoneAction &&
-              (a.signalTier === 'PRO' || a.signalTier === 'ELITE') &&
-              num(a.confluenceScore, 0) >= Math.max(80, adaptiveMinScore(tfA)) &&
-              a.signalEligible && !a.__estFeed && !a.feedUnverified && feedReal &&
+              (a.signalTier === 'PRO' || a.signalTier === 'ELITE' || a.signalTier === 'SCALP') &&
+              /* Scalping punya ambang sendiri (62) yang sama dengan mesin; sniper
+                 tetap 80 ke atas. */
+              num(a.confluenceScore, 0) >= (a.signalTier === 'SCALP'
+                ? Math.max(62, adaptiveMinScore(tfA))
+                : Math.max(80, adaptiveMinScore(tfA))) &&
+              (a.signalEligible || a.scalpEligible) &&
+              !a.__estFeed && !a.feedUnverified && feedReal &&
               !signalCooldownActive(symbol, tfA);
             /* Tahanan kandidat per candle M5 yang sudah tutup: dipakai HANYA untuk
                tampilan (lihat M5_HOLD_KEY). Penerbitan tetap menuntut gerbang hidup. */
@@ -2882,6 +2888,28 @@ function pillarHtml(name, val, note, sentiment) {
     (note ? '<div style="color:#94a3b8;margin-top:2px;font-size:10.8px;">' + note + '</div>' : '') +
     '</div>';
 }
+/* Filter kartu pilar sesuai profil mesin (a.pillarProfile). Pilar yang tidak
+   dipakai profil ini dibuang dari tampilan, dan judul menghitung jumlah yang
+   benar-benar dipakai. Tidak ada lagi angka "16" yang salah. */
+function applyPillarProfile(a, grid, heading, isMacro) {
+  if (!grid) return;
+  var prof = a && a.pillarProfile;
+  if (!prof || !Array.isArray(prof.pillarNos)) return;
+  var keep = prof.pillarNos;
+  var cards = Array.prototype.slice.call(grid.children);
+  cards.forEach(function (card, i) {
+    if (keep.indexOf(i + 1) === -1) grid.removeChild(card);
+  });
+  var used = grid.children.length;
+  if (heading) {
+    heading.removeAttribute('data-i18n');
+    heading.textContent = isMacro
+      ? ('🌍 ' + used + ' Pilar Makroekonomi, Likuiditas & Institusional')
+      : ('🔬 ' + used + ' Pilar Teknikal & Smart Money Concepts (profil ' +
+        (prof.brain === 'SCALP' ? 'SCALPING' : 'SNIPER') + ' · ' +
+        String(prof.assetClass || '').toUpperCase() + ')');
+  }
+}
 function renderPillars(a) {
   var tech = $id('techPillarsGrid');
   var techHint = $id('techPillarsBrainHint');
@@ -2945,6 +2973,7 @@ function renderPillars(a) {
         num(ind.erValue, 0.5) >= 0.55 ? (a.direction === 'SHORT' ? 'bear' : 'bull') : 'neutral') +
       pillarHtml(T('ui.ePnFiboRetrace', '17. Fibonacci Retracement (OTE)'), lv.fib && lv.fib.retracement ? '61.8% ' + formatPrice(lv.fib.goldenPocket, a ? a.symbol : state.symbol) : '--', lv.fib && lv.fib.retracement ? '50% Eq ' + formatPrice(lv.fib.retracement.r500, a ? a.symbol : state.symbol) + ' • 78.6% OTE ' + formatPrice(lv.fib.retracement.r786, a ? a.symbol : state.symbol) : T('ui.ePtFiboRetrace', 'Kedalaman koreksi pullback'), 'neutral') +
       pillarHtml(T('ui.ePnFiboExt', '18. Fibonacci Extension (Target TP)'), lv.fib && lv.fib.extension ? '161.8% ' + formatPrice(lv.fib.goldenExtension, a ? a.symbol : state.symbol) : '--', lv.fib && lv.fib.extension ? '127.2% ' + formatPrice(lv.fib.extension.ext1272, a ? a.symbol : state.symbol) + ' • 200% ' + formatPrice(lv.fib.extension.ext2000, a ? a.symbol : state.symbol) : T('ui.ePtFiboExt', 'Proyeksi target kelanjutan gelombang'), a.direction === 'LONG' ? 'bull' : a.direction === 'SHORT' ? 'bear' : 'neutral');
+    applyPillarProfile(a, tech, tech.parentNode ? tech.parentNode.querySelector('h3') : null, false);
   }
   var macro = $id('macroPillarsGrid');
   if (macro) {

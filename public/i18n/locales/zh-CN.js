@@ -191,7 +191,7 @@ export default {
     "vUnder": "低估（折价）",
     "vOver": "高估（溢价）",
     "vFair": "公允价值",
-    "secTech": "🔬 16 个量化技术与聪明钱概念支柱（SMC + ORB/Theta/VWAP-Entry）",
+    "secTech": "🔬 个量化技术与聪明钱概念支柱（SMC + ORB/Theta/VWAP-Entry）",
     "secMacro": "🌍 10 个宏观经济、全球流动性与机构支柱",
     "radarTitle": "📡 多资产实时推荐雷达",
     "hzScalp": "⚡ 短线",

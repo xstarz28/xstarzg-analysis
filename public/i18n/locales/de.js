@@ -191,7 +191,7 @@ export default {
     "vUnder": "UNTERBEWERTET (RABATT)",
     "vOver": "ÜBERBEWERTET (AUFSCHLAG)",
     "vFair": "FAIRER WERT",
-    "secTech": "🔬 16 quantitative technische & Smart-Money-Concepts-Säulen (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 quantitative technische & Smart-Money-Concepts-Säulen (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 makroökonomische, globale Liquiditäts- & institutionelle Säulen",
     "radarTitle": "📡 Multi-Asset-Empfehlungsradar in Echtzeit",
     "hzScalp": "⚡ SCALPING",

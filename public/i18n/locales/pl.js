@@ -191,7 +191,7 @@ export default {
     "vUnder": "NIEDOWARTOŚCIOWANE (RABAT)",
     "vOver": "PRZEWARTOŚCIOWANE (PREMIA)",
     "vFair": "UCZCIWA WARTOŚĆ",
-    "secTech": "🔬 16 kwantowych filarów technicznych i Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 kwantowych filarów technicznych i Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 filarów makroekonomicznych, globalnej płynności i instytucjonalnych",
     "radarTitle": "📡 Radar rekomendacji wieloaktywowych w czasie rzeczywistym",
     "hzScalp": "⚡ SCALPING",

@@ -191,7 +191,7 @@ export default {
     "vUnder": "SOTTOVALUTATO (SCONTO)",
     "vOver": "SOPRAVVALUTATO (PREMIO)",
     "vFair": "VALORE EQUO",
-    "secTech": "🔬 16 Pilastri Tecnici Quantitativi e Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Pilastri Tecnici Quantitativi e Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Pilastri Macroeconomici, Liquidità Globale e Istituzionali",
     "radarTitle": "📡 Radar Raccomandazioni Multi-Asset in Tempo Reale",
     "hzScalp": "⚡ SCALPING",

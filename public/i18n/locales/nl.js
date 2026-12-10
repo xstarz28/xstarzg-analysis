@@ -191,7 +191,7 @@ export default {
     "vUnder": "ONDERGEWAARDEERD (KORTING)",
     "vOver": "OVERGEWAARDEERD (PREMIE)",
     "vFair": "EERLIJKE WAARDE",
-    "secTech": "🔬 16 kwantitatieve technische & Smart Money Concepts-pijlers (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 kwantitatieve technische & Smart Money Concepts-pijlers (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 macro-economische, wereldwijde liquiditeits- & institutionele pijlers",
     "radarTitle": "📡 Multi-asset realtime aanbevelingsradar",
     "hzScalp": "⚡ SCALPING",

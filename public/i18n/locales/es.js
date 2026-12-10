@@ -191,7 +191,7 @@ export default {
     "vUnder": "INFRAVALORADO (DESCUENTO)",
     "vOver": "SOBREVALORADO (PRIMA)",
     "vFair": "VALOR JUSTO",
-    "secTech": "🔬 16 Pilares Técnicos Cuantitativos y Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Pilares Técnicos Cuantitativos y Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Pilares Macroeconómicos, Liquidez Global e Institucionales",
     "radarTitle": "📡 Radar de Recomendaciones Multiactivo en Tiempo Real",
     "hzScalp": "⚡ SCALPING",

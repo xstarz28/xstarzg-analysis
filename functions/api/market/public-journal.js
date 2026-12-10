@@ -143,7 +143,7 @@ export async function onRequest({ request, env }) {
     const res = await env.DB.prepare(`
       SELECT symbol, tf, direction, entry, sl, tp1, tp2, tp3, score,
              issued_at, filled, outcome_status, outcome_reason, outcome_at,
-             json_extract(payload, '$.signalTier') AS tier,
+             COALESCE(json_extract(payload, '$.signalTier'), json_extract(payload, '$.tier')) AS tier,
              json_extract(payload, '$.gates') AS gates_json,
              json_extract(payload, '$.evidenceWinRate') AS evidence_wr,
              json_extract(payload, '$.evidenceSample') AS evidence_n

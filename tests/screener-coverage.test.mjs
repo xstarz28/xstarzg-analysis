@@ -76,7 +76,7 @@ test('READY muncul sendiri tanpa menunggu scan penuh atau muat ulang layar', () 
   assert.ok(/triggerCycleMs:\s*25000/.test(src), 'trigger M5 punya ritme sendiri');
   assert.ok(/function refreshCexTriggers\(\)/.test(src), 'ada penyegar trigger terpisah');
   assert.ok(/refreshCexTriggers\(\);\s*\}, CFG\.triggerCycleMs\)/.test(src), 'penyegar dijalankan berkala');
-  assert.ok(/enrichTriggers\(\[\.\.\.state\.cexRows\.values\(\)\]\)\s*\.then\(\(\) => renderCex\(\)\)/.test(src),
+  assert.ok(/enrichTriggers\(\[\.\.\.state\.cexRows\.values\(\)\]\)[\s\S]{0,200}renderCex\(\)/.test(src),
     'tabel digambar ulang setelah trigger disegarkan');
   assert.ok(src.includes('state.m5Latch.has(sym) || (row.m5 && row.m5.readyNow)'),
     'baris yang menunggu matang / READY tidak dibuang rotasi');

@@ -191,7 +191,7 @@ export default {
     "vUnder": "ĐỊNH GIÁ THẤP (CHIẾT KHẤU)",
     "vOver": "ĐỊNH GIÁ CAO (PHỤ PHÍ)",
     "vFair": "GIÁ TRỊ HỢP LÝ",
-    "secTech": "🔬 16 Trụ cột Kỹ thuật Định lượng & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Trụ cột Kỹ thuật Định lượng & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Trụ cột Kinh tế Vĩ mô, Thanh khoản Toàn cầu & Tổ chức",
     "radarTitle": "📡 Radar Khuyến nghị Đa Tài sản Thời gian thực",
     "hzScalp": "⚡ LƯỚT SÓNG",

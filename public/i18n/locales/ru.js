@@ -191,7 +191,7 @@ export default {
     "vUnder": "НЕДООЦЕНЁН (СКИДКА)",
     "vOver": "ПЕРЕОЦЕНЁН (ПРЕМИЯ)",
     "vFair": "СПРАВЕДЛИВАЯ ЦЕНА",
-    "secTech": "🔬 16 квантовых технических столпов и Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 квантовых технических столпов и Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 макроэкономических столпов, глобальная ликвидность и институты",
     "radarTitle": "📡 Радар мультиактивных рекомендаций в реальном времени",
     "hzScalp": "⚡ СКАЛЬПИНГ",

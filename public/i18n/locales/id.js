@@ -191,7 +191,7 @@ export default {
     "vUnder": "UNDERVALUE (DISKON)",
     "vOver": "OVERVALUE (PREMIUM)",
     "vFair": "NILAI WAJAR",
-    "secTech": "🔬 16 Pilar Kuantitatif Teknikal & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 Pilar Kuantitatif Teknikal & Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 Pilar Makroekonomi, Likuiditas Global & Institusional",
     "radarTitle": "📡 Daftar Sinyal Terkonfirmasi (Top-Down Market Alignment)",
     "hzScalp": "⚡ SCALPING",

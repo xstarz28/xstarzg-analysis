@@ -191,7 +191,7 @@ export default {
     "vUnder": "ต่ำกว่ามูลค่า (ส่วนลด)",
     "vOver": "สูงกว่ามูลค่า (พรีเมียม)",
     "vFair": "มูลค่ายุติธรรม",
-    "secTech": "🔬 16 เสาหลักทางเทคนิคเชิงปริมาณและ Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
+    "secTech": "🔬 เสาหลักทางเทคนิคเชิงปริมาณและ Smart Money Concepts (SMC + ORB/Theta/VWAP-Entry)",
     "secMacro": "🌍 10 เสาหลักเศรษฐกิจมหภาค สภาพคล่องโลก และสถาบัน",
     "radarTitle": "📡 เรดาร์คำแนะนำหลายสินทรัพย์เรียลไทม์",
     "hzScalp": "⚡ สแคลปปิง",

@@ -4,6 +4,7 @@ import {
   HORIZON_GROUPS
 } from './quant-core.js';
 import { assetQualityGate } from './asset-quality.js';
+import { profileFor, weightOf } from './pillar-profile.js';
 function buildDeepFundamentalAndCot(meta, lastPrice, trendScore, rsiVal, volPct) {
   let seed = 0;
   for (let i = 0; i < meta.symbol.length; i++) seed = (seed * 31 + meta.symbol.charCodeAt(i)) % 10000;
@@ -1431,20 +1432,16 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   quantEdgeScore += vwapEntry.bias * 12;
   quantEdgeScore += erBias * 8;
   quantEdgeScore = Math.max(8, Math.min(96, Math.round(quantEdgeScore)));
-  let rawDirectional;
-  if (assetClass === 'crypto') {
-    // 🪙 Otak Kripto: SMC & Kolam Likuiditas (34%), Momentum & Orderflow (26%), Trend (22%), Quant Edge (18%)
-    rawDirectional = (structureScore * 0.34) + (momentumScore * 0.26) + (trendScore * 0.22) + (quantEdgeScore * 0.18);
-  } else if (assetClass === 'forex') {
-    // 💱 Otak Forex: SMC & Retest OTE (32%), Trend & Moving Average (28%), Session & VWAP (24%), Momentum (16%)
-    rawDirectional = (structureScore * 0.32) + (trendScore * 0.28) + (quantEdgeScore * 0.24) + (momentumScore * 0.16);
-  } else if (assetClass === 'stocks') {
-    // 📈 Otak Saham: Trend Following & MA200 (34%), ORB Opening Bell Breakout & VWAP (28%), Structure (24%), Momentum (14%)
-    rawDirectional = (trendScore * 0.34) + (quantEdgeScore * 0.28) + (structureScore * 0.24) + (momentumScore * 0.14);
-  } else {
-    // 🌾 Otak Komoditas & Logam: Trend & Supply/Demand (30%), Structure (28%), Makro/COT (24%), Momentum (18%)
-    rawDirectional = (trendScore * 0.30) + (structureScore * 0.28) + (quantEdgeScore * 0.24) + (momentumScore * 0.18);
-  }
+  /* Bobot diambil dari profil (public/js/shared/pillar-profile.js): kelompok
+     instrumen menentukan bobot dasar, otak (SNIPER/SCALP) menggesernya.
+     Scalping diberi dorongan momentum + quant; sniper tetap berbobot penuh. */
+  const profile = profileFor(assetClass, timeframe);
+  const wTrend = weightOf(profile, 'trend', 0.22);
+  const wStructure = weightOf(profile, 'structure', 0.34);
+  const wMomentum = weightOf(profile, 'momentum', 0.26);
+  const wQuant = weightOf(profile, 'quant', 0.18);
+  const rawDirectional = (structureScore * wStructure) + (momentumScore * wMomentum)
+    + (trendScore * wTrend) + (quantEdgeScore * wQuant);
   // Premium/discount dealing range (liquidity concepts): LONG di premium >62% =
   // belanja di area mahal (rawan jadi exit liquidity) -> penalti; di diskon -> bonus kecil.
   const rangeHi = modern.supplyZone.high, rangeLo = modern.demandZone.low;
@@ -1740,6 +1737,16 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     if (qualityScore >= STRICT_MIN_SCORE && winRate >= STRICT_MIN_WINRATE && evidenceEnough && expectancyOk && recentWR >= 70) signalTier = 'ELITE';
     else if (qualityScore >= PRO_MIN_SCORE && (!evidenceEnough || (winRate >= PRO_MIN_WINRATE && expectancyOk && recentWR >= 45))) signalTier = 'PRO';
   }
+  /* KELAYAKAN SCALPING (baru): otak cepat (M1–M15) punya syarat sendiri.
+     Sebelumnya papan scalping hanya mau sinyal yang lolos gerbang SNIPER
+     (backtest H1, urutan sweep->MSS, dsb), jadi praktis tidak pernah terisi
+     padahal scalping memang dirancang sering keluar. Syarat di sini tetap
+     ketat tetapi sesuai horizon: skor >= PRO, tanpa veto, arah jelas, 2 candle
+     searah, bukan melawan tekanan orderflow dan bukan di zona FOMO. */
+  const scalpEligible = brain === 'SCALP' && mode === 'trader' && softBias !== 'NEUTRAL'
+    && vetoFree && seqOk && erOk && !brainVeto && !ictVeto && persistOk
+    && qualityScore >= PRO_MIN_SCORE && !(spotOnlyEffect && softBias === 'SHORT');
+  if (scalpEligible && !signalTier) signalTier = 'SCALP';
   const eligible = signalTier !== null;
   let gateReasons = [];
   if (softBias === 'NEUTRAL' || qualityScore < PRO_MIN_SCORE) gateReasons.push('LOW_SCORE');
@@ -1936,6 +1943,12 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     htfLtfAligned,
     convictionScore,
     signalEligible: eligible,
+    scalpEligible,
+    brain,
+    /* Profil yang benar-benar dipakai: bobot ember + daftar pilar aktif.
+       Dashboard membaca ini, jadi judul dan isi pilar tidak bisa lagi
+       berbeda dari mesin. */
+    pillarProfile: profile,
     assetQuality,
     signalTier,
     persistOk,

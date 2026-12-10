@@ -39,6 +39,35 @@ export async function onRequestOptions() {
 /* Rekor direset dari nol; lihat catatan di public-journal.js. */
 const STATS_EPOCH_MS = Date.UTC(2026, 11, 10, 0, 0, 0);
 
+/* Pisah rekor per horizon: SNIPER (M30 ke atas) dan SCALPING (M1-M15).
+   Keduanya otak berbeda, jadi win rate gabungan menyesatkan. */
+export function horizonOfTf(tf) {
+  const t = String(tf || '').toUpperCase();
+  if (t === 'M1' || t === 'M5' || t === 'M15') return 'scalping';
+  if (t === 'M30' || t === 'H1' || t === 'H4') return 'intraday';
+  return 'swing';
+}
+
+/* Dua kelompok yang dijual ke pengguna: SNIPER = intraday + swing,
+   SCALPING = M1-M15. */
+export function sniperScalpSplit(rows = []) {
+  const buckets = { sniper: [], scalp: [] };
+  rows.forEach(row => {
+    const horizon = horizonOfTf(row.tf);
+    const key = horizon === 'scalping' ? 'scalp' : 'sniper';
+    buckets[key].push(row);
+  });
+  const brief = (list) => {
+    const s = aggregatePerformance(list);
+    return {
+      trades: s.total, filled: s.filled, wins: s.wins, losses: s.losses, be: s.be,
+      winRate: s.decided ? s.winRate : null, totalR: s.totalR, avgR: s.avgR,
+      profitFactor: s.profitFactor, tp1HitRate: s.tp1HitRate
+    };
+  };
+  return { sniper: brief(buckets.sniper), scalping: brief(buckets.scalp) };
+}
+
 export function aggregatePerformance(rows = []) {
   let wins = 0, losses = 0, be = 0, invalid = 0;
   let totalR = 0, grossWin = 0, grossLoss = 0, equity = 0, peak = 0, maxDD = 0;
@@ -139,9 +168,15 @@ export async function onRequestGet({ env }) {
       direction: row.direction,
       status: String(row.outcome_status || row.status || '').toUpperCase(),
       score: row.score,
+      horizon: horizonOfTf(row.tf),
       at: Number(row.outcome_at || row.issued_at) || 0
     }));
-    return Response.json({ ok: true, scope: 'bot', stats, recent, generatedAt: Date.now() }, { headers: CORS });
+    const byBrain = sniperScalpSplit(rows.map(row => ({
+      ...row,
+      status: row.outcome_status || row.status,
+      at: row.outcome_at || row.issued_at
+    })));
+    return Response.json({ ok: true, scope: 'bot', stats, byBrain, recent, generatedAt: Date.now() }, { headers: CORS });
   } catch (err) {
     // Tabel belum ada / D1 belum siap: UI memakai jurnal pribadi saja.
     return Response.json({ ok: false, error: 'Performance store unavailable' }, { headers: CORS });
