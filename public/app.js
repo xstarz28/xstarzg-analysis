@@ -2198,6 +2198,11 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 a.confluenceScore = liveScoreBeforeLock;
                 a.convictionScore = liveConvictionBeforeLock;
                 a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;
+                /* Posisi yang SUDAH terisi dibedakan dari limit yang masih
+                   tertunda: order tertunda boleh dibatalkan, posisi berjalan
+                   tidak. Tanpa penanda ini panel menyuruh "batalkan order"
+                   untuk trade yang sedang floating. */
+                a.lockFilled = lock.filled === true;
                 /* Lock ACTIVE = sinyal ini sudah TERBIT (bukan kandidat), jadi
                    banner boleh menyebut aksi order dan alarm boleh berbunyi. */
                 a.signalConfirmed = true;
@@ -2205,7 +2210,12 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                   a.signalEligible = false;
                   a.convictionScore = 50;
                   a.confluenceScore = 50;
-                  a.direction = 'NEUTRAL';
+                  /* Posisi yang SUDAH terisi tidak boleh lenyap dari radar hanya
+                     karena feed sesaat berstatus estimasi. Arah + level lock
+                     tetap tampil dengan penanda "pemantauan dijeda" sampai feed
+                     asli kembali; yang di-reset hanya angka skor. */
+                  if (a.lockFilled === true) a.lockFeedPaused = true;
+                  else a.direction = 'NEUTRAL';
                 }
               } else {
                 a.lockCleared = verdict || { status: 'GONE' };
@@ -3454,11 +3464,37 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       sl: formatPrice(num(relLock.sl), a.symbol),
       tp1: formatPrice(num(relLock.tp1), a.symbol)
     });
+    if (relLock && relLock.filled === true) {
+      html += isIdText
+        ? ' · Posisi ini SUDAH TERISI: tutup atau kurangi di harga pasar; SL/TP tidak dipantau lagi.'
+        : ' · This position WAS FILLED: close or reduce it at market; SL/TP are no longer monitored.';
+    }
     if (oc.reason) html += ' · ' + oc.reason;
     if (oc.at) {
       try { html += ' · ' + new Date(oc.at).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
     }
     bg = 'rgba(244,63,94,0.10)'; border = 'rgba(244,63,94,0.45)'; color = '#fda4af';
+  } else if (a.lockedSignal && a.lockFilled === true) {
+    /* Posisi yang SUDAH terisi bukan order tertunda: selama harga bergerak di
+       antara SL dan TP1 tidak ada yang perlu dibatalkan. Sebelum ini banner
+       setup yang sama muncul di sini, sehingga trader yang sedang floating
+       disuruh "batalkan order" — persis keluhan "entry dikasih lalu hilang". */
+    var runProg = num(a.tradeManagement && a.tradeManagement.progressPct, 0);
+    html = fillTpl(langIsId()
+      ? '▶ POSISI BERJALAN — entry {entry} sudah terisi ({dir}). SL {sl} · TP1 {tp1} · progres ke TP1 {pct}%. Selama harga bergerak di antara SL dan TP1 posisi ini TIDAK dibatalkan dan tidak ada order baru: setup hanya ditutup oleh SL, TP1, atau batas 24 jam.'
+      : '▶ POSITION RUNNING — entry {entry} is filled ({dir}). SL {sl} · TP1 {tp1} · progress to TP1 {pct}%. While price moves between SL and TP1 this position is NOT cancelled and no new order is added: it closes only on SL, TP1, or the 24-hour limit.', {
+      entry: formatPrice(entry, a.symbol),
+      dir: dirWord,
+      sl: formatPrice(sl, a.symbol),
+      tp1: formatPrice(tp1, a.symbol),
+      pct: Math.round(runProg)
+    });
+    if (a.lockFeedPaused) {
+      html += langIsId()
+        ? ' · Feed sedang estimasi: pemantauan TP/SL dijeda sampai feed asli kembali; level tidak berubah.'
+        : ' · Feed is an estimate: TP/SL monitoring is paused until the real feed returns; the levels do not change.';
+    }
+    bg = 'rgba(56,189,248,0.10)'; border = 'rgba(56,189,248,0.42)'; color = '#bae6fd';
   } else if (a.lockedSignal && a.signalEligibleLive !== true) {
     /* Lock tetap dipantau, tetapi candle SEKARANG tidak lagi lolos gerbang: ini
        bukan perintah entry baru. signalEligibleLive hanya true bila engine saat ini
@@ -3542,6 +3578,25 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
     }
     bg = 'rgba(244,63,94,0.08)'; border = 'rgba(244,63,94,0.35)'; color = '#fca5a5';
   }
+  /* Baris pembanding level screener: angka yang sama disebut SAMA, angka yang
+     beda disebut BEDA beserta angkanya. Tidak ada klaim "sinkron 100%" tanpa
+     bukti angka. */
+  try {
+    var xref = window.__xsScreenerRef;
+    if (xref && String(xref.symbol || '').toUpperCase() === String(a.symbol || '').toUpperCase() &&
+      (Date.now() - Number(xref.at || 0)) < 30 * 60 * 1000) {
+      var refE = num(xref.entry, 0), refS = num(xref.sl, 0);
+      var tol = Math.max(1e-9, Math.abs(entry || refE) * 0.0002);
+      var refSame = Math.abs(refE - entry) <= tol && (!isFinite(refS) || Math.abs(refS - sl) <= Math.max(tol, Math.abs(entry || refE) * 0.002));
+      html += '<br><span style="font-size:11px;opacity:.85;">' +
+        (langIsId() ? 'Level yang tayang di screener: ' : 'The level shown on the screener: ') +
+        formatPrice(refE, a.symbol) + ' · SL ' + formatPrice(refS, a.symbol) + ' — ' +
+        (refSame
+          ? (langIsId() ? 'SAMA dengan terminal.' : 'SAME as the terminal.')
+          : (langIsId() ? 'BEDA dari terminal (terminal memakai level engine saat ini).' : 'DIFFERENT from the terminal (the terminal uses the current engine level).')) +
+        '</span>';
+    }
+  } catch (e) {}
   box.hidden = false;
   box.innerHTML = html;
   box.style.background = bg;
@@ -9525,6 +9580,20 @@ function enterWorkspace() {
           setTimeout(function () { try { setMode(deepMode); } catch (e) {} }, 320);
         }
         if (deepSym) {
+          /* Level yang tayang di screener ikut dibaca dari tautan, supaya
+             terminal bisa membandingkan angkanya dengan level engine-nya
+             sendiri dan menulis SAMA / BEDA apa adanya. */
+          try {
+            var refEntry = Number(deep.get('entry'));
+            var refSl = Number(deep.get('sl'));
+            var refTp1 = Number(deep.get('tp1'));
+            if (isFinite(refEntry) && refEntry > 0) {
+              window.__xsScreenerRef = {
+                symbol: deepSym, entry: refEntry, sl: refSl, tp1: refTp1,
+                dir: String(deep.get('dir') || '').toUpperCase(), at: Date.now()
+              };
+            }
+          } catch (e) {}
           /* Tautan screener (/?symbol=...&tf=M5&mode=scalping) HARUS mendarat di
              pair itu. Dulu satu percobaan 420 ms mudah kalah oleh pemulihan sesi
              atau analisis otomatis, sehingga terminal terbuka di pair lain dan
@@ -9541,7 +9610,7 @@ function enterWorkspace() {
             try { allowed = ensureQuotaFor(deepSym); } catch (e) { allowed = true; }
             if (!allowed) return;
             try { gotoInstrument(deepSym, deepWantedTf); } catch (e) {}
-            if (deepTries < 4) setTimeout(applyDeepSelection, 1500);
+            if (deepTries < 8) setTimeout(applyDeepSelection, 1500);
           };
           setTimeout(applyDeepSelection, 420);
         }

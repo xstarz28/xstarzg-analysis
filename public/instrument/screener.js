@@ -740,6 +740,7 @@ function applyM5Trigger(row, candles, stack, source, opts) {
       if (readyNow && !readySince) {
         readySince = Date.now();
         state.m5ReadySince.set(row.symbol, readySince);
+        saveLatchStore();
       }
       const stableMs = readyNow && readySince ? Date.now() - readySince : 0;
       const matured = stableMs >= CFG.readyConfirmMs;
@@ -752,6 +753,7 @@ function applyM5Trigger(row, candles, stack, source, opts) {
              siklus. Satu level, satu alarm — bukan level baru tiap 15 detik. */
           latch = { since: Date.now(), dir: row.direction, score: m5.confluenceScore, levels: levelsNow, bad: 0 };
           state.m5Latch.set(row.symbol, latch);
+          saveLatchStore();
         }
       } else if (latch) {
         let why = '';
@@ -800,6 +802,7 @@ function applyM5Trigger(row, candles, stack, source, opts) {
           });
           state.m5Latch.delete(row.symbol);
           state.m5ReadySince.delete(row.symbol);
+          saveLatchStore();
           latch = null;
           readySince = 0;
         }
@@ -1165,7 +1168,18 @@ function detailLink(symbol) {
   a.className = 'detail-link';
   /* Entry strategi ini SELALU di TF kecil (M5). TF besar (H1/H4) hanya bias &
      level acuan, jadi tautan detail membuka M5 — bukan TF skornya. */
-  a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=M5';
+  /* Level yang tayang ikut dibawa ke terminal supaya kedua halaman bisa
+     dibandingkan angkanya, bukan cuma nama instrumennya. */
+  const row = (state.cexRows && state.cexRows.get(symbol)) ||
+    (Array.isArray(state.tradfi) ? state.tradfi.find(r => r && r.symbol === symbol) : null) || null;
+  const lv = row && row.m5 && row.m5.ready && row.m5.levels ? row.m5.levels : null;
+  a.href = '/?symbol=' + encodeURIComponent(symbol) + '&tf=M5' +
+    (lv && isFinite(Number(lv.entry))
+      ? '&entry=' + encodeURIComponent(Number(lv.entry)) +
+        '&sl=' + encodeURIComponent(Number(lv.sl)) +
+        '&tp1=' + encodeURIComponent(Number(lv.tp1)) +
+        '&dir=' + encodeURIComponent((row.m5 && row.m5.direction) || row.direction || '')
+      : '');
   a.textContent = 'Entry M5 ↗';
   a.title = tx('Buka terminal XStarZG di M5 untuk trigger entry (bias H1/H4 tetap ditampilkan di sana)',
     'Open the XStarZG terminal on M5 for entry triggers (H1/H4 bias is still shown there)');
@@ -1351,6 +1365,53 @@ function loadSeen() {
 function saveSeen() {
   try { sessionStorage.setItem(SEEN_KEY, JSON.stringify(Object.fromEntries(state.firstSeen))); } catch (e) {}
 }
+/* Latch READY disimpan di perangkat. Tanpa ini, satu muat ulang halaman atau
+   pindah tab Terminal -> Screener menghapus level yang sudah tayang dan
+   memulai lagi hitungan "tunggu 2 menit", jadi baris yang tadi SETUP terlihat
+   hilang dan instrumennya seolah berganti. Level yang dipulihkan tetap dinilai
+   ulang setiap siklus: arah berbalik, SL/TP1 tersentuh, feed basi, atau gate
+   menolak akan melepasnya dengan alasan yang tertulis. */
+const LATCH_KEY = 'xs_scr_latch_v1';
+const LATCH_TTL = 24 * 3600e3;
+function loadLatchStore() {
+  try { return JSON.parse(localStorage.getItem(LATCH_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveLatchStore() {
+  try {
+    const now = Date.now();
+    const latches = {};
+    state.m5Latch.forEach((v, sym) => {
+      if (!v || !v.levels || !isFinite(Number(v.levels.entry))) return;
+      if (now - Number(v.since || 0) > LATCH_TTL) return;
+      latches[sym] = v;
+    });
+    const ready = {};
+    state.m5ReadySince.forEach((at, sym) => {
+      if (!at || now - Number(at) > CFG.readyConfirmMs * 5) return;
+      ready[sym] = at;
+    });
+    localStorage.setItem(LATCH_KEY, JSON.stringify({ latches, ready, at: now }));
+  } catch (e) {}
+}
+(function restoreLatchStore() {
+  const store = loadLatchStore();
+  const now = Date.now();
+  const latches = (store && store.latches) || {};
+  Object.keys(latches).forEach(sym => {
+    const v = latches[sym];
+    if (!v || !v.levels || !isFinite(Number(v.levels.entry))) return;
+    if (now - Number(v.since || 0) > LATCH_TTL) return;
+    state.m5Latch.set(sym, v);
+  });
+  const ready = (store && store.ready) || {};
+  Object.keys(ready).forEach(sym => {
+    const at = Number(ready[sym]);
+    if (!isFinite(at) || now - at > CFG.readyConfirmMs * 5) return;
+    if (state.m5Latch.has(sym)) return;
+    state.m5ReadySince.set(sym, at);
+  });
+})();
+
 /* Lencana NEW hanya berguna untuk instrumen yang benar-benar baru masuk daftar.
    Satu jam setelah pertama terlihat, instrumen itu bukan berita lagi. */
 (function restoreSeen() {
