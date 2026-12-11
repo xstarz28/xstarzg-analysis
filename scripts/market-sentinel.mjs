@@ -68,7 +68,6 @@ function saveCache(cache) {
    pengingat selalu sudah berbunyi sebelum jamnya tersisa 1 jam. Dikirim sekali
    per event (cache.newsNotified), jadi tidak ada pesan berulang. */
 const NEWS_WINDOW_MS = 90 * 60 * 1000;
-const NEWS_CURRENCIES = new Set(['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNY', 'XAU', 'XAG']);
 
 export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, windowMs = NEWS_WINDOW_MS) {
   const out = [];
@@ -83,7 +82,11 @@ export function upcomingNewsToAlert(events, now = Date.now(), cache = {}, window
        bisa menilai sendiri; yang tetap disaring hanya mata uang di luar katalog. */
     const impact = String(event.impact || '').toUpperCase() || 'MEDIUM';
     const ccy = String(event.ccy || '').toUpperCase();
-    if (!NEWS_CURRENCIES.has(ccy)) continue;
+    /* SEMUA mata uang dikirim, bukan hanya mata uang katalog.
+       Dulu event MY/CN/BR yang TAMPIL di panel kalender tidak pernah memicu
+       notifikasi karena filternya hanya USD/EUR/GBP/JPY/AUD/NZD/CAD/CHF/CNY/XAU/XAG.
+       Pemilik akun melihat agenda 47 menit lagi di panel, HP tetap sunyi. Aturan
+       sekarang satu: apa pun yang tampil di panel dalam 90 menit = notifikasi. */
     const ts = Number(event.ts);
     if (!Number.isFinite(ts) || ts <= now || ts - now > windowMs) continue;
     const key = 'news|' + (event.id || (ts + '|' + ccy + '|' + String(event.title || '').slice(0, 30)));

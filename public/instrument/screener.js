@@ -708,11 +708,17 @@ function m5FeedProblem(candles, source) {
   return '';
 }
 
-function applyM5Trigger(row, candles, stack, source) {
+function applyM5Trigger(row, candles, stack, source, opts) {
       const parsed = analyze(row.symbol, 'M5', candles, stack);
       if (!parsed) { row.m5 = null; return; }
       const m5 = parsed.analysis;
       const feedProblem = m5FeedProblem(candles, source);
+      /* Baris snapshot (saham/forex/logam/komoditas) TIDAK PERNAH memegang level
+         setup. Datanya dari snapshot Yahoo, sedangkan keputusan entry di terminal
+         memakai feed broker. Kasus nyata TSLA: papan screener menulis setup,
+         terminal menulis "M5 FORBIDDEN — momentum only 1 candle". Dua feed berbeda
+         tidak boleh menghasilkan izin yang sama. */
+      const snapshotOnly = !!(opts && opts.snapshotOnly);
       const vetoes = m5.direction === 'SHORT'
         ? ((m5.gating && m5.gating.vetoShort) || [])
         : ((m5.gating && m5.gating.vetoLong) || []);
@@ -723,7 +729,8 @@ function applyM5Trigger(row, candles, stack, source) {
       /* SCALP punya kelayakan sendiri (scalpEligible) yang dihitung mesin sesuai
          horizon cepat. Tanpa ini trigger M5 tidak pernah siap karena menunggu
          gerbang sniper H1 yang jauh lebih ketat. */
-      const readyNow = !feedProblem && m5.direction === row.direction &&
+      const engineOkNow = m5.signalEligible === true || m5.scalpEligible === true;
+      const readyNow = !snapshotOnly && !feedProblem && m5.direction === row.direction &&
         (m5.signalEligible === true || m5.scalpEligible === true) &&
         vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
 
@@ -766,13 +773,18 @@ function applyM5Trigger(row, candles, stack, source) {
            READY. Dulu latch hanya dilepas bila daftar veto arah berisi atau skor
            jatuh, sehingga baris tetap menulis READY beberapa siklus setelah
            terminal menolak setup yang sama — pembaca masuk tanpa izin gate. */
-        const engineOk = m5.signalEligible === true || m5.scalpEligible === true;
+        const engineOk = engineOkNow;
         /* Feed estimasi/basi melepas READY SEKETIKA: level dari data yang tidak
            bisa dibaca terminal tidak boleh tetap ditawarkan. */
         if (!why && feedProblem) why = feedProblem;
-        if (!why && (!engineOk || vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
+        /* Gerbang engine yang MENOLAK juga melepas SEKETIKA, tanpa menunggu 2
+           siklus. Dulu ada jeda sampai 2 menit: papan masih menulis setup padahal
+           terminal sudah menulis "M5 FORBIDDEN — momentum only 1 candle". Histeresis
+           2 siklus sekarang hanya untuk skor yang turun sedikit. */
+        if (!why && (!engineOk || vetoes.length > 0)) why = 'veto';
+        if (!why && m5.confluenceScore < CFG.releaseScore) {
           latch.bad = (latch.bad || 0) + 1;
-          if (latch.bad >= CFG.releaseBadCycles) why = (!engineOk || vetoes.length) ? 'veto' : 'score';
+          if (latch.bad >= CFG.releaseBadCycles) why = 'score';
         } else if (!why) {
           latch.bad = 0;
         }
@@ -822,6 +834,8 @@ function applyM5Trigger(row, candles, stack, source) {
         tp1Passed,
         quality: m5.rawQualityScore != null ? Number(m5.rawQualityScore) : m5.confluenceScore,
         feedProblem,
+        snapshotOnly,
+        engineOk: engineOkNow,
         readyNow,
         readySince,
         stableMs,
@@ -927,7 +941,7 @@ function enrichTradFiTriggers(rows) {
       if (Array.isArray(d1) && d1.length >= 40) stack.D1 = d1;
       if (Array.isArray(h4) && h4.length >= 40) stack.H4 = h4;
       if (Array.isArray(h1) && h1.length >= 40) stack.H1 = h1;
-      applyM5Trigger(row, m5, Object.keys(stack).length ? stack : null, j.series.M5 && j.series.M5.source);
+      applyM5Trigger(row, m5, Object.keys(stack).length ? stack : null, j.series.M5 && j.series.M5.source, { snapshotOnly: true });
     })
     .catch(() => {}));
 }
@@ -1261,6 +1275,8 @@ function tfCell(row) {
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
       : row.m5.ready
       ? 'M5 ✓ SETUP @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry) + ' — ' + tx('cek terminal', 'check the terminal')
+      : row.m5.snapshotOnly && row.m5.engineOk && row.m5.direction === row.direction
+      ? tx('M5 ✓ SETUP (snapshot) — cek terminal', 'M5 ✓ SETUP (snapshot) — check the terminal')
       : row.m5.feedProblem === 'feed'
       ? tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed')
       : row.m5.feedProblem === 'stale'
@@ -1373,6 +1389,10 @@ function lostReasonText(reason) {
 function m5BlockReason(row) {
   const m5 = row.m5;
   if (!m5) return tx('M5 belum dihitung', 'M5 not computed');
+  if (m5.snapshotOnly) {
+    return tx('baris snapshot (feed Yahoo): level entry hanya dari terminal broker — angka di sini acuan, bukan order',
+      'snapshot row (Yahoo feed): the entry level comes only from the broker terminal — the numbers here are reference, not an order');
+  }
   if (m5.feedProblem === 'feed') {
     return tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed');
   }
@@ -2383,6 +2403,8 @@ function scalpRows() {
        scalping adalah izin entry, bukan tempat menampilkan level dari data
        yang tidak bisa dibaca terminal. */
     if (r.m5.feedProblem) return;
+    /* Baris snapshot tidak masuk papan ini: feed-nya beda dengan terminal. */
+    if (r.m5.snapshotOnly) return;
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
     /* Skor mentah M5 dipakai di papan ini: skor publik sengaja ditahan di bawah

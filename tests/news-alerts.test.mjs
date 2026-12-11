@@ -46,8 +46,12 @@ test('event yang sudah pernah dikirim tidak dikirim ulang', () => {
   assert.strictEqual(due.length, 0);
 });
 
-test('mata uang di luar katalog (mis. cryptocurrency acak) dilewati', () => {
-  assert.strictEqual(upcomingNewsToAlert([ev({ ccy: 'XYZ', id: 'x' })], now, {}).length, 0);
+test('mata uang di luar katalog tetap dikirim (panel dan HP harus sama)', () => {
+  /* Kasus nyata: event MY Industrial Production tampil di panel 47 menit lagi,
+     tetapi tidak pernah masuk notifikasi karena filternya hanya mata uang katalog. */
+  const due = upcomingNewsToAlert([ev({ ccy: 'MY', id: 'x', title: 'Industrial Production YoY' })], now, {});
+  assert.strictEqual(due.length, 1);
+  assert.strictEqual(due[0].event.ccy, 'MY');
 });
 
 test('klik notifikasi membuka panel terkait, bukan selalu dashboard trader', () => {

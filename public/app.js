@@ -964,7 +964,11 @@ function isPriceCompatibleWithSymbol(price, symbol) {
 
   // 2. Forex non-JPY standar (misal EUR/USD, GBP/USD, AUD/USD, NZD/USD, USD/CAD, USD/CHF)
   // Kurs normal berada di rentang 0.20 s/d 50.0, tidak mungkin ratusan atau ribuan
-  var isStandardFx = (s.indexOf('/') > -1 && s.indexOf('/USDT') === -1 && s.indexOf('XAU') === -1 && s.indexOf('XAG') === -1 && !isJpyPair && s.indexOf('IDR') === -1);
+  /* Logam spot (XAU, XAG, XPT, XPD, XCU, HG) BUKAN forex. Dulu hanya XAU dan
+     XAG yang dikecualikan, sehingga XPT/USD 1.261 ditolak aturan "forex < 50"
+     dan chart kosong dengan pesan "harga skala lain" padahal feed-nya benar. */
+  var isMetalPair = /^(XAU|XAG|XPT|XPD|XCU|HG)[\/]/.test(s) || /^(XAU|XAG|XPT|XPD|XCU|HG)USD$/.test(s);
+  var isStandardFx = (s.indexOf('/') > -1 && s.indexOf('/USDT') === -1 && !isMetalPair && !isJpyPair && s.indexOf('IDR') === -1);
   if (isStandardFx) {
     if (p > 50) return false;
   }
@@ -11049,6 +11053,21 @@ function bootCore() {
   try { loadPersistedTelegramConfig(); } catch (e) {}
   var saved = null;
   try { saved = loadSession(); } catch (e) {}
+  /* AKSES UJI LOKAL — hanya di localhost/preview, TIDAK PERNAH di domain publik.
+     ?dev=1 memberi sesi OWNER_VIP palsu supaya seluruh fitur bisa diperiksa tanpa
+     login Google. Di xstarzganalysis.pages.dev / xstarzg.com jalur ini tidak jalan,
+     jadi tidak ada pintu belakang di situs yang dipakai pengguna. */
+  try {
+    var devHost = String(location.hostname || '');
+    var devLocal = devHost === 'localhost' || devHost === '127.0.0.1' ||
+      /\.freebuff\.site$/.test(devHost) || /\.agent37\.app$/.test(devHost);
+    if (devLocal && new URLSearchParams(location.search).get('dev') === '1') {
+      saved = saved || { v: 4 };
+      saved.user = { email: 'dev@xstarzg.local', name: 'DEV', tier: 'OWNER_VIP', vipUntil: null };
+      state.user = saved.user;
+      try { saveSession(); } catch (e) {}
+    }
+  } catch (e) {}
   if (saved && saved.user) {
     // FIX refresh-kickout: sesi login tersimpan -> langsung kembali ke dashboard
     // analisa dengan simbol/timeframe/mode terakhir (tanpa login ulang).
