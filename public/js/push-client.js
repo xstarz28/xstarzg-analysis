@@ -95,7 +95,8 @@
       ALL_FAILED_403: tx('semua perangkat ditolak 403 — kunci VAPID beda atau langganan kedaluwarsa', 'every device rejected with 403 — VAPID key differs or the subscription expired'),
       ALL_FAILED_404: tx('semua endpoint perangkat sudah mati (404)', 'every device endpoint is dead (404)'),
       ALL_FAILED_410: tx('semua endpoint perangkat sudah dicabut (410)', 'every device endpoint is gone (410)'),
-      ALL_FAILED: tx('semua perangkat gagal menerima', 'every device failed to receive')
+      ALL_FAILED: tx('semua perangkat gagal menerima', 'every device failed to receive'),
+      NO_EVENTS_DUE: tx('tidak ada event dalam 90 menit', 'no event within 90 minutes')
     };
     return map[code] || code || tx('sebab tidak diketahui', 'unknown reason');
   }
@@ -113,6 +114,18 @@
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (data) {
         if (!data || !data.ok || !data.delivery) return;
+        /* Denyut job news: membuktikan pengirim berjalan dan kuncinya diterima
+           server, walaupun belum ada event yang jatuh tempo. */
+        var ping = data.delivery.news_ping;
+        if (ping && ping.at) {
+          var pmins = Math.max(0, Math.round((Date.now() - ping.at) / 60000));
+          var pago = pmins < 60 ? pmins + ' ' + tx('mnt', 'min') : Math.round(pmins / 60) + ' ' + tx('jam', 'h');
+          appendState(tf(
+            ' Pengirim news terakhir jalan {ago} lalu; kunci pengirim diterima server.',
+            ' News sender last ran {ago} ago; the sender key was accepted by the server.',
+            { ago: pago }
+          ));
+        }
         var kind = data.delivery.news ? 'news' : 'signal';
         var d = data.delivery[kind];
         if (!d || !d.at) {

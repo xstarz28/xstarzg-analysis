@@ -56,7 +56,10 @@ export async function onRequestPost(context) {
 
   let body = null;
   try { body = await request.json(); } catch (e) { return response({ ok: false, error: 'BAD_JSON' }, 400); }
-  const kind = String((body && body.kind) || 'signal').toLowerCase() === 'news' ? 'news' : 'signal';
+  /* news_ping = denyut job news tanpa event; dipakai untuk membuktikan pengirim
+     berjalan dan kuncinya diterima, tanpa menimpa catatan kiriman news asli. */
+  const requested = String((body && body.kind) || 'signal').toLowerCase();
+  const kind = requested === 'news' ? 'news' : requested === 'news_ping' ? 'news_ping' : 'signal';
   const sent = Math.max(0, Number(body && body.sent) || 0);
   const total = Math.max(0, Number(body && body.total) || 0);
   const skipped = String((body && body.skipped) || '').slice(0, 60) || (sent > 0 ? '' : 'UNKNOWN');

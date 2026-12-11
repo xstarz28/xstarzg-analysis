@@ -132,7 +132,29 @@ export async function alertUpcomingNews(cache) {
   }
 
   const due = upcomingNewsToAlert(events, now, cache);
-  if (!due.length) return 0;
+  if (!due.length) {
+    /* DENYUT PENGIRIM: catatan kosong tidak bisa membedakan "tidak ada event"
+       dari "job tidak jalan" atau "kunci pengirim ditolak". Setiap putaran
+       tanpa event menulis satu baris news_ping, jadi panel bisa menunjukkan
+       pengirim terakhir benar-benar jalan dan kuncinya diterima server. */
+    const sentinel = String(process.env.SENTINEL_SECRET || '').trim();
+    const host = process.env.XSTARZG_API_HOST || 'https://xstarzganalysis.pages.dev';
+    if (sentinel) {
+      try {
+        const ping = await fetch(`${host}/api/push/delivery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Sentinel-Key': sentinel },
+          body: JSON.stringify({ kind: 'news_ping', sent: 0, total: 0, skipped: 'NO_EVENTS_DUE' })
+        });
+        if (!ping.ok) console.log('[news] denyut pengirim DITOLAK server: HTTP ' + ping.status + ' — periksa SENTINEL_SECRET di GitHub Secrets.');
+      } catch (e) {
+        console.log('[news] denyut pengirim gagal dikirim:', e && e.message);
+      }
+    } else {
+      console.log('[news] SENTINEL_SECRET belum diset — denyut pengirim tidak dicatat.');
+    }
+    return 0;
+  }
 
   const { sendPushToAll } = await import('./push-send.mjs');
   let sent = 0;

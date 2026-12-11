@@ -98,12 +98,18 @@ async function reportDelivery(host, sentinel, result, tag) {
     skipped: String((result && result.skipped) || '')
   };
   try {
-    await fetch(`${host}/api/push/delivery`, {
+    const res = await fetch(`${host}/api/push/delivery`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Sentinel-Key': sentinel },
       body: JSON.stringify(body)
     });
-  } catch (e) {}
+    /* Kalau server menolak (mis. 401 karena SENTINEL_SECRET GitHub berbeda dari
+       Cloudflare), catatan pengiriman TIDAK tersimpan. Dulu ini diam saja,
+       sehingga panel tampak "belum ada catatan" tanpa sebab. */
+    if (!res.ok) console.log(`[push] catatan pengiriman DITOLAK server: HTTP ${res.status} — periksa SENTINEL_SECRET.`);
+  } catch (e) {
+    console.log('[push] catatan pengiriman gagal dikirim:', e && e.message);
+  }
 }
 
 export async function sendPushToAll(options = {}) {
