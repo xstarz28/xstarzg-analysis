@@ -58,7 +58,13 @@ test('panel sebab gate ada di HTML dan dirender dari data yang sama', () => {
 
 test('TradFi memakai trigger M5 sungguhan, bukan status "tunggu" selamanya', () => {
   assert.ok(src.includes('function applyM5Trigger('), 'penilaian M5 harus satu fungsi bersama');
-  assert.ok(/applyM5Trigger\(row, candles, stack\);/.test(src), 'CEX memakai penilaian yang sama');
+  assert.ok(/applyM5Trigger\(row, candles, stack, null\);/.test(src), 'CEX memakai penilaian yang sama');
+  /* READY hanya dari data yang masih baru dan bukan feed estimasi: kasus nyata
+     XAG/USD menulis READY dari bar M5 berumur 14 menit saat terminal NEUTRAL. */
+  assert.ok(/function m5FeedProblem\(candles, source\)/.test(src), 'ada pemeriksa kesegaran/keaslian feed M5');
+  assert.ok(/m5StaleSec:\s*600/.test(src), 'bar M5 lebih tua dari 10 menit tidak dipakai untuk READY');
+  assert.ok(/const readyNow = !feedProblem/.test(src), 'READY ditolak saat feed bermasalah');
+  assert.ok(src.includes("if (!why && feedProblem) why = feedProblem;"), 'READY yang sudah tayang langsung dicabut saat feed basi/estimasi');
   assert.ok(src.includes('function enrichTradFiTriggers('), 'TradFi harus punya pengayaan trigger');
   assert.ok(src.includes("'&tfs=D1,H4,H1,M5&limit=300'"), 'candle TradFi diambil lewat endpoint yang sama dengan terminal');
   assert.ok(src.includes('state.tradfiM5At'), 'dibatasi agar kuota Functions tidak habis');

@@ -9521,9 +9521,25 @@ function enterWorkspace() {
           setTimeout(function () { try { setMode(deepMode); } catch (e) {} }, 320);
         }
         if (deepSym) {
-          setTimeout(function () {
-            try { gotoInstrument(deepSym, TF_SECONDS[deepTf] ? deepTf : state.tf); } catch (e) {}
-          }, 420);
+          /* Tautan screener (/?symbol=...&tf=M5&mode=scalping) HARUS mendarat di
+             pair itu. Dulu satu percobaan 420 ms mudah kalah oleh pemulihan sesi
+             atau analisis otomatis, sehingga terminal terbuka di pair lain dan
+             pembaca melihat NEUTRAL untuk instrumen yang berbeda dari yang
+             diklik. Sekarang percobaan diulang sampai pair-nya benar-benar aktif
+             (maksimal ~6 detik), dan berhenti bila kuota akun menolak pair itu. */
+          var deepWantedTf = TF_SECONDS[deepTf] ? deepTf : state.tf;
+          var deepTries = 0;
+          var applyDeepSelection = function () {
+            deepTries++;
+            var active = String(state.symbol || '').toUpperCase();
+            if (active === deepSym && (!deepTf || state.tf === deepWantedTf)) return;
+            var allowed = true;
+            try { allowed = ensureQuotaFor(deepSym); } catch (e) { allowed = true; }
+            if (!allowed) return;
+            try { gotoInstrument(deepSym, deepWantedTf); } catch (e) {}
+            if (deepTries < 12) setTimeout(applyDeepSelection, 500);
+          };
+          setTimeout(applyDeepSelection, 420);
         }
       }
     } catch (e) {}

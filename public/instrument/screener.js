@@ -191,6 +191,11 @@ const CFG = {
      buruk selama 2 siklus. */
   releaseScore: 54,         // di bawah ini selama releaseBadCycles -> READY dilepas
   releaseBadCycles: 2,
+  /* Candle M5 yang lebih tua dari ini bukan pasar sekarang (feed berhenti atau
+     market tutup). Bar M5 asli paling tua berumur 5–10 menit, jadi 10 menit
+     sudah berarti deretnya mati. READY dari data seperti itu = sinyal palsu;
+     kasus nyata XAG/USD: bar M5 terakhir 14 menit, terminal sudah NEUTRAL. */
+  m5StaleSec: 600,
   /* Cakupan crypto: 22 pair kurasi selalu dipindai, ditambah jendela bergilir
      dari pair Binance likuid lain (universe yang sama dengan terminal). Ambang
      skor, veto, konsensus, dan syarat M5 TIDAK berubah — hanya jumlah pair yang
@@ -689,10 +694,25 @@ function scanCryptoOnce() {
    (candle Binance) dan TradFi (candle dari /api/market/ohlcv) supaya kedua
    kelas aset memakai syarat yang sama persis: arah searah, lolos gate, skor ≥
    ambang, tanpa veto, dan bertahan 2 menit sebelum level dibekukan. */
-function applyM5Trigger(row, candles, stack) {
+/* Data M5 dipakai hanya bila datang dari feed asli dan masih baru. Dulu baris
+   logam/forex tetap menulis READY dari candle estimasi atau snapshot berjam-jam
+   lalu, sementara terminal di pair yang sama menulis NEUTRAL karena feed-nya
+   ditolak. Sekarang sebabnya ditulis, bukan disembunyikan. */
+const BAD_FEED_RE = /ESTIMATE|SYNTHETIC|LOCAL|CALIBRATED|DEFAULT|ANCHOR|SEED|FALLBACK/i;
+function m5FeedProblem(candles, source) {
+  if (source && BAD_FEED_RE.test(String(source))) return 'feed';
+  const last = candles && candles.length ? Number(candles[candles.length - 1].time) : NaN;
+  if (!isFinite(last) || last <= 0) return 'feed';
+  const ageSec = Date.now() / 1000 - last;
+  if (ageSec > CFG.m5StaleSec) return 'stale';
+  return '';
+}
+
+function applyM5Trigger(row, candles, stack, source) {
       const parsed = analyze(row.symbol, 'M5', candles, stack);
       if (!parsed) { row.m5 = null; return; }
       const m5 = parsed.analysis;
+      const feedProblem = m5FeedProblem(candles, source);
       const vetoes = m5.direction === 'SHORT'
         ? ((m5.gating && m5.gating.vetoShort) || [])
         : ((m5.gating && m5.gating.vetoLong) || []);
@@ -703,7 +723,7 @@ function applyM5Trigger(row, candles, stack) {
       /* SCALP punya kelayakan sendiri (scalpEligible) yang dihitung mesin sesuai
          horizon cepat. Tanpa ini trigger M5 tidak pernah siap karena menunggu
          gerbang sniper H1 yang jauh lebih ketat. */
-      const readyNow = m5.direction === row.direction &&
+      const readyNow = !feedProblem && m5.direction === row.direction &&
         (m5.signalEligible === true || m5.scalpEligible === true) &&
         vetoes.length === 0 && m5.confluenceScore >= CFG.minScore;
 
@@ -747,6 +767,9 @@ function applyM5Trigger(row, candles, stack) {
            jatuh, sehingga baris tetap menulis READY beberapa siklus setelah
            terminal menolak setup yang sama — pembaca masuk tanpa izin gate. */
         const engineOk = m5.signalEligible === true || m5.scalpEligible === true;
+        /* Feed estimasi/basi melepas READY SEKETIKA: level dari data yang tidak
+           bisa dibaca terminal tidak boleh tetap ditawarkan. */
+        if (!why && feedProblem) why = feedProblem;
         if (!why && (!engineOk || vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
           latch.bad = (latch.bad || 0) + 1;
           if (latch.bad >= CFG.releaseBadCycles) why = (!engineOk || vetoes.length) ? 'veto' : 'score';
@@ -798,6 +821,7 @@ function applyM5Trigger(row, candles, stack) {
         entryPassed,
         tp1Passed,
         quality: m5.rawQualityScore != null ? Number(m5.rawQualityScore) : m5.confluenceScore,
+        feedProblem,
         readyNow,
         readySince,
         stableMs,
@@ -844,7 +868,7 @@ function enrichTriggers(rows) {
         const stack = (row.h1Candles && row.h1Candles.length >= 40)
           ? { H1: row.h1Candles, ...(row.d1Candles ? { D1: row.d1Candles } : {}) }
           : null;
-        applyM5Trigger(row, candles, stack);
+        applyM5Trigger(row, candles, stack, null);
       })
       .catch(() => { row.m5 = null; });
   });
@@ -903,7 +927,7 @@ function enrichTradFiTriggers(rows) {
       if (Array.isArray(d1) && d1.length >= 40) stack.D1 = d1;
       if (Array.isArray(h4) && h4.length >= 40) stack.H4 = h4;
       if (Array.isArray(h1) && h1.length >= 40) stack.H1 = h1;
-      applyM5Trigger(row, m5, Object.keys(stack).length ? stack : null);
+      applyM5Trigger(row, m5, Object.keys(stack).length ? stack : null, j.series.M5 && j.series.M5.source);
     })
     .catch(() => {}));
 }
@@ -1237,6 +1261,10 @@ function tfCell(row) {
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
       : row.m5.ready
       ? 'M5 ✓ READY @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry)
+      : row.m5.feedProblem === 'feed'
+      ? tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed')
+      : row.m5.feedProblem === 'stale'
+      ? tx('M5 data basi — tunggu candle baru (market tutup atau feed berhenti)', 'M5 data is stale — wait for a new candle (market closed or feed stopped)')
       : (row.m5.readyNow
         ? tf('M5 searah {sec} dtk — tunggu 2 mnt', 'M5 aligned {sec}s — hold for 2 min', { sec: waited })
         : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
@@ -1245,6 +1273,11 @@ function tfCell(row) {
       trig.title = tf('Harga sudah melewati entry {entry}: posisi ini sedang berjalan. Jangan entry di sini — tunggu setup baru atau kelola posisi yang sudah ada.',
         'Price already passed the entry at {entry}: this position is running. Do not enter here — wait for a new setup or manage the position you already hold.',
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) });
+    }
+    if (!trig.title && row.m5.feedProblem) {
+      trig.title = row.m5.feedProblem === 'feed'
+        ? tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed')
+        : tx('M5 data basi — tunggu candle baru (market tutup atau feed berhenti)', 'M5 data is stale — wait for a new candle (market closed or feed stopped)');
     }
     trig.title = trig.title || (row.m5.ready
       ? tf('READY bertahan {min} mnt — level entry dibekukan di {entry} dan TIDAK berubah tiap siklus. Alarm/order dari level ini berlaku sampai batal: arah M5 berbalik, harga menembus SL, atau gate menolak 2 siklus berturut-turut.',
@@ -1323,6 +1356,8 @@ function saveSeen() {
 /* Sebab pembatalan READY, ditulis apa adanya. Tanpa ini kolom rencana hanya
    bilang "READY gugur" dan pembaca menebak-nebak apa yang berubah. */
 function lostReasonText(reason) {
+  if (reason === 'stale') return tx('data M5 sudah basi (market tutup / feed berhenti) — level dibatalkan', 'the M5 data is stale (market closed / feed stopped) — the level is cancelled');
+  if (reason === 'feed') return tx('feed M5 masih estimasi — level dibatalkan', 'the M5 feed is an estimate — the level is cancelled');
   if (reason === 'tp1') return tx('harga mencapai TP1 level yang tayang — rencana selesai', 'price reached TP1 of the level that was shown — the plan is complete');
   if (reason === 'sl') return tx('harga menembus SL level yang tayang', 'price broke the stop of the level that was shown');
   if (reason === 'dir') return tx('arah M5 berbalik', 'M5 direction flipped');
@@ -1338,6 +1373,12 @@ function lostReasonText(reason) {
 function m5BlockReason(row) {
   const m5 = row.m5;
   if (!m5) return tx('M5 belum dihitung', 'M5 not computed');
+  if (m5.feedProblem === 'feed') {
+    return tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed');
+  }
+  if (m5.feedProblem === 'stale') {
+    return tx('M5 data basi — tunggu candle baru (market tutup atau feed berhenti)', 'M5 data is stale — wait for a new candle (market closed or feed stopped)');
+  }
   const dirTxt = (m5.direction || '—') + (m5.score != null ? ' ' + m5.score + '/100' : '');
   if (m5.direction !== row.direction) {
     return tf('M5 {m5} — M5 tidak searah dengan bias {tf}', 'M5 {m5} — M5 is not aligned with the {tf} bias',
@@ -2259,8 +2300,13 @@ function renderTeaser(rows) {
     const tdState = document.createElement('td');
     tdState.className = 'num';
     tdState.setAttribute('data-l', tx('Status', 'Status'));
+    /* Teaser ini hanya membaca bias H1 tanpa trigger M5. Menulis "SIAP ENTRY"
+       di sini membuat baris terlihat seperti izin order padahal terminal di M5
+       bisa NEUTRAL. Sebut apa adanya: setup H1, cek M5 di terminal. */
     tdState.innerHTML = row.ready
-      ? '<span class="trig ready">' + tx('SIAP ENTRY', 'READY TO ENTER') + '</span>'
+      ? '<span class="trig ready" title="' + escAttr(tx('Bias H1 searah. Ini belum izin order: buka terminal dan tunggu lencana M5 READY untuk pair ini.',
+        'The H1 bias is aligned. This is not permission to order: open the terminal and wait for the M5 READY badge for this pair.')) + '">' +
+        tx('SETUP H1 — CEK M5', 'H1 SETUP — CHECK M5') + '</span>'
       : '<span class="trig wait">' + tx('PANTAU', 'WATCH') + '</span>';
     tr.appendChild(tdState);
     body.appendChild(tr);
@@ -2333,6 +2379,10 @@ function scalpRows() {
   const out = [];
   const push = (list, assetDefault) => (list || []).forEach(r => {
     if (!r || !r.m5) return;
+    /* Row dengan feed estimasi/basi tidak masuk papan ini sama sekali: papan
+       scalping adalah izin entry, bukan tempat menampilkan level dari data
+       yang tidak bisa dibaca terminal. */
+    if (r.m5.feedProblem) return;
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
     /* Skor mentah M5 dipakai di papan ini: skor publik sengaja ditahan di bawah
