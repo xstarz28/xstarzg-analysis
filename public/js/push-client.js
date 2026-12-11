@@ -91,7 +91,11 @@
       NO_SENTINEL_SECRET: tx('SENTINEL_SECRET belum dipasang', 'SENTINEL_SECRET missing'),
       LIST_FAILED: tx('daftar perangkat tidak terbaca', 'device list unreadable'),
       NETWORK: tx('jaringan gagal', 'network failed'),
-      NO_LIBRARY: tx('pengirim push tidak tersedia di server', 'push sender not available on the server')
+      NO_LIBRARY: tx('pengirim push tidak tersedia di server', 'push sender not available on the server'),
+      ALL_FAILED_403: tx('semua perangkat ditolak 403 — kunci VAPID beda atau langganan kedaluwarsa', 'every device rejected with 403 — VAPID key differs or the subscription expired'),
+      ALL_FAILED_404: tx('semua endpoint perangkat sudah mati (404)', 'every device endpoint is dead (404)'),
+      ALL_FAILED_410: tx('semua endpoint perangkat sudah dicabut (410)', 'every device endpoint is gone (410)'),
+      ALL_FAILED: tx('semua perangkat gagal menerima', 'every device failed to receive')
     };
     return map[code] || code || tx('sebab tidak diketahui', 'unknown reason');
   }
@@ -141,6 +145,17 @@
     if (btn && !btn.dataset.state) btn.textContent = tx('Aktifkan notifikasi HP', 'Enable phone notifications');
   }
 
+  /* Perangkat yang tidak mendukung push (mis. WebView di dalam APK) diberi
+     kalimat yang menyebut sebabnya, bukan "nonaktif" tanpa alasan. */
+  function unsupportedReason() {
+    var ua = navigator.userAgent || '';
+    if (/;\swv\)/.test(ua) || /Version\/\d+\.\d+\s+Chrome/.test(ua) && /Android/.test(ua) && !/Chrome\/\d+/.test(ua)) {
+      return tx('Aplikasi ini dibuka di WebView. WebView tidak punya layanan push, jadi notifikasi HP tidak bisa aktif di sini. Buka XStarZG lewat Chrome atau aplikasi yang sudah dipasang dari Chrome.',
+        'This app runs inside a WebView. WebView has no push service, so phone notifications cannot work here. Open XStarZG in Chrome or in the app installed from Chrome.');
+    }
+    return tx('Browser ini tidak mendukung notifikasi push.', 'This browser does not support push notifications.');
+  }
+
   async function currentSubscription() {
     if (!supported()) return null;
     try {
@@ -153,7 +168,7 @@
 
   function refreshState() {
     if (!supported()) {
-      setState(tx('Browser ini tidak mendukung notifikasi push.', 'This browser does not support push notifications.'), 'warn');
+      setState(unsupportedReason(), 'warn');
       var b0 = el('btnPushEnable');
       if (b0) b0.disabled = true;
       return;

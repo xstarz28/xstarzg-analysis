@@ -166,6 +166,13 @@ async function dispatchPush({ title = 'XSTARZG', textId = '', textEn = '', url =
 
   let sent = 0;
   const dead = [];
+  /* Sebab kegagalan per perangkat dikumpulkan supaya catatan pengiriman tidak
+     hanya berbunyi "UNKNOWN" ketika tidak satu pun perangkat menerima. */
+  const failures = new Map();
+  const noteFailure = (code) => {
+    const key = String(code || 'net');
+    failures.set(key, (failures.get(key) || 0) + 1);
+  };
   for (const sub of subscriptions) {
     const body = String(sub.lang || 'en').toLowerCase().startsWith('id') ? (textId || textEn) : (textEn || textId);
     const payload = JSON.stringify({ title, body: plainPushText(body, 220), url, tag });
@@ -181,6 +188,7 @@ async function dispatchPush({ title = 'XSTARZG', textId = '', textEn = '', url =
       } else {
         console.log(`[push] gagal (${code || 'net'}):`, error && error.message);
       }
+      noteFailure(code);
     }
     await new Promise((resolve) => setTimeout(resolve, 40));
   }
@@ -199,5 +207,14 @@ async function dispatchPush({ title = 'XSTARZG', textId = '', textEn = '', url =
   }
 
   console.log(`[push] terkirim ${sent}/${subscriptions.length} perangkat.`);
-  return { ok: sent > 0, sent, total: subscriptions.length, dead: dead.length };
+
+  /* Ringkasan sebab untuk panel notifikasi. Hanya dipakai kalau tidak ada satu
+     perangkat pun yang menerima; kalau ada yang sampai, sebabnya tidak perlu. */
+  let skipped = '';
+  if (!sent && failures.size) {
+    const codes = [...failures.keys()];
+    skipped = codes.length === 1 ? 'ALL_FAILED_' + codes[0] : 'ALL_FAILED';
+    console.log('[push] tidak ada perangkat yang menerima — sebab:', skipped);
+  }
+  return { ok: sent > 0, sent, total: subscriptions.length, dead: dead.length, skipped };
 }
