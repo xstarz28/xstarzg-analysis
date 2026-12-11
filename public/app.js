@@ -9537,7 +9537,7 @@ function enterWorkspace() {
             try { allowed = ensureQuotaFor(deepSym); } catch (e) { allowed = true; }
             if (!allowed) return;
             try { gotoInstrument(deepSym, deepWantedTf); } catch (e) {}
-            if (deepTries < 12) setTimeout(applyDeepSelection, 500);
+            if (deepTries < 4) setTimeout(applyDeepSelection, 1500);
           };
           setTimeout(applyDeepSelection, 420);
         }
