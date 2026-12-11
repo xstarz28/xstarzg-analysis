@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.119';
+const CACHE_NAME = 'xstarzg-pwa-v2027.120';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -18,6 +18,7 @@ const STATIC_ASSETS = [
   '/index.html',
   '/assets/favicon.svg',
   '/assets/logo.svg',
+  '/assets/logo-zg.svg',
   '/assets/badge-96.png',
   '/manifest.webmanifest'
 ];

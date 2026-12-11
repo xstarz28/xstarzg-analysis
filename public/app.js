@@ -920,8 +920,9 @@ var REFERENCE_PRICES = {
   'WTI': 70.50, 'BRENT': 74.20, 'NATGAS': 2.85, 'CPO': 5100, 'COAL': 145.0,
   // Crypto Major
   'BTC/USDT': 100000.00, 'ETH/USDT': 3400.00, 'SOL/USDT': 200.00, 'BNB/USDT': 645.00, 'XRP/USDT': 2.55, 'ADA/USDT': 0.82,
-  'DOGE/USDT': 0.05, 'AVAX/USDT': 26.4, 'LINK/USDT': 18.9, 'TON/USDT': 3.85, 'SUI/USDT': 3.42, 'DOT/USDT': 5.20,
+  'DOGE/USDT': 0.05, 'AVAX/USDT': 26.4, 'LINK/USDT': 18.9, 'TON/USDT': 3.85, 'SUI/USDT': 0.57, 'DOT/USDT': 5.20,
   'NEAR/USDT': 3.60, 'APT/USDT': 6.40, 'LTC/USDT': 124, 'BCH/USDT': 345, 'SEI/USDT': 0.28, 'KAS/USDT': 0.15,
+  'SUI/USDT': 0.57, 'SUI': 0.57,
   'LDO/USDT': 1.45, 'KCS/USDT': 5.82, 'FET/USDT': 1.15, 'TAO/USDT': 450.00, 'RENDER/USDT': 4.80, 'PEPE/USDT': 0.00001,
   'RAY/USDT': 1.35, 'RAY': 1.35,
   // Equities
@@ -979,7 +980,16 @@ function isPriceCompatibleWithSymbol(price, symbol) {
     if (p < 20) return false;
   }
 
-  // 4. Verifikasi terhadap harga referensi terkalibrasi
+  /* 4. Kripto: TIDAK memakai harga jangkar statis.
+     Jangkar lama (mis. SUI/USDT 3.42) tidak ikut turun saat harga turun, jadi
+     harga sah 0.571 ditolak sebagai "skala lain" — chart kosong dan sinyal
+     hilang padahal feed benar. Harga kripto bisa berubah puluhan kali, jadi
+     yang diperiksa hanya angka positif yang wajar; skala tetap dicek dari
+     kesamaan candle dengan harga live pada respons yang sama. */
+  var isCryptoPair = /(USDT|USDC)$/.test(s) || s === 'BTC' || s === 'ETH';
+  if (isCryptoPair) return p > 1e-12;
+
+  // 5. Verifikasi terhadap harga referensi terkalibrasi (FX, logam, saham)
   var ref = getSymbolReferencePrice(s);
   if (ref && ref > 0) {
     var ratio = p / ref;
@@ -1098,7 +1108,14 @@ function renderInstrumentCatalog(query) {
     // Tandai aset yang sesinya sedang tutup (akhir pekan / di luar jam bursa) supaya
     // pengguna tahu kenapa tidak ada sinyal baru — bukan karena mesin rusak.
     var grpClosed = grp.key !== 'crypto' && !isAssetMarketOpen(grp.items[0].symbol);
-    var closedTag = grpClosed ? ' ' + T('ui.eMktClosedSuffix', '⏸ SESI TUTUP') : '';
+    /* Jam bursa ikut ditulis supaya "SESI TUTUP" tidak terbaca seperti akhir
+       pekan. Saham AS tutup pukul 21:00 UTC dan buka lagi 14:30 UTC, jadi pada
+       pagi hari Jakarta memang tertutup walau harinya Jumat. Angka jam netral
+       bahasa, jadi aman di halaman mana pun. */
+    var sessionHours = (grp.key === 'idx') ? '02:00–09:00 UTC'
+      : (grp.key === 'usg') ? '14:30–21:00 UTC'
+      : 'Sun 21:00 UTC';
+    var closedTag = grpClosed ? ' ' + T('ui.eMktClosedSuffix', '⏸ SESI TUTUP') + ' · ' + sessionHours : '';
     var og = document.createElement('optgroup');
     og.label = grp.label + ' (' + grp.items.length + (grp.key === 'crypto' && cryptoPairsLoaded ? '+' : '') + ')' + closedTag;
     var limit = Math.min(grp.items.length, MAX_PER_GROUP);

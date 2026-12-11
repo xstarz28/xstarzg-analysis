@@ -1219,15 +1219,29 @@ function tfCell(row) {
   }
   if (row.m5) {
     const trig = document.createElement('span');
-    trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
+    /* READY hanya untuk level yang BELUM dilewati harga. Kalau harga sudah
+       menembus entry (dan TP1 belum kena), trade-nya sedang berjalan: itu
+       RUNNING, bukan izin entry baru. Dulu dua keadaan ini sama-sama ditulis
+       READY sehingga pembaca masuk di harga yang sudah jauh dari entry. */
+    const running = !!(row.m5.ready && row.m5.entryPassed && !row.m5.tp1Passed);
+    trig.className = 'trig ' + (running ? 'wait' : (row.m5.ready ? 'ready' : 'wait'));
+    if (running) trig.style.color = '#fbbf24';
     const waited = Math.max(0, Math.round((row.m5.stableMs || 0) / 1000));
-    trig.textContent = row.m5.ready
+    trig.textContent = running
+      ? tf('M5 ▶ RUNNING — entry {entry} sudah lewat', 'M5 ▶ RUNNING — entry {entry} already passed',
+        { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
+      : row.m5.ready
       ? 'M5 ✓ READY'
       : (row.m5.readyNow
         ? tf('M5 searah {sec} dtk — tunggu 2 mnt', 'M5 aligned {sec}s — hold for 2 min', { sec: waited })
         : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
     const heldMin = Math.max(1, Math.round((row.m5.heldMs || 0) / 60000));
-    trig.title = row.m5.ready
+    if (running) {
+      trig.title = tf('Harga sudah melewati entry {entry}: posisi ini sedang berjalan. Jangan entry di sini — tunggu setup baru atau kelola posisi yang sudah ada.',
+        'Price already passed the entry at {entry}: this position is running. Do not enter here — wait for a new setup or manage the position you already hold.',
+        { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) });
+    }
+    trig.title = trig.title || (row.m5.ready
       ? tf('READY bertahan {min} mnt — level entry dibekukan di {entry} dan TIDAK berubah tiap siklus. Alarm/order dari level ini berlaku sampai batal: arah M5 berbalik, harga menembus SL, atau gate menolak 2 siklus berturut-turut.',
         'READY held {min} min — the entry level is frozen at {entry} and does NOT change each cycle. An alarm/order from this level stands until it is cancelled: M5 direction flips, price breaks the stop, or the gate rejects it for 2 consecutive cycles.',
         { min: heldMin, entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
@@ -1235,7 +1249,7 @@ function tfCell(row) {
         ? tf('Trigger M5 sudah searah tetapi belum matang (baru {sec} dtk, syarat 2 menit). Level entry belum ditulis dan order belum boleh dipasang — sinyal yang berubah beberapa menit kemudian lebih berbahaya daripada sinyal yang telat.',
           'The M5 trigger is aligned but not mature yet ({sec}s, requires 2 minutes). No entry level is printed and no order should be placed — a signal that dies minutes later is worse than a late one.', { sec: waited })
         : tf('Bias H1 hanya acuan. Entry belum siap: M5 {dir} {score}/100 — tunggu trigger searah di M5. Kalau harga sudah jauh dari zona, tunggu setup baru, jangan kejar.',
-          'H1 bias only. The entry is not ready: M5 {dir} {score}/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.', { dir: row.m5.direction, score: row.m5.score }));
+          'H1 bias only. The entry is not ready: M5 {dir} {score}/100 — wait for an aligned M5 trigger. If price has already run past the zone, wait for a new setup; do not chase.', { dir: row.m5.direction, score: row.m5.score })));
     span.appendChild(trig);
     if (!row.m5.ready) {
       const lost = state.m5Lost.get(row.symbol);
@@ -2293,7 +2307,12 @@ function scalpRows() {
     out.push({
       symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
       quality: Number(r.m5.quality) || score,
-      ready: !!(r.m5.ready), lv: r.m5.levels || {}
+      ready: !!(r.m5.ready),
+      /* Harga sudah lewat entry = posisi berjalan, bukan kandidat entry baru. */
+      entryPassed: !!(r.m5 && r.m5.entryPassed),
+      tp1Passed: !!(r.m5 && r.m5.tp1Passed),
+      livePrice: (r.m5 && Number(r.m5.livePrice)) || null,
+      lv: r.m5.levels || {}
     });
   });
   push([...state.cexRows.values()], 'CRYPTO');
@@ -2306,8 +2325,13 @@ function renderScalpBoard() {
   const rows = scalpRows();
   const meta = el('scalpMeta');
   if (meta) {
+    /* READY = level yang masih bisa dipasang. RUNNING = level yang harganya
+       sudah dilewati. Dua angka terpisah supaya "1 READY" tidak dipakai untuk
+       masuk di harga yang sudah lewat. */
+    const readyFresh = rows.filter(r => r.ready && !r.entryPassed && !r.tp1Passed).length;
+    const runningRows = rows.filter(r => r.ready && r.entryPassed && !r.tp1Passed).length;
     meta.textContent = rows.length
-      ? (rows.length + ' kandidat M5 · ' + rows.filter(r => r.ready).length + ' READY')
+      ? (rows.length + ' kandidat M5 · ' + readyFresh + ' READY' + (runningRows ? ' · ' + runningRows + ' RUNNING' : ''))
       : '—';
   }
   const table = el('tableScalp');
@@ -2370,7 +2394,10 @@ function renderScalpBoard() {
 
     const tdTrig = document.createElement('td');
     tdTrig.setAttribute('data-l', 'Trigger');
-    tdTrig.innerHTML = r.ready
+    const isRunning = !!(r.ready && r.entryPassed && !r.tp1Passed);
+    tdTrig.innerHTML = isRunning
+      ? '<span class="trig wait" style="color:#fbbf24;">RUNNING · ' + tx('entry sudah lewat', 'entry already passed') + '</span>'
+      : r.ready
       ? '<span class="trig ready">M5 ✓ READY</span>'
       : (r.score >= 60
         ? '<span class="trig wait">WAIT</span>'

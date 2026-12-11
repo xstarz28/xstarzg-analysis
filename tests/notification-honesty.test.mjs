@@ -24,11 +24,17 @@ const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/market-sentinel.yml'), 'utf8');
 
 test('pengingat news hanya ditandai terkirim kalau ada kanal yang berhasil', () => {
-  /* v2027.108: news lewat Web Push DAN Telegram (cadangan), karena push saja
-     tidak pernah sampai ke HP. Penanda terkirim sah bila salah satu kanal
-     berhasil, dan tetap hanya ditulis sekali per event. */
-  assert.match(sentinel, /const delivered = !!\(result && result\.ok\) \|\| tgOk === true;/,
-    'penanda sah bila push atau Telegram berhasil');
+  /* NEWS HANYA LEWAT WEB PUSH (APK/HP). Telegram tidak dipakai untuk news.
+     Penanda terkirim sah hanya bila push benar-benar sampai ke minimal satu
+     perangkat, dan tetap hanya ditulis sekali per event. */
+  assert.match(sentinel, /const delivered = !!\(result && result\.ok\);/,
+    'penanda sah hanya bila Web Push berhasil');
+  /* Pengirim push tidak boleh menjawab ok:true saat tidak ada perangkat:
+     dulu itu membuat news ditandai terkirim padahal HP tidak menerima apa pun. */
+  const pushSend = fs.readFileSync(path.join(root, 'scripts/push-send.mjs'), 'utf8');
+  assert.match(pushSend, /skipped: 'NO_DEVICES'/, 'tanpa perangkat harus dianggap belum terkirim');
+  assert.ok(!/return \{ ok: true, sent: 0, total: 0 \}/.test(pushSend),
+    'tidak boleh ada ok:true palsu saat daftar perangkat kosong');
   assert.match(sentinel, /if \(delivered\) cache\.newsNotified\[item\.key\] = now;/,
     'penandaan wajib bergantung pada hasil pengiriman');
   assert.ok(!/^\s*cache\.newsNotified\[item\.key\] = now;$/m.test(sentinel),

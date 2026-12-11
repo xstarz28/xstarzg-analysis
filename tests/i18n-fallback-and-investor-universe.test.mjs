@@ -53,7 +53,11 @@ test('workspace investor hanya menampilkan aset yang bisa dibeli nyata', () => {
 });
 
 test('pemilih instrumen menandai sesi pasar yang sedang tutup', () => {
-  assert.ok(app.includes("var closedTag = grpClosed ? ' ' + T('ui.eMktClosedSuffix', '⏸ SESI TUTUP') : '';"));
+  /* Label sesi tutup WAJIB menyebut jam bursa: pada pagi hari Jakarta pasar
+     AS memang tutup walau harinya Jumat, dan tanpa jam label itu terlihat
+     seperti akhir pekan. */
+  assert.ok(app.includes("T('ui.eMktClosedSuffix', '⏸ SESI TUTUP') + ' · ' + sessionHours"), 'label sesi tutup menyebut jam bursa');
+  assert.ok(app.includes("var sessionHours = (grp.key === 'idx')"), 'jam bursa per kelas aset');
   assert.ok(typeof enFlat['ui.eMktClosedSuffix'] === 'string');
 });
 

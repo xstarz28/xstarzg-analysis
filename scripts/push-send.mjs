@@ -124,8 +124,13 @@ export async function sendPushToAll({ title = 'XSTARZG', textId = '', textEn = '
   }
 
   if (!subscriptions.length) {
-    console.log('[push] tidak ada perangkat terdaftar.');
-    return { ok: true, sent: 0, total: 0 };
+    /* JANGAN dianggap sukses. Dulu fungsi ini menjawab ok:true walau tidak ada
+       satu perangkat pun, sehingga alert news ditandai "sudah dikirim" di cache
+       padahal HP tidak menerima apa pun — acara berikutnya dilewati dan pengguna
+       melihat panel news tanpa satu pun notifikasi. Sekarang kegagalan ini
+       terbaca sebagai belum terkirim dan dicoba ulang di putaran berikutnya. */
+    console.log('[push] tidak ada perangkat terdaftar — notifikasi TIDAK terkirim. Buka situs di HP, masuk akun, lalu aktifkan notifikasi HP.');
+    return { ok: false, sent: 0, total: 0, skipped: 'NO_DEVICES' };
   }
 
   const webpush = await loadWebPush();

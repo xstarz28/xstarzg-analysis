@@ -54,7 +54,11 @@ async function ensureTable(db) {
     for (const ddl of [
       'CREATE INDEX IF NOT EXISTS idx_csl_channel_status ON cloud_signal_locks(channel, status, issued_at)',
       'CREATE INDEX IF NOT EXISTS idx_csl_channel_owner ON cloud_signal_locks(channel, owner_email, status)',
-      'CREATE INDEX IF NOT EXISTS idx_csl_outcome ON cloud_signal_locks(channel, status, outcome_at)'
+      'CREATE INDEX IF NOT EXISTS idx_csl_outcome ON cloud_signal_locks(channel, status, outcome_at)',
+      /* Riwayat dibaca "terbaru dulu, LIMIT 60". Tanpa indeks pada outcome_at,
+         setiap GET memindai SELURUH baris kanal untuk mengurutkan — inilah yang
+         membuat rows_read D1 naik ratusan ribu sehari. */
+      'CREATE INDEX IF NOT EXISTS idx_csl_channel_outcome_time ON cloud_signal_locks(channel, outcome_at)'
     ]) {
       try { await db.prepare(ddl).run(); } catch (e) {}
     }
@@ -301,6 +305,9 @@ export async function onRequestGet(context) {
   const ownerEmails = OWNER_EMAILS.map(email => email.toLowerCase());
   const now = Date.now();
   const staleThreshold = now - MAX_ACTIVE_AGE;
+  /* Riwayat dibatasi 30 hari. Tanpa batas ini kueri harus memindai seluruh
+     arsip untuk menemukan 60 baris terbaru — mahal di rows_read D1. */
+  const outcomeSince = now - 30 * 24 * 60 * 60 * 1000;
 
   if (!env.DB) {
     const locks = Array.from(memoryLocks.entries()).filter(([, lock]) =>
@@ -349,11 +356,11 @@ export async function onRequestGet(context) {
       ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status = 'ACTIVE' AND issued_at >= ?1 ORDER BY issued_at DESC LIMIT 60`).bind(staleThreshold)
       : env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status = 'ACTIVE' AND issued_at >= ?3 ORDER BY issued_at DESC LIMIT 60`).bind(access.channel, access.email, staleThreshold);
     const outcomeQuery = sentinelAuthorized
-      ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' ORDER BY outcome_at DESC LIMIT 60`)
-        .bind(...ownerEmails)
+      ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' AND outcome_at >= ?${ownerEmails.length + 1} ORDER BY outcome_at DESC LIMIT 60`)
+        .bind(...ownerEmails, outcomeSince)
       : access.channel === 'sentinel'
-      ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' ORDER BY outcome_at DESC LIMIT 60`)
-      : env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' ORDER BY outcome_at DESC LIMIT 60`).bind(access.channel, access.email);
+      ? env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' AND outcome_at >= ?1 ORDER BY outcome_at DESC LIMIT 60`).bind(outcomeSince)
+      : env.DB.prepare(`SELECT * FROM cloud_signal_locks WHERE ${where} AND status != 'ACTIVE' AND outcome_at >= ?3 ORDER BY outcome_at DESC LIMIT 60`).bind(access.channel, access.email, outcomeSince);
     const [activeRes, outcomeRes] = await Promise.all([activeQuery.all(), outcomeQuery.all()]);
     const activeLocks = (activeRes.results || []).map(formatLock);
     const outcomes = (outcomeRes.results || []).map(row => ({
