@@ -18,7 +18,7 @@ const STATIC_ASSETS = [
   '/index.html',
   '/assets/favicon.svg',
   '/assets/logo.svg',
-  '/assets/logo-zg.svg',
+  '/assets/icon-192.png',
   '/assets/badge-96.png',
   '/manifest.webmanifest'
 ];
