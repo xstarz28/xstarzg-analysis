@@ -1253,14 +1253,14 @@ function tfCell(row) {
        RUNNING, bukan izin entry baru. Dulu dua keadaan ini sama-sama ditulis
        READY sehingga pembaca masuk di harga yang sudah jauh dari entry. */
     const running = !!(row.m5.ready && row.m5.entryPassed && !row.m5.tp1Passed);
-    trig.className = 'trig ' + (running ? 'wait' : (row.m5.ready ? 'ready' : 'wait'));
+    trig.className = 'trig wait';
     if (running) trig.style.color = '#fbbf24';
     const waited = Math.max(0, Math.round((row.m5.stableMs || 0) / 1000));
     trig.textContent = running
       ? tf('M5 ▶ RUNNING — entry {entry} sudah lewat', 'M5 ▶ RUNNING — entry {entry} already passed',
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
       : row.m5.ready
-      ? 'M5 ✓ READY @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry)
+      ? 'M5 ✓ SETUP @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry) + ' — ' + tx('cek terminal', 'check the terminal')
       : row.m5.feedProblem === 'feed'
       ? tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed')
       : row.m5.feedProblem === 'stale'
@@ -1578,7 +1578,7 @@ function planStatusText(h) {
    M5 belum searah. Ambangnya TIDAK diubah — panel hanya menjelaskan. */
 function gateReason(row) {
   if (row.pass) {
-    if (row.m5 && row.m5.ready) return tx('lolos gate H1 — entry siap (M5 ✓ READY)', 'passed the H1 gate — entry ready (M5 ✓ READY)');
+    if (row.m5 && row.m5.ready) return tx('lolos gate H1 dan trigger M5 masih segar — cek terminal untuk izin order', 'the H1 gate passed and the M5 trigger is still fresh — check the terminal for permission to order');
     if (row.m5 && row.m5.readyNow) return tx('lolos gate H1 — M5 searah, menunggu matang 2 menit', 'passed the H1 gate — M5 aligned, holding for 2 minutes');
     return tx('lolos gate H1 — menunggu trigger M5 searah', 'passed the H1 gate — waiting for an aligned M5 trigger');
   }
@@ -1969,7 +1969,7 @@ function renderDex() {
       const trig = document.createElement('span');
       trig.className = 'trig ' + (row.m5.ready ? 'ready' : 'wait');
       trig.textContent = row.m5.ready
-        ? 'M5 ✓ READY'
+        ? tx('M5 ✓ SETUP — CEK TERMINAL', 'M5 ✓ SETUP — CHECK TERMINAL')
         : (row.m5.readyNow ? tx('M5 searah — tunggu 2 mnt', 'M5 aligned — hold 2 min') : 'M5 ' + row.m5.direction + ' ' + row.m5.score);
       trig.title = row.m5.ready
         ? tx('Trigger M5 pool searah dan sudah mature — level entry dibekukan, boleh dipasang alarm.',
@@ -2418,8 +2418,14 @@ function renderScalpBoard() {
        masuk di harga yang sudah lewat. */
     const readyFresh = rows.filter(r => r.ready && !r.entryPassed && !r.tp1Passed).length;
     const runningRows = rows.filter(r => r.ready && r.entryPassed && !r.tp1Passed).length;
+    /* Kata "READY" dibuang dari papan ini. Papan screener hanya radar: ia tidak
+       bisa melihat keputusan terminal, dan dua kali terbukti READY di sini
+       bertabrakan dengan terminal yang menulis NETRAL. "setup baru" = trigger
+       masih segar, bukan izin order; keputusan tetap di terminal. */
     meta.textContent = rows.length
-      ? (rows.length + ' kandidat M5 · ' + readyFresh + ' READY' + (runningRows ? ' · ' + runningRows + ' RUNNING' : ''))
+      ? tf('{n} kandidat M5 · {fresh} setup baru · {running} running — cek terminal sebelum order',
+        '{n} M5 candidates · {fresh} new setups · {running} running — check the terminal before an order',
+        { n: rows.length, fresh: readyFresh, running: runningRows })
       : '—';
   }
   const table = el('tableScalp');
@@ -2486,7 +2492,7 @@ function renderScalpBoard() {
     tdTrig.innerHTML = isRunning
       ? '<span class="trig wait" style="color:#fbbf24;">RUNNING · ' + tx('entry sudah lewat', 'entry already passed') + '</span>'
       : r.ready
-      ? '<span class="trig ready">M5 ✓ READY</span>'
+      ? '<span class="trig wait" style="color:#fbbf24;">' + tx('SETUP BARU · CEK TERMINAL', 'NEW SETUP · CHECK TERMINAL') + '</span>'
       : (r.score >= 60
         ? '<span class="trig wait">WAIT</span>'
         : '<span class="trig wait">LEMAH · ' + Math.round(r.score) + '</span>');
@@ -2499,8 +2505,8 @@ function renderScalpBoard() {
     tdAct.setAttribute('data-l', tx('Aksi', 'Action'));
     tdAct.innerHTML = '<a class="enter-btn" href="/?symbol=' + encodeURIComponent(r.symbol) +
       '&tf=M5&mode=scalping" title="' +
-      escAttr(tx('Buka terminal M5 pada pair ini dengan horizon scalping', 'Open the M5 terminal for this pair in scalping horizon')) +
-      '">' + tx('Entry ke Terminal', 'Entry to Terminal') + ' ↗</a>';
+      escAttr(tx('Buka terminal M5 pada pair ini dengan horizon scalping — keputusan entry hanya di sana', 'Open the M5 terminal for this pair in scalping horizon — the entry decision is made only there')) +
+      '">' + tx('Buka Terminal M5', 'Open M5 Terminal') + ' ↗</a>';
     tr.appendChild(tdAct);
     body.appendChild(tr);
   });
