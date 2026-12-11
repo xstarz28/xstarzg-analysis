@@ -103,7 +103,7 @@ const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to ente
   + '<a href="https://xstarzganalysis.pages.dev/">XStarZG Analysis</a>. Crypto &amp; TradFi scores are the same 28-pillar <em>confluence score</em>'
   + ' as the main app (ELITE ≥ 84, PRO ≥ 62); instruments vetoed by the engine are not listed.'
   + ' The <strong>BIAS H1</strong> / <strong>BIAS H4</strong> badge means the number is only the direction of a higher timeframe, not permission to enter — the same rule applies to crypto, forex, stocks, and metals.'
-  + ' An entry only exists when the plan column shows <strong>M5 entry</strong> (after <strong>M5 ✓ READY</strong>), and that is a limit level inside the zone, not the market price.'
+  + ' An entry only exists when the plan column shows <strong>M5 entry</strong> (after <strong>M5 ✓ SETUP</strong>), and that is a limit level inside the zone, not the market price.'
   + ' If price has already run past the zone (missed entry), XStarZG does not publish a catch-up signal — wait for a new setup, do not chase.'
   + ' Crypto rows are H1 bias computed live in your browser; stock/forex/metal/commodity rows are an H4 snapshot rebuilt every 15 minutes.'
   + ' A direction here is bias (the higher timeframe lean), not a signal: the terminal can still show NETRAL on the same score, and timeframes only line up when the M5 structure confirms — price does not have to reach a target first.'
@@ -179,7 +179,7 @@ const CFG = {
   dexCandleTtlMs: 300000,   // candle pool dipakai ulang 5 menit
   minScore: 62,             // PRO_MIN_SCORE engine
   minAgreement: 50,         // konsensus tangga TF minimal 50%
-  /* Sinyal harus MATANG: lencana M5 ✓ READY dan level entry baru tayang setelah
+  /* Sinyal harus MATANG: lencana M5 ✓ SETUP dan level entry baru tayang setelah
      trigger searah bertahan 2 menit. Tanpa ini, READY bisa muncul satu siklus
      (15 detik) lalu hilang — trader sempat entry di sinyal yang sudah gugur. */
   readyConfirmMs: 120000,
