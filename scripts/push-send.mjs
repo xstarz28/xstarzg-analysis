@@ -92,7 +92,9 @@ async function loadWebPush() {
 async function reportDelivery(host, sentinel, result, tag) {
   if (!sentinel) return;
   const body = {
-    kind: /-news-|news/i.test(String(tag || '')) ? 'news' : 'signal',
+    kind: /test/i.test(String(tag || '')) ? 'test'
+      : /-news-|news/i.test(String(tag || '')) ? 'news'
+      : 'signal',
     sent: Number(result && result.sent) || 0,
     total: Number(result && result.total) || 0,
     skipped: String((result && result.skipped) || '')
@@ -110,6 +112,71 @@ async function reportDelivery(host, sentinel, result, tag) {
   } catch (e) {
     console.log('[push] catatan pengiriman gagal dikirim:', e && e.message);
   }
+}
+
+/* Uji notifikasi yang diminta pengguna dari panel. Permintaan diambil dari
+   /api/push/test (butuh SENTINEL_SECRET), dikirim ke SATU perangkat peminta,
+   lalu hasilnya dicatat sebagai kind 'test'. Tanpa kunci VAPID di sini tidak
+   ada yang dikirim dan itu ditulis apa adanya — bukan diklaim berhasil. */
+export async function processTestPushRequest(options = {}) {
+  const host = options.host || DEFAULT_HOST;
+  const creds = credentials();
+  if (!creds.publicKey || !creds.privateKey) {
+    console.log('[push-test] dilewati: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY belum diset.');
+    return { ok: false, sent: 0, skipped: 'NO_VAPID' };
+  }
+  if (!creds.sentinel) {
+    console.log('[push-test] dilewati: SENTINEL_SECRET belum diset.');
+    return { ok: false, sent: 0, skipped: 'NO_SENTINEL_SECRET' };
+  }
+
+  let request = null;
+  try {
+    const res = await fetch(`${host}/api/push/test`, {
+      headers: { 'X-Sentinel-Key': creds.sentinel },
+      cache: 'no-store'
+    });
+    const data = await res.json();
+    if (!res.ok || !data || !data.ok) {
+      console.log('[push-test] antrean tidak terbaca:', (data && data.error) || res.status);
+      return { ok: false, sent: 0, skipped: 'TEST_LIST_FAILED' };
+    }
+    request = data.request || null;
+  } catch (error) {
+    console.log('[push-test] jaringan gagal:', error && error.message);
+    return { ok: false, sent: 0, skipped: 'NETWORK' };
+  }
+  if (!request) return { ok: true, sent: 0, skipped: 'NO_TEST_REQUEST' };
+
+  const webpush = await loadWebPush();
+  if (!webpush) return { ok: false, sent: 0, skipped: 'NO_LIBRARY' };
+  webpush.setVapidDetails(creds.subject, creds.publicKey, creds.privateKey);
+
+  const isId = String(request.lang || 'en').toLowerCase().startsWith('id');
+  const payload = JSON.stringify({
+    title: '🧪 XStarZG uji notifikasi',
+    body: isId
+      ? 'Uji berhasil: notifikasi HP sampai. Pengingat news dan sinyal akan memakai jalur yang sama.'
+      : 'Test passed: the phone notification arrived. News and signal alerts use the same path.',
+    url: '/',
+    tag: 'xstarzg-test'
+  });
+
+  let sent = 0;
+  let skipped = '';
+  try {
+    await webpush.sendNotification({ endpoint: request.endpoint, keys: request.keys }, payload);
+    sent = 1;
+  } catch (error) {
+    const code = Number(error && error.statusCode);
+    skipped = code ? 'ALL_FAILED_' + code : 'ALL_FAILED';
+    console.log('[push-test] gagal (' + (code || 'net') + '):', error && error.message);
+  }
+
+  const result = { ok: sent > 0, sent, total: 1, skipped };
+  await reportDelivery(host, creds.sentinel, result, 'test');
+  console.log('[push-test] hasil: ' + sent + '/1' + (skipped ? ' — ' + skipped : ''));
+  return result;
 }
 
 export async function sendPushToAll(options = {}) {

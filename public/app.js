@@ -2809,6 +2809,16 @@ function drawChartLevels(analysis) {
   var oc = (typeof latestSignalOutcome === 'function') ? latestSignalOutcome(analysis.symbol, analysis.timeframe || state.tf) : null;
   if (analysis.lockedSignal) oc = null;
   var L = effectiveLevels(analysis);
+  /* effectiveLevels() menandai a.levelsStaleAt bila angka Entry/SL/TP berasal
+     dari siklus lama. Garis itu tetap digambar (jangan hilang mendadak), tetapi
+     labelnya wajib berbeda dari level yang baru sah — kalau tidak, pembaca
+     mengira terminal masih menawarkan entry padahal gate-nya menolak. */
+  var staleRef = !!analysis.levelsStaleAt;
+  var lblEntry = staleRef ? 'ENTRY (REF)' : 'ENTRY';
+  var lblSl = staleRef ? 'STOP LOSS (REF)' : 'STOP LOSS';
+  var lblTp1 = staleRef ? 'TP1 (REF)' : 'TP1';
+  var lblTp2 = staleRef ? 'TP2 (REF)' : 'TP2';
+  var lblTp3 = staleRef ? 'TP3 (REF)' : 'TP3';
   var curP = (state.candles && state.candles.length) ? state.candles[state.candles.length - 1].close : (analysis.lastPrice || 0);
   /* Di layar sempit label sumbu kanan saling menumpuk (POC/SUPPLY/DEMAND/FIBO
      menutupi label ENTRY/SL/TP). Garis konteks SMC tetap digambar, tetapi
@@ -2869,18 +2879,18 @@ function drawChartLevels(analysis) {
         var isBeActive = (analysis.tradeManagement && analysis.tradeManagement.bePlusActive) || (L && L.bePlusActive) || (analysis.lockedSignal && analysis.lockedSignal.bePlusActive);
         var slPlusVal = (L && L.slPlus) || (analysis.lockedSignal && analysis.lockedSignal.slPlus);
 
-        add(L.entry, '#38bdf8', 'ENTRY', 0);
+        add(L.entry, '#38bdf8', lblEntry, 0);
 
         if (isBeActive && num(slPlusVal) > 0) {
           add(slPlusVal, '#10b981', 'SL+ (0-RISK BE+)', 0);
           add(L.sl, 'rgba(244,63,94,0.35)', 'INITIAL SL (BE PROTECTED)', 3);
         } else {
-          add(L.sl, '#f43f5e', 'STOP LOSS', 2);
+          add(L.sl, '#f43f5e', lblSl, 2);
         }
 
-        add(L.tp1, '#10b981', 'TP1', 2);
-        add(L.tp2, '#10b981', 'TP2', 2);
-        add(L.tp3, '#34d399', 'TP3', 2);
+        add(L.tp1, '#10b981', lblTp1, 2);
+        add(L.tp2, '#10b981', lblTp2, 2);
+        add(L.tp3, '#34d399', lblTp3, 2);
       }
     }
   }

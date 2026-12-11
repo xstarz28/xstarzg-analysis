@@ -2,7 +2,6 @@
 User-agent: *
 Allow: /
 Disallow: /api/admin/
-Disallow: /audit/
 
 # Major Search Engine Crawlers
 User-agent: Googlebot

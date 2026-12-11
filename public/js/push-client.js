@@ -96,7 +96,8 @@
       ALL_FAILED_404: tx('semua endpoint perangkat sudah mati (404)', 'every device endpoint is dead (404)'),
       ALL_FAILED_410: tx('semua endpoint perangkat sudah dicabut (410)', 'every device endpoint is gone (410)'),
       ALL_FAILED: tx('semua perangkat gagal menerima', 'every device failed to receive'),
-      NO_EVENTS_DUE: tx('tidak ada event dalam 90 menit', 'no event within 90 minutes')
+      NO_EVENTS_DUE: tx('tidak ada event dalam 90 menit', 'no event within 90 minutes'),
+      TEST_LIST_FAILED: tx('antrean uji tidak terbaca', 'test queue unreadable')
     };
     return map[code] || code || tx('sebab tidak diketahui', 'unknown reason');
   }
@@ -126,12 +127,19 @@
             { ago: pago }
           ));
         }
-        var kind = data.delivery.news ? 'news' : 'signal';
-        var d = data.delivery[kind];
-        if (!d || !d.at) {
+        /* Ambil catatan TERBARU dari semua jenis (uji/news/signal). Dulu hanya
+           news yang dibaca, sehingga hasil uji tidak pernah tampil. */
+        var pick = null;
+        ['test', 'news', 'signal'].forEach(function (k) {
+          var cand = data.delivery[k];
+          if (cand && cand.at && (!pick || cand.at > pick.d.at)) pick = { k: k, d: cand };
+        });
+        if (!pick) {
           appendState(tx(' Belum ada catatan pengiriman dari server.', ' No delivery recorded by the server yet.'));
           return;
         }
+        var kind = pick.k === 'test' ? tx('uji', 'test') : pick.k;
+        var d = pick.d;
         var mins = Math.max(0, Math.round((Date.now() - d.at) / 60000));
         var ago = mins < 60
           ? mins + ' ' + tx('mnt', 'min')
@@ -245,8 +253,78 @@
       }
       setState(tx('✅ Notifikasi HP aktif: perangkat ini terdaftar di server (' + data.devices + ' perangkat pada akun ini, ' + data.totalDevices + ' total).',
         '✅ Phone notifications active: this device is registered on the server (' + data.devices + ' on this account, ' + data.totalDevices + ' total).'), 'ok');
+      var testBtn = el('btnPushTestSend');
+      if (testBtn) testBtn.style.display = 'block';
       showLastDelivery();
     }).catch(function () {});
+  }
+
+  /* Uji nyata: minta server mengirim SATU notifikasi ke perangkat ini lewat job
+     news (satu-satunya pemegang kunci VAPID privat). Hasilnya dibaca dari
+     catatan pengiriman, jadi "sampai" atau "ditolak 403" terlihat, bukan
+     diasumsikan. */
+  function pollTest(requestedAt, tries) {
+    if (tries > 15) {
+      setState(tx('Uji belum tercatat di server setelah 5 menit. Periksa apakah job news GitHub Actions berjalan.',
+        'The test is not recorded on the server after 5 minutes. Check whether the GitHub Actions news job runs.'), 'warn');
+      return;
+    }
+    setTimeout(function () {
+      fetch('/api/push/delivery', { credentials: 'same-origin', headers: headers(), cache: 'no-store' })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          var d = data && data.ok && data.delivery ? data.delivery.test : null;
+          if (d && d.at && d.at >= requestedAt - 5000) {
+            if (Number(d.sent) > 0) {
+              setState(tx('✅ Uji terkirim ' + d.sent + '/' + d.total + ' perangkat. Notifikasi harus berbunyi di HP ini.',
+                '✅ Test sent to ' + d.sent + '/' + d.total + ' devices. The notification should ring on this phone.'), 'ok');
+            } else {
+              setState(tx('❌ Uji TIDAK sampai: ' + d.sent + '/' + d.total + ' perangkat — ' + skipLabel(d.skipped) + '.',
+                '❌ Test did NOT arrive: ' + d.sent + '/' + d.total + ' devices — ' + skipLabel(d.skipped) + '.'), 'warn');
+            }
+            return;
+          }
+          pollTest(requestedAt, tries + 1);
+        })
+        .catch(function () { pollTest(requestedAt, tries + 1); });
+    }, 20000);
+  }
+
+  function requestTest() {
+    var btn = el('btnPushTestSend');
+    if (btn) btn.disabled = true;
+    currentSubscription().then(function (sub) {
+      if (!sub || !sub.endpoint) {
+        setState(tx('Aktifkan notifikasi HP dulu, lalu kirim uji.', 'Enable phone notifications first, then send a test.'), 'warn');
+        if (btn) btn.disabled = false;
+        return;
+      }
+      fetch('/api/push/test', {
+        method: 'POST', credentials: 'same-origin', headers: headers(),
+        body: JSON.stringify({ endpoint: sub.endpoint })
+      }).then(function (res) {
+        return res.json().then(function (j) { return { res: res, data: j }; });
+      }).then(function (out) {
+        if (btn) btn.disabled = false;
+        if (!out.res.ok) {
+          var code = out.data && out.data.error;
+          if (code === 'DEVICE_NOT_REGISTERED') {
+            setState(tx('Perangkat ini belum terdaftar di server. Muat ulang halaman lalu tekan Aktifkan notifikasi HP.',
+              'This device is not registered on the server. Reload the page, then press Enable phone notifications.'), 'warn');
+          } else {
+            setState(tx('Uji ditolak server (' + (code || out.res.status) + ').',
+              'The server rejected the test (' + (code || out.res.status) + ').'), 'warn');
+          }
+          return;
+        }
+        setState(tx('🧪 Uji masuk antrean. Hasil dikirim job news dalam ≤5 menit dan tampil di baris ini.',
+          '🧪 Test queued. The news job sends it within 5 minutes and the result appears on this line.'), '');
+        pollTest(Number(out.data && out.data.at) || Date.now(), 0);
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setState(tx('Gagal menghubungi server untuk uji notifikasi.', 'Could not reach the server for the test.'), 'warn');
+      });
+    });
   }
 
   async function enable() {
@@ -318,6 +396,11 @@
     var btn = el('btnPushEnable');
     if (!btn) return;
     paintLabels();
+    var testBtn = el('btnPushTestSend');
+    if (testBtn) {
+      testBtn.textContent = tx('Kirim notifikasi uji', 'Send a test notification');
+      testBtn.addEventListener('click', requestTest);
+    }
     btn.addEventListener('click', function () {
       btn.disabled = true;
       var action = btn.dataset.state === 'on' ? disable() : enable();

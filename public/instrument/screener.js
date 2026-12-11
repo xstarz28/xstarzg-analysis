@@ -742,9 +742,14 @@ function applyM5Trigger(row, candles, stack) {
           const tp1 = Number(latch.levels.tp1);
           if (latch.dir === 'LONG' ? lastClose >= tp1 : lastClose <= tp1) why = 'tp1';
         }
-        if (!why && (vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
+        /* Gerbang engine (termasuk tolak melawan tren 1D/4H) ikut membatalkan
+           READY. Dulu latch hanya dilepas bila daftar veto arah berisi atau skor
+           jatuh, sehingga baris tetap menulis READY beberapa siklus setelah
+           terminal menolak setup yang sama — pembaca masuk tanpa izin gate. */
+        const engineOk = m5.signalEligible === true || m5.scalpEligible === true;
+        if (!why && (!engineOk || vetoes.length > 0 || m5.confluenceScore < CFG.releaseScore)) {
           latch.bad = (latch.bad || 0) + 1;
-          if (latch.bad >= CFG.releaseBadCycles) why = vetoes.length ? 'veto' : 'score';
+          if (latch.bad >= CFG.releaseBadCycles) why = (!engineOk || vetoes.length) ? 'veto' : 'score';
         } else if (!why) {
           latch.bad = 0;
         }
@@ -1231,7 +1236,7 @@ function tfCell(row) {
       ? tf('M5 ▶ RUNNING — entry {entry} sudah lewat', 'M5 ▶ RUNNING — entry {entry} already passed',
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
       : row.m5.ready
-      ? 'M5 ✓ READY'
+      ? 'M5 ✓ READY @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry)
       : (row.m5.readyNow
         ? tf('M5 searah {sec} dtk — tunggu 2 mnt', 'M5 aligned {sec}s — hold for 2 min', { sec: waited })
         : 'M5 ' + row.m5.direction + ' ' + row.m5.score);

@@ -59,7 +59,12 @@ export async function onRequestPost(context) {
   /* news_ping = denyut job news tanpa event; dipakai untuk membuktikan pengirim
      berjalan dan kuncinya diterima, tanpa menimpa catatan kiriman news asli. */
   const requested = String((body && body.kind) || 'signal').toLowerCase();
-  const kind = requested === 'news' ? 'news' : requested === 'news_ping' ? 'news_ping' : 'signal';
+  /* 'test' = uji notifikasi yang diminta pengguna dari panel; dicatat terpisah
+     supaya uji tidak pernah menimpa catatan kiriman news yang sebenarnya. */
+  const kind = requested === 'news' ? 'news'
+    : requested === 'news_ping' ? 'news_ping'
+    : requested === 'test' ? 'test'
+    : 'signal';
   const sent = Math.max(0, Number(body && body.sent) || 0);
   const total = Math.max(0, Number(body && body.total) || 0);
   const skipped = String((body && body.skipped) || '').slice(0, 60) || (sent > 0 ? '' : 'UNKNOWN');
