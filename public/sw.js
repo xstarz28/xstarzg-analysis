@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.120';
+const CACHE_NAME = 'xstarzg-pwa-v2027.121';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -131,7 +131,7 @@ self.addEventListener('fetch', (event) => {
 
   // Halaman & data terproteksi (khusus VIP/Owner) TIDAK pernah masuk cache:
   // setelah logout atau lisensi kedaluwarsa, cache bisa menyajikan isi terkunci.
-  if (url.pathname.startsWith('/instrument') || url.pathname === '/data/screener.json' || url.pathname === '/data/catalog.json') {
+  if (url.pathname.startsWith('/instrument') || url.pathname.startsWith('/audit') || url.pathname === '/data/screener.json' || url.pathname === '/data/catalog.json') {
     return;
   }
 

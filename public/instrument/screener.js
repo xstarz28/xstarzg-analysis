@@ -1372,6 +1372,26 @@ function planCell(row) {
     td.appendChild(detailLink(row.symbol));
     return td;
   }
+  /* LEVEL JAUH DARI HARGA = TIDAK DIPAKAI.
+     Kasus nyata: baris saham menulis BUY 423,25 sementara harga live 347 —
+     level itu datang dari snapshot lama, bukan dari pasar sekarang. Menampilkan
+     angka itu sebagai "pasang alarm" sama dengan menyuruh entry di harga yang
+     tidak ada. Batas 3% cukup lebar untuk volatilitas normal, cukup ketat untuk
+     menangkap level basi. */
+  if (m5lv && isFinite(m5lv.entry) && Number(m5.livePrice) > 0 &&
+      Math.abs(m5lv.entry - Number(m5.livePrice)) / Number(m5.livePrice) > 0.03) {
+    const gapPct = ((m5lv.entry - Number(m5.livePrice)) / Number(m5.livePrice)) * 100;
+    td.innerHTML =
+      '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('LEVEL BASI — JANGAN DIPAKAI', 'STALE LEVEL — DO NOT USE') + '</strong>' +
+      '<span class="sub" style="color:#fbbf24;">' +
+      tf('level {entry} berjarak {pct}% dari harga sekarang {price}; angka ini dari snapshot/siklus lama',
+        'level {entry} is {pct}% away from the current price {price}; this number comes from an older snapshot/cycle',
+        { entry: fmtPrice(m5lv.entry), pct: gapPct.toFixed(1), price: fmtPrice(m5.livePrice) }) + '</span>' +
+      '<span class="sub">' + tx('tunggu level baru dari siklus berikutnya; keputusan akhir di terminal',
+        'wait for a new level from the next cycle; the final decision is in the terminal') + '</span>';
+    td.appendChild(detailLink(row.symbol));
+    return td;
+  }
   if (m5lv && isFinite(m5lv.entry)) {
     if (isSnapshot) {
       /* TradFi row = snapshot H4 yang dibangun tiap 15 menit dan dihitung dari feed
@@ -1428,9 +1448,19 @@ function planCell(row) {
     const refSl = lvSrc ? (lvSrc.sl != null ? lvSrc.sl : lvSrc.stopLoss) : null;
     const refTp1 = lvSrc ? lvSrc.tp1 : null;
     const livePrice = m5 && Number.isFinite(m5.livePrice) ? m5.livePrice : null;
+    /* Acuan yang jauh dari harga (level snapshot lama) tidak boleh ditulis
+       seolah bisa ditunggu. Tandai basi, jangan dipakai. */
+    const farFromLive = Number(livePrice) > 0 && Number(refEntry) > 0 &&
+      Math.abs(Number(refEntry) - Number(livePrice)) / Number(livePrice) > 0.03;
     let head = '<strong style="color:#fb7185;letter-spacing:.2px;">' + tx('BELUM ADA ORDER — TUNGGU', 'NO ORDER YET — WAIT') + '</strong>';
     let note = '';
-    if (m5 && m5.tp1Passed) {
+    if (farFromLive) {
+      const gap = ((Number(refEntry) - Number(livePrice)) / Number(livePrice)) * 100;
+      head = '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('LEVEL BASI — JANGAN DIPAKAI', 'STALE LEVEL — DO NOT USE') + '</strong>';
+      note = tf('acuan {e} berjarak {pct}% dari harga {p}; level ini dari snapshot lama — tunggu level baru dan putuskan di terminal',
+        'reference {e} is {pct}% away from the price {p}; this level is from an older snapshot — wait for a new level and decide in the terminal',
+        { e: fmtPrice(refEntry), pct: gap.toFixed(1), p: fmtPrice(livePrice) });
+    } else if (m5 && m5.tp1Passed) {
       /* Harga sudah melewati TP1 level ini: bukan lagi "tunggu order",
          melainkan level basi. Menyuruh menunggu di sini = sinyal palsu. */
       head = '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('SUDAH LEWAT — TUNGGU SETUP BARU', 'ALREADY MISSED — WAIT FOR A NEW SETUP') + '</strong>';
@@ -2053,7 +2083,10 @@ function renderTradFi() {
     tdSym.appendChild(sub);
     tr.appendChild(tdSym);
 
-    tr.appendChild(dirCell({ direction: row.direction, action: row.action }));
+    /* Baris snapshot = bias TF besar saja. Kata BUY/SELL tanpa penanda ini
+       dibaca sebagai perintah order, padahal keputusan ada di terminal. */
+    tr.appendChild(dirCell({ direction: row.direction, action: tf('bias {tf} — bukan sinyal', '{tf} bias — not a signal',
+      { tf: row.timeframe || snap.timeframe || 'H4' }) }));
     /* Snapshot TradFi hanya satu TF (bias), jadi perlakuannya SAMA dengan crypto
        yang M5-nya belum READY: lencana BIAS, bukan tier PRO/ELITE. */
     tr.appendChild(scoreCell({ score: row.score, tier: row.tier, assetClass: row.assetClass, timeframe: row.timeframe || snap.timeframe || 'H4' }));

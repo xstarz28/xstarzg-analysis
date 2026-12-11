@@ -30,6 +30,14 @@
     return lang() === 'id' ? id : en;
   }
 
+  /* Kalimat dengan angka: template diterjemahkan utuh supaya urutan kata
+     bahasa lain tidak dirakit dari potongan. */
+  function tf(id, en, vars) {
+    return String(tx(id, en)).replace(/\{(\w+)\}/g, function (m, k) {
+      return vars && vars[k] != null ? String(vars[k]) : m;
+    });
+  }
+
   function el(id) { return document.getElementById(id); }
 
   function authToken() {
@@ -72,6 +80,53 @@
     if (!node) return;
     node.textContent = text;
     node.style.color = tone === 'ok' ? '#34d399' : tone === 'warn' ? '#fbbf24' : '#94a3b8';
+  }
+
+  /* Sebab kegagalan pengiriman terakhir, ditulis dalam bahasa halaman. */
+  function skipLabel(code) {
+    var map = {
+      NO_DEVICES: tx('tidak ada perangkat terdaftar', 'no device registered'),
+      NO_VAPID: tx('kunci VAPID belum dipasang', 'VAPID key missing'),
+      VAPID_MISMATCH: tx('kunci VAPID GitHub beda dengan kunci situs', 'GitHub VAPID key differs from the site key'),
+      NO_SENTINEL_SECRET: tx('SENTINEL_SECRET belum dipasang', 'SENTINEL_SECRET missing'),
+      LIST_FAILED: tx('daftar perangkat tidak terbaca', 'device list unreadable'),
+      NETWORK: tx('jaringan gagal', 'network failed'),
+      NO_LIBRARY: tx('pengirim push tidak tersedia di server', 'push sender not available on the server')
+    };
+    return map[code] || code || tx('sebab tidak diketahui', 'unknown reason');
+  }
+
+  /* Bukti pengiriman terakhir dari server. Tanpa ini, status "aktif" hanya
+     berarti perangkat terdaftar — bukan berarti ada notifikasi yang berangkat. */
+  function appendState(text) {
+    var node = el('pushNotifyState');
+    if (node) node.textContent = (node.textContent || '') + text;
+  }
+
+  function showLastDelivery() {
+    if (!authToken()) return;
+    fetch('/api/push/delivery', { credentials: 'same-origin', headers: headers(), cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data || !data.ok || !data.delivery) return;
+        var kind = data.delivery.news ? 'news' : 'signal';
+        var d = data.delivery[kind];
+        if (!d || !d.at) {
+          appendState(tx(' Belum ada catatan pengiriman dari server.', ' No delivery recorded by the server yet.'));
+          return;
+        }
+        var mins = Math.max(0, Math.round((Date.now() - d.at) / 60000));
+        var ago = mins < 60
+          ? mins + ' ' + tx('mnt', 'min')
+          : Math.round(mins / 60) + ' ' + tx('jam', 'h');
+        var reason = Number(d.sent) > 0 ? '' : ' — ' + skipLabel(d.skipped);
+        appendState(tf(
+          ' Pengiriman {kind} terakhir: {sent}/{total} perangkat, {ago} lalu{reason}.',
+          ' Last {kind} delivery: {sent}/{total} devices, {ago} ago{reason}.',
+          { kind: kind, sent: d.sent, total: d.total, ago: ago, reason: reason }
+        ));
+      })
+      .catch(function () {});
   }
 
   function paintLabels() {
@@ -162,6 +217,7 @@
       }
       setState(tx('✅ Notifikasi HP aktif: perangkat ini terdaftar di server (' + data.devices + ' perangkat pada akun ini, ' + data.totalDevices + ' total).',
         '✅ Phone notifications active: this device is registered on the server (' + data.devices + ' on this account, ' + data.totalDevices + ' total).'), 'ok');
+      showLastDelivery();
     }).catch(function () {});
   }
 
@@ -202,7 +258,8 @@
       } else if (err && err.error === 'VIP_REQUIRED') {
         setState(tx('Notifikasi HP khusus Member VIP, Owner, dan Affiliate.', 'Phone notifications are for VIP members, the Owner and affiliates.'), 'warn');
       } else {
-        setState(tx('Server menolak langganan ini. Coba muat ulang lalu ulangi.', 'The server rejected this subscription. Reload and try again.'), 'warn');
+        setState(tx('Server menolak langganan ini (' + ((err && err.error) || res.status) + '). Coba muat ulang lalu ulangi.',
+          'The server rejected this subscription (' + ((err && err.error) || res.status) + '). Reload and try again.'), 'warn');
       }
       if (btn) btn.disabled = false;
       return;

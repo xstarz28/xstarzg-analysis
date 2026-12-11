@@ -86,7 +86,34 @@ async function loadWebPush() {
   }
 }
 
-export async function sendPushToAll({ title = 'XSTARZG', textId = '', textEn = '', url = '/', tag = 'xstarzg-signal', host = DEFAULT_HOST } = {}) {
+/* Hasil kirim dicatat di server supaya "apakah notifikasi terakhir benar-benar
+   berangkat" bisa dibaca dari aplikasi, bukan hanya dari log GitHub Actions.
+   Kegagalan mencatat tidak boleh menggagalkan pengiriman. */
+async function reportDelivery(host, sentinel, result, tag) {
+  if (!sentinel) return;
+  const body = {
+    kind: /-news-|news/i.test(String(tag || '')) ? 'news' : 'signal',
+    sent: Number(result && result.sent) || 0,
+    total: Number(result && result.total) || 0,
+    skipped: String((result && result.skipped) || '')
+  };
+  try {
+    await fetch(`${host}/api/push/delivery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sentinel-Key': sentinel },
+      body: JSON.stringify(body)
+    });
+  } catch (e) {}
+}
+
+export async function sendPushToAll(options = {}) {
+  const host = options.host || DEFAULT_HOST;
+  const result = await dispatchPush({ ...options, host });
+  await reportDelivery(host, credentials().sentinel, result, options.tag);
+  return result;
+}
+
+async function dispatchPush({ title = 'XSTARZG', textId = '', textEn = '', url = '/', tag = 'xstarzg-signal', host = DEFAULT_HOST } = {}) {
   const creds = credentials();
   if (!creds.publicKey || !creds.privateKey) {
     console.log('[push] dilewati: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY belum diset.');
