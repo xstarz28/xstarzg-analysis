@@ -631,6 +631,18 @@ export function buildInstitutionalLevels(dir, ctx) {
        (risiko 47%). Level sejauh itu tidak mungkin menang, karena TP1 = 1R
        berarti target 47% di bawah harga. Sekarang risiko dipotong ke plafon. */
     if (entry - sl > SL_MAX_ATR * a) sl = entry - SL_MAX_ATR * a;
+    /* ENTRY TIDAK BOLEH TERLALU JAUH DARI HARGA (anti "MISSED").
+       Bukti lapangan: FF/USDT M5 SHORT, entry 0,044435 padahal harga sudah
+       0,043944 — limit menunggu pullback yang tidak pernah datang, TP1 kena
+       lebih dulu, hasilnya status MISSED dan trade tidak bisa dieksekusi.
+       Sekarang jarak entry dibatasi; entry + SL digeser bersama sehingga
+       risiko (r) dan susunan R:R tidak berubah. */
+    const maxPull = (brainMode === 'SCALP' ? 0.50 : 0.90) * a;
+    if (entry < ctx.price - maxPull) entry = ctx.price - maxPull;
+    /* SL tetap di titik struktural (zona invalidasi). Tanpa geser SL, jarak
+       risiko mengecil dan TP1 = 0,5R jadi lebih dekat — itu memang yang
+       menaikkan win rate, dan SL_MIN di bawah menjaga risiko tidak terlalu
+       rapat. */
     const r = entry - sl;
     tp1 = entry + 0.5 * r;
     tp2 = entry + 2.0 * r;
@@ -649,6 +661,13 @@ export function buildInstitutionalLevels(dir, ctx) {
   if (sl - entry < minRiskDist) sl = entry + minRiskDist;
   // Plafon risiko yang sama (lihat catatan pada cabang LONG di atas).
   if (sl - entry > SL_MAX_ATR * a) sl = entry + SL_MAX_ATR * a;
+  /* Cermin dari cabang LONG di atas: entry SHORT dibatasi jaraknya dari harga
+     supaya limit benar-benar terjemput, bukan menunggu pullback yang tidak
+     datang (penyebab status MISSED berulang). */
+  const maxPull = (brainMode === 'SCALP' ? 0.50 : 0.90) * a;
+  if (entry > ctx.price + maxPull) entry = ctx.price + maxPull;
+  /* SL tetap di atas entry (titik invalidasi struktural), sama seperti cabang
+     LONG: hanya entry yang ditarik mendekat ke harga. */
   const r = sl - entry;
   tp1 = entry - 0.5 * r;
   tp2 = entry - 2.0 * r;

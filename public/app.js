@@ -1779,12 +1779,12 @@ function notifySignalOutcomeTelegram(symbol, tf, finalStatus, verdict, lock) {
         ('🚫 <b>[SETUP INVALIDATED / CANCELLED]</b>\n\n' +
          'Asset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
          'Setup: <b>' + dirEmoji + ' @ ' + entryP + '</b>\n' +
-         'Reason: <i>' + (verdict && verdict.reason ? verdict.reason : 'Market structure shift or target hit prior to fill') + '</i>\n\n' +
+         'Reason: <i>' + (verdict && verdict.reason ? localizeJournalReason(verdict.reason) : 'Market structure shift or target hit prior to fill') + '</i>\n\n' +
          '⚠️ <i>Cancel any pending orders for this asset immediately.</i>') :
         ('🚫 <b>[SETUP BATAL / INVALID]</b>\n\n' +
          'Aset: <b>' + symbol + '</b> (' + (tf || 'M5') + ' • ' + hzLabel + ')\n' +
          'Setup: <b>' + dirEmoji + ' @ ' + entryP + '</b>\n' +
-         'Alasan: <i>' + (verdict && verdict.reason ? verdict.reason : 'Struktur harga berbalik atau target tercapai sebelum terjemput') + '</i>\n\n' +
+         'Alasan: <i>' + (verdict && verdict.reason ? localizeJournalReason(verdict.reason) : 'Struktur harga berbalik atau target tercapai sebelum terjemput') + '</i>\n\n' +
          '⚠️ <i>Segera batalkan antrian limit order Anda pada broker/exchange untuk aset ini.</i>');
     }
 
@@ -3475,7 +3475,7 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
         ? ' · Posisi ini SUDAH TERISI: tutup atau kurangi di harga pasar; SL/TP tidak dipantau lagi.'
         : ' · This position WAS FILLED: close or reduce it at market; SL/TP are no longer monitored.';
     }
-    if (oc.reason) html += ' · ' + oc.reason;
+    if (oc.reason) html += ' · ' + localizeJournalReason(oc.reason);
     if (oc.at) {
       try { html += ' · ' + new Date(oc.at).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
     }
@@ -3579,8 +3579,8 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       var staleAt = '';
       try { staleAt = new Date(a.levelsStaleAt).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
       html += ' ' + (langIsId()
-        ? '· Angka Entry/SL/TP di bawah = bacaan terakhir yang sah (' + staleAt + '), bukan order baru.'
-        : '· The Entry/SL/TP below are the last valid reading (' + staleAt + '), not a new order.');
+        ? '· Angka Entry/SL/TP di bawah = bacaan terakhir yang sah (' + staleAt + '), bukan order baru. Label (REF) di chart artinya "level acuan", bukan order.'
+        : '· The Entry/SL/TP below are the last valid reading (' + staleAt + '), not a new order. The (REF) label on the chart means "reference level", not an order.');
       /* Label (REF) sering dikira bug. Sebabnya dua: candle aktif belum lolos
          gerbang, ATAU pasar instrumen itu sedang tutup (mis. nikel/timah SHFE
          saat akhir pekan). Sebutkan sebabnya, jangan hanya menulis REF. */
@@ -5415,6 +5415,10 @@ function localizeJournalReason(reason) {
     s = s.replace(/Target tercapai sebelum order limit terjemput \(unfilled\)/g, 'Target reached before limit order filled (unfilled)');
     s = s.replace(/SL tersentuh sebelum order limit terjemput/g, 'SL touched before limit order filled');
     s = s.replace(/Horison setup berakhir tanpa TP\/SL \((\d+) candle berlalu\)/g, 'Setup horizon expired without TP/SL ($1 bars passed)');
+    /* Kalimat ini dibangun engine sebagai potongan + angka ("... TP/SL (12
+       candle berlalu)"), jadi padanan untuk potongannya juga wajib ada. */
+    s = s.replace(/Horison setup berakhir tanpa TP\/SL \(/g, 'Setup horizon expired without TP/SL (')
+      .replace(/(\d+) candle berlalu\)/g, '$1 bars passed)');
     s = s.replace(/Struktur berbalik \+ harga diterima melawan trade \(>=50% risiko\) — Order Block batal/g, 'Structure flip + price accepted against trade (>=50% risk) — Order Block invalid');
     s = s.replace(/Waktu tunggu limit order habis tanpa terisi/g, 'Pending limit order window expired unfilled');
     s = s.replace(/Batas waktu tunggu limit order habis \(>12 candle tanpa terjemput\)/g, 'Pending limit window expired (>12 bars unfilled)');
@@ -5423,6 +5427,14 @@ function localizeJournalReason(reason) {
     s = s.replace(/Skala harga menyimpang ekstrem dari pasar live saat ini/g, 'Price scale deviated extremely from the current live market');
     s = s.replace(/Stale lock auto-expired \(>24h\)/g, 'Stale setup auto-expired (>24h)');
     s = s.replace(/Target tercapai sebelum order limit terjemput/g, 'Target reached before the limit order filled');
+    /* Sisa alasan lain dari engine. Setiap kalimat Indonesia di sini WAJIB punya
+       padanan Inggris: dulu alasan "target tercapai sebelum limit terisi" lolos
+       ke layar Inggris karena kalimatnya tidak ada di daftar ini. */
+    s = s.replace(/Target tercapai sebelum [^·]{0,70}terisi[^·]*/gi, 'Target reached before the limit order filled');
+    s = s.replace(/Level sinyal terbalik \/ tidak konsisten dengan arah posisi/g, 'Signal levels reversed / not consistent with the position direction');
+    s = s.replace(/Level sinyal tidak konsisten dengan arah posisi/g, 'Signal levels not consistent with the position direction');
+    s = s.replace(/Skala harga sinyal tidak cocok dengan candle pair \(kontaminasi silang antar pair\)/g, 'Signal price scale does not match the pair candles (cross-pair contamination)');
+    s = s.replace(/SL tersentuh sebelum order limit terjemput \(unfilled\)/g, 'SL touched before the limit order filled (unfilled)');
   }
   return s;
 }

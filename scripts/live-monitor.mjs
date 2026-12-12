@@ -170,6 +170,21 @@ async function checkNews() {
   }
 }
 
+/* ---------- 4b. Uji notifikasi dari panel (antrean D1) ----------
+   Pemantau ini berjalan terus, jadi antrean uji dibaca tiap putaran dan
+   langsung dikirim. Dulu tidak ada pemanggil sama sekali: tombol "Kirim
+   notifikasi uji" hanya menulis antrean dan pengguna tidak pernah menerima
+   apa pun. */
+async function checkTestPush() {
+  try {
+    const { processTestPushRequest } = await import('./push-send.mjs');
+    const out = await processTestPushRequest();
+    if (out && out.sent) console.log('  [push-test] notifikasi uji terkirim.');
+  } catch (e) {
+    console.log('  [push-test] gagal: ' + String((e && e.message) || e).slice(0, 120));
+  }
+}
+
 function schedule(name, everyMs, job) {
   const tick = async () => {
     if (running[name]) return;
@@ -195,6 +210,7 @@ if (!ONCE) {
   timers.push(schedule('alarm', ALARM_TICK_MS, sweepAlarms));
   timers.push(schedule('scan', SCAN_TICK_MS, scanOnce));
   timers.push(schedule('news', NEWS_TICK_MS, checkNews));
+  timers.push(schedule('pushtest', 60000, checkTestPush));
 }
 
 function shutdown(signal) {

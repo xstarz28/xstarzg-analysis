@@ -2373,7 +2373,22 @@ async function runSentinel() {
   console.log(`🏁 [XSTARZG SENTINEL] Selesai: ${monitorTargets.length} posisi jurnal, ${alarmEntries.length} alarm lonceng.`);
 }
 
+/* UJI NOTIFIKASI DARI PANEL. Dulu tombol "Kirim notifikasi uji" hanya menulis
+   antrean di D1; tidak ada satu pun pemanggil processTestPushRequest, jadi
+   pengguna menunggu notifikasi yang memang tidak pernah dikirim. Sekarang
+   setiap putaran sentinel mengambil antrean itu dan mengirimnya. */
+async function runQueuedTestPush() {
+  try {
+    const { processTestPushRequest } = await import('./push-send.mjs');
+    const out = await processTestPushRequest();
+    if (out && out.sent) console.log('[push-test] notifikasi uji terkirim: ' + out.sent);
+    else if (out && out.skipped && out.skipped !== 'NO_TEST_REQUEST') console.log('[push-test] tidak terkirim: ' + out.skipped);
+  } catch (e) {
+    console.log('[push-test] gagal: ' + (e && e.message));
+  }
+}
+
 const isDirectExecution = Boolean(process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]));
 if (isDirectExecution || process.env.RUN_SENTINEL === 'true' || process.argv.includes('--run') || process.argv.includes('--test')) {
-  runSentinel();
+  runQueuedTestPush().then(() => runSentinel());
 }

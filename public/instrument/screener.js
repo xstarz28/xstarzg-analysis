@@ -1581,7 +1581,18 @@ function planCell(row) {
       Math.abs(Number(refEntry) - Number(livePrice)) / Number(livePrice) > 0.03;
     let head = '<strong style="color:#fb7185;letter-spacing:.2px;">' + tx('BELUM ADA ORDER — TUNGGU', 'NO ORDER YET — WAIT') + '</strong>';
     let note = '';
-    if (farFromLive) {
+    /* M5 BERLAWANAN DENGAN BIAS = TIDAK ADA ENTRY SAMA SEKALI.
+       Kasus BARD/USDT: bias H1 LONG (skor 81) sementara M5 SHORT 85. Baris itu
+       terbaca seperti sinyal, padahal dua arah saling bertabrakan. Sekarang
+       sebabnya ditulis di baris pertama, bukan disembunyikan di baris kecil. */
+    const m5DirNow = m5 && m5.direction ? String(m5.direction).toUpperCase() : '';
+    const m5Conflicts = m5DirNow && row.direction && m5DirNow !== String(row.direction).toUpperCase();
+    if (m5Conflicts) {
+      head = '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('TIDAK ADA ENTRY — M5 MELAWAN BIAS', 'NO ENTRY — M5 FIGHTS THE BIAS') + '</strong>';
+      note = tf('bias {tf} {bias}, tetapi M5 {m5}: tidak ada order sampai M5 berbalik searah. Angka di bawah hanya acuan.',
+        '{tf} bias is {bias}, but M5 is {m5}: there is no order until M5 turns the same way. The numbers below are reference only.',
+        { tf: row.timeframe || 'H1', bias: row.direction === 'LONG' ? 'LONG' : 'SHORT', m5: m5DirNow });
+    } else if (farFromLive) {
       const gap = ((Number(refEntry) - Number(livePrice)) / Number(livePrice)) * 100;
       head = '<strong style="color:#94a3b8;letter-spacing:.2px;">' + tx('LEVEL BASI — JANGAN DIPAKAI', 'STALE LEVEL — DO NOT USE') + '</strong>';
       note = tf('acuan {e} berjarak {pct}% dari harga {p}; level ini dari snapshot lama — tunggu level baru dan putuskan di terminal',
@@ -2548,7 +2559,13 @@ function scalpRows() {
     });
   });
   push([...state.cexRows.values()], 'CRYPTO');
-  push(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [], 'TRADFI');
+  /* PASAR SAHAM/FOREX TUTUP = TIDAK ADA BARIS SCALPING.
+     Kasus nyata: TSLA muncul di papan scalping Sabtu, lalu hilang sendiri saat
+     snapshot berikutnya menyebut "pasar tutup" — terlihat seperti sinyal palsu
+     yang dicabut. Scalping butuh candle yang hidup; saat bursa tutup tidak ada
+     entry yang bisa dijalankan, jadi barisnya tidak ditampilkan sama sekali. */
+  const tradfiClosed = !!(state.tradfi && String(state.tradfi.marketSession || '').toUpperCase() === 'CLOSED');
+  if (!tradfiClosed) push(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [], 'TRADFI');
 
   const now = Date.now();
   const mem = scalpLoad(SCALP_MEM_KEY, {});
@@ -2588,11 +2605,13 @@ function scalpRows() {
     };
   });
   /* 3) Setup lama yang belum selesai tetap dipakai walau siklus ini tidak
-        menghitungnya lagi (pair tidak hilang dari papan). */
+        menghitungnya lagi (pair tidak hilang dari papan). Kecuali instrumen
+        pasar tutup: setup itu tidak bisa dieksekusi, jadi ikut dibuang. */
   Object.keys(mem).forEach(sym => {
     if (merged[sym]) return;
     const m = mem[sym];
     if (!m || (now - Number(m.seenAt || 0)) > SCALP_MAX_AGE_MS) return;
+    if (tradfiClosed && String(m.asset || '').toUpperCase() === 'TRADFI') { delete mem[sym]; return; }
     merged[sym] = {
       symbol: m.symbol, asset: m.asset || 'CRYPTO', dir: m.dir,
       score: Number(m.score) || 0, quality: Number(m.score) || 0,
