@@ -2,7 +2,7 @@
    XSTARZG INSTRUMENT SCREENER — pemindai live di browser
    ----------------------------------------------------------------------------
    Semua angka dihitung dengan engine yang SAMA dengan XStarZG Analysis
-   (/js/shared/signal-engine.js → runFullAnalysis, 28 pilar + veto + tier).
+   (/js/shared/signal-engine.js → runFullAnalysis, 18 pilar + veto + tier).
 
    Sumber data (semua CORS-terbuka, jadi tidak perlu backend):
      • Crypto CEX  : data-api.binance.vision  (klines H1)
@@ -100,7 +100,7 @@ const EN_PHRASES = {
 };
 
 const FOOTER_EN = '<strong>This page is screening only.</strong> Whether to enter, the journal, and the monitoring afterwards live in '
-  + '<a href="https://xstarzganalysis.pages.dev/">XStarZG Analysis</a>. Crypto &amp; TradFi scores are the same 28-pillar <em>confluence score</em>'
+  + '<a href="https://xstarzganalysis.pages.dev/">XStarZG Analysis</a>. Crypto &amp; TradFi scores are the same 18-pillar <em>confluence score</em>'
   + ' as the main app (ELITE ≥ 84, PRO ≥ 62); instruments vetoed by the engine are not listed.'
   + ' The <strong>BIAS H1</strong> / <strong>BIAS H4</strong> badge means the number is only the direction of a higher timeframe, not permission to enter — the same rule applies to crypto, forex, stocks, and metals.'
   + ' An entry only exists when the plan column shows <strong>M5 entry</strong> (after <strong>M5 ✓ SETUP</strong>), and that is a limit level inside the zone, not the market price.'
@@ -1045,7 +1045,7 @@ function scanDexOnce() {
         : base);
     });
 
-    // 2. Enrichment opsional: skor engine 28 pilar untuk beberapa pool bergiliran.
+    // 2. Enrichment opsional: skor engine 18 pilar untuk beberapa pool bergiliran.
     //    Gagal (rate limit / riwayat pool pendek) bukan error: baris tetap tampil
     //    dengan skor likuiditas.
     gated.sort((a, b) => (b.gate.vol24 - a.gate.vol24));
@@ -1215,8 +1215,8 @@ function scoreCell(row) {
   if (row.scoreKind === 'LIQ') {
     tag.className = 'tag tier-liq';
     tag.textContent = 'LIQ';
-    tag.title = tx('Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 28 pilar)',
-      'Liquidity/volume/buy-pressure score (pool candle history is too short for the 28-pillar engine)');
+    tag.title = tx('Skor likuiditas/volume/tekanan beli (riwayat candle pool belum cukup untuk engine 18 pilar)',
+      'Liquidity/volume/buy-pressure score (pool candle history is too short for the 18-pillar engine)');
   } else if (!row.m5 || !row.m5.ready) {
     /* Skor TF besar hanya BIAS. Menempelkan lencana PRO di sini membuat baris 88
        terlihat seperti izin entry, padahal terminal M5 bisa NEUTRAL. Berlaku untuk
@@ -1977,8 +1977,8 @@ function renderDex() {
 
   const body = el('rowsDex');
   el('dexMeta').textContent = all.length
-    ? tf('{n} pool lolos gate • {scored} sudah diskor engine 28 pilar • {ago}',
-      '{n} pools passed the gate • {scored} scored by the 28-pillar engine • {ago}',
+    ? tf('{n} pool lolos gate • {scored} sudah diskor engine 18 pilar • {ago}',
+      '{n} pools passed the gate • {scored} scored by the 18-pillar engine • {ago}',
       { n: all.length, scored: state.dexEnriched || 0, ago: ago(state.lastDexAt) }) +
       (state.errors.dex ? tf(' • {n} skor engine ditunda', ' • {n} engine scores deferred', { n: state.errors.dex }) : '')
     : tx('menunggu scan pertama…', 'waiting for the first scan…');
@@ -2099,8 +2099,8 @@ function dexWhyCell(row) {
   const scoreLine = document.createElement('span');
   scoreLine.className = 'sub';
   scoreLine.textContent = row.scoreKind === 'ENGINE'
-    ? tf('skor engine 28 pilar {score} ({tf}) — masih bias, entry tunggu M5 di terminal',
-      'engine 28-pillar score {score} ({tf}) — still bias, entry waits for M5 in the terminal', { score: row.score, tf: row.timeframe || 'TF' })
+    ? tf('skor engine 18 pilar {score} ({tf}) — masih bias, entry tunggu M5 di terminal',
+      'engine 18-pillar score {score} ({tf}) — still bias, entry waits for M5 in the terminal', { score: row.score, tf: row.timeframe || 'TF' })
     : tf('skor LIQ {score}/100 = likuiditas + perputaran + tekanan beli; bukan level entry',
       'LIQ score {score}/100 = liquidity + turnover + buy pressure; not an entry level', { score: row.score });
   td.appendChild(gateLine);
