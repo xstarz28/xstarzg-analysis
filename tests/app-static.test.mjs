@@ -149,6 +149,8 @@ chk('ambang skor minimal jurnal adalah 80', app.includes('Math.max(80, adaptiveM
 chk('siklus outcome jurnal tetap aktif tanpa kartu radar', app.includes('recordSignalOutcome(symbol, tfA, verdict, lock)') && app.includes('signalCooldownActive(symbol, tfA)'));
 chk('gate persistensi 2-candle anti fakeout', eng.includes('persistOk') && eng.includes('PERSIST_WAIT'));
 chk('candle fabrikasi edge dicap jujur EST_ANCHORED', edgeAnalyze.includes("'EST_ANCHORED:'") && edgeAnalyze.includes('candle di fungsi ini DIFABRIKASI'));
+chk('crypto /USD dialiaskan ke pair /USDT (BTC/USD tidak lagi candle fabrikasi harga 100)', /function cryptoUsdtAlias/.test(edgeAnalyze) && /const cryptoAlias = cryptoUsdtAlias\(s\)/.test(edgeAnalyze) && /const usdAlias = cryptoUsdtAlias\(s\)/.test(edgeAnalyze));
+chk('AL/USD memakai candle aluminium NYATA (ALI=F)', /'AL\/USD': \['ALI=F'\]/.test(edgeAnalyze));
 chk('siklus hidup sinyal digerbang feed asli (feedIsReal)', app.includes('function feedIsReal(') && app.includes('if (!feedReal) a.feedUnverified = true;') && app.includes('if (feedReal && typeof SE.validateSignalLock'));
 chk('feed estimasi dan feed tidak terverifikasi dilarang masuk jurnal', app.includes('!a.__estFeed && !a.feedUnverified && feedReal'));
 chk('rekonsiliasi outcome palsu -> lock dipulihkan', app.includes('reconcileSignalOutcome(symbol, tfA, closedBars0)') && app.includes('lock: lock ? {'));

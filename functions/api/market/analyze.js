@@ -220,6 +220,9 @@ const YAHOO_SYMBOLS = {
   'XPD/USD': ['PA=F'],
   'XCU/USD': ['HG=F'],
   'HG/USD': ['HG=F'],
+  // Aluminium LME (ALI=F = kontrak berjangka NYMEX dalam USD/ton) — candle NYATA,
+  // sebelumnya AL/USD hanya mendapat candle fabrikasi.
+  'AL/USD': ['ALI=F'],
   'EUR/USD': ['EURUSD=X', 'EUR=X'],
   'GBP/USD': ['GBPUSD=X', 'GBP=X'],
   'USD/JPY': ['USDJPY=X', 'JPY=X'],
@@ -232,6 +235,15 @@ const YAHOO_SYMBOLS = {
   'COCOA': ['CC=F'], 'COCOA/USD': ['CC=F'], 'SUGAR': ['SB=F'], 'COTTON': ['CT=F', 'TT=F', 'BAL'], 'CATTLE': ['LE=F'],
   'USD/IDR': ['USDIDR=X', 'IDR=X']
 };
+/* Crypto yang ditulis dengan kuotasi /USD (mis. BTC/USD) dulu TIDAK punya feed:
+   jalur bursa hanya mengenal /USDT, jadi chart jatuh ke candle fabrikasi harga 100
+   dan BTC tampil di 100. Sekarang alias ke pair /USDT bursa yang sama. */
+const CRYPTO_USDT_BASES = new Set(Object.keys(DEFAULT_PRICES).filter(k => k.endsWith('/USDT')).map(k => k.slice(0, -5)));
+function cryptoUsdtAlias(s) {
+  if (!s.endsWith('/USD')) return null;
+  const base = s.slice(0, -4);
+  return CRYPTO_USDT_BASES.has(base) ? base + '/USDT' : null;
+}
 function yahooSymbolsFor(s) {
   if (YAHOO_SYMBOLS[s]) return YAHOO_SYMBOLS[s];
   if (s.endsWith('/USDT')) return [s.replace('/USDT', '-USD')];
@@ -445,6 +457,8 @@ async function queryTradingViewScanner(tickers, tf) {
 }
 async function fetchExactLiveQuote(symbol, tf) {
   const s = symbol.toUpperCase().trim();
+  const usdAlias = cryptoUsdtAlias(s);
+  if (usdAlias) return fetchExactLiveQuote(usdAlias, tf);
   if (s === 'XAU/IDR') {
     let [xau, idr] = await Promise.all([
       queryTradingViewScanner(['OANDA:XAUUSD', 'FOREXCOM:XAUUSD', 'FX_IDC:XAUUSD'], tf),
@@ -905,6 +919,13 @@ async function fetchCryptoCandlesFast(s, tf) {
 }
 async function fetchSynchronizedMarketCandles(symbol, tf) {
   const s = symbol.toUpperCase().trim();
+  // BTC/USD (kuotasi USD) = pair bursa BTC/USDT yang sama — tanpa alias ini chart
+  // jatuh ke candle fabrikasi dan harga tampak 100 (bukan 47.000).
+  const cryptoAlias = cryptoUsdtAlias(s);
+  if (cryptoAlias) {
+    const aliased = await fetchCryptoCandlesFast(cryptoAlias, tf).catch(() => null);
+    if (aliased) return aliased;
+  }
   if (s.endsWith('/USDT')) {
     // v2026.61: pair tanpa listing Binance (HYPE dll) -> Bybit/OKX/MEXC/BingX,
     // kini berjalan bersamaan (lihat fetchCryptoCandlesFast).
