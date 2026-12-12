@@ -967,7 +967,10 @@ function isPriceCompatibleWithSymbol(price, symbol) {
   /* Logam spot (XAU, XAG, XPT, XPD, XCU, HG) BUKAN forex. Dulu hanya XAU dan
      XAG yang dikecualikan, sehingga XPT/USD 1.261 ditolak aturan "forex < 50"
      dan chart kosong dengan pesan "harga skala lain" padahal feed-nya benar. */
-  var isMetalPair = /^(XAU|XAG|XPT|XPD|XCU|HG)[\/]/.test(s) || /^(XAU|XAG|XPT|XPD|XCU|HG)USD$/.test(s);
+  /* Logam industri LME (NI, SN, AL, LI) ikut daftar ini. Dulu hanya XAU/XAG/
+     XPT/XPD/XCU/HG, sehingga NI/USD 15.680 dianggap "forex di atas 50" dan
+     seluruh candle-nya dibuang: chart nikel kosong dengan pesan skala lain. */
+  var isMetalPair = /^(XAU|XAG|XPT|XPD|XCU|HG|NI|SN|AL|LI)[\/]/.test(s) || /^(XAU|XAG|XPT|XPD|XCU|HG|NI|SN|AL|LI)USD$/.test(s);
   var isStandardFx = (s.indexOf('/') > -1 && s.indexOf('/USDT') === -1 && !isMetalPair && !isJpyPair && s.indexOf('IDR') === -1);
   if (isStandardFx) {
     if (p > 50) return false;

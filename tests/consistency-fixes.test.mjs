@@ -61,3 +61,6 @@ chk('ticker macet tidak menahan seluruh analisis (NI/USD dulu kosong)',
 
 console.log(`\n=== CONSISTENCY FIXES: ${passed} pass, ${failed} fail ===`);
 if (failed > 0) process.exitCode = 1;
+
+chk('logam industri LME (NI/SN/AL/LI) tidak diperlakukan sebagai forex',
+  /\^\(XAU\|XAG\|XPT\|XPD\|XCU\|HG\|NI\|SN\|AL\|LI\)\\\[\//.test(app));
