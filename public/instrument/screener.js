@@ -2470,67 +2470,210 @@ const SCREENER_VIEW_KEY = 'xstarzg_screener_view_v1';
 function scalpViewOn() {
   try { return localStorage.getItem(SCREENER_VIEW_KEY) === 'scalping'; } catch (e) { return false; }
 }
-function scalpRows() {
+/* ==================== INGATAN PAPAN SCALPING ====================
+   Sebelum ini papan hanya mencerminkan siklus scan TERAKHIR. Begitu sebuah pair
+   tidak lagi lolos trigger di siklus baru, barisnya hilang dan pair lain muncul
+   — padahal posisinya masih berjalan (harga sudah melewati entry). Pengguna
+   kehilangan jejak: "pair saya hilang, ini sinyal palsu atau bukan?".
+   Sekarang setiap setup disimpan sampai TP/SL tersentuh atau 24 jam lewat.
+   Riwayat di papan ini HANYA berisi TP yang benar-benar tersentuh. */
+const SCALP_MEM_KEY = 'xstarzg_scalp_mem_v1';
+const SCALP_HIST_KEY = 'xstarzg_scalp_hist_v1';
+const SCALP_MAX_AGE_MS = 24 * 3600 * 1000;
+function scalpLoad(key, dflt) {
+  try {
+    const raw = localStorage.getItem(key);
+    const val = raw ? JSON.parse(raw) : null;
+    return val == null ? dflt : val;
+  } catch (e) { return dflt; }
+}
+function scalpSave(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+}
+/* Lock aktif dari terminal (kunci bersama di localStorage, origin yang sama).
+   Dibaca supaya angka di papan ini SAMA dengan angka yang dipegang terminal,
+   bukan hasil hitung ulang pada candle yang berbeda. */
+function scalpTerminalLocks() {
   const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key.indexOf('xstarzg_siglock_v3') !== 0) continue;
+      let store = {};
+      try { store = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { store = {}; }
+      Object.keys(store).forEach(id => {
+        const l = store[id];
+        if (!l || l.status !== 'ACTIVE') return;
+        if (String(l.tf || '').toUpperCase() !== 'M5') return;
+        if (!l.symbol || !Number(l.entry) || !Number(l.sl)) return;
+        out.push(l);
+      });
+    }
+  } catch (e) {}
+  return out;
+}
+/* Status satu setup terhadap harga terakhir. Hanya harga SEGAR (dari siklus
+   scan) yang boleh memindahkan status, jadi tidak ada TP yang dicatat dari
+   harga basi. */
+function scalpStatusOf(dir, lv, px) {
+  const entry = Number(lv.entry), sl = Number(lv.sl);
+  const tp1 = Number(lv.tp1), tp2 = Number(lv.tp2), tp3 = Number(lv.tp3);
+  if (!Number.isFinite(px) || px <= 0) return { state: 'WAIT_PRICE' };
+  const short = dir === 'SHORT';
+  const reached = (level) => Number.isFinite(level) && level > 0 && (short ? px <= level : px >= level);
+  if (reached(sl)) return { state: 'SL' };
+  if (reached(tp3)) return { state: 'TP3' };
+  if (reached(tp2)) return { state: 'TP2' };
+  if (reached(tp1)) return { state: 'TP1' };
+  const passed = short ? px <= entry : px >= entry;
+  return { state: passed ? 'RUNNING' : 'WAITING' };
+}
+function scalpRows() {
+  const raw = [];
   const push = (list, assetDefault) => (list || []).forEach(r => {
     if (!r || !r.m5) return;
-    /* Row dengan feed estimasi/basi tidak masuk papan ini sama sekali: papan
-       scalping adalah izin entry, bukan tempat menampilkan level dari data
-       yang tidak bisa dibaca terminal. */
     if (r.m5.feedProblem) return;
-    /* Baris snapshot tidak masuk papan ini: feed-nya beda dengan terminal. */
     if (r.m5.snapshotOnly) return;
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
-    /* Skor mentah M5 dipakai di papan ini: skor publik sengaja ditahan di bawah
-       ambang saat belum layak, sehingga papan scalping akan selalu terlihat
-       lemah padahal arah dan tekanannya sudah jelas. */
     const score = Number(r.m5.quality) || Number(r.m5.score);
-    /* Tampilkan arah yang sudah ada walau skornya belum 60, supaya papan tidak
-       kosong tanpa penjelasan; status WAIT/LEMAH membuat bedanya jelas. */
     if (!Number.isFinite(score) || score < 45) return;
-    out.push({
+    raw.push({
       symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
       quality: Number(r.m5.quality) || score,
       ready: !!(r.m5.ready),
-      /* Harga sudah lewat entry = posisi berjalan, bukan kandidat entry baru. */
-      entryPassed: !!(r.m5 && r.m5.entryPassed),
-      tp1Passed: !!(r.m5 && r.m5.tp1Passed),
       livePrice: (r.m5 && Number(r.m5.livePrice)) || null,
-      lv: r.m5.levels || {}
+      lv: r.m5.levels || {},
+      locked: false, fresh: true
     });
   });
   push([...state.cexRows.values()], 'CRYPTO');
   push(state.tradfi && Array.isArray(state.tradfi.instruments) ? state.tradfi.instruments : [], 'TRADFI');
-  return out.sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || b.quality - a.quality);
+
+  const now = Date.now();
+  const mem = scalpLoad(SCALP_MEM_KEY, {});
+  const hist = scalpLoad(SCALP_HIST_KEY, []);
+  const locks = scalpTerminalLocks();
+  const lockBySymbol = {};
+  locks.forEach(l => {
+    const sym = String(l.symbol).toUpperCase();
+    if (!lockBySymbol[sym]) lockBySymbol[sym] = l;
+  });
+
+  const merged = {};
+  /* 1) Baris yang dihitung siklus scan ini. Level lock terminal menang atas
+        hasil hitung ulang, supaya angka papan = angka terminal. */
+  raw.forEach(r => {
+    const sym = String(r.symbol).toUpperCase();
+    const lock = lockBySymbol[sym];
+    if (lock) {
+      r.lv = { entry: lock.entry, sl: lock.sl, tp1: lock.tp1, tp2: lock.tp2, tp3: lock.tp3 };
+      r.score = Number(lock.confluenceScore) || r.score;
+      r.quality = r.score;
+      r.dir = String(lock.direction || r.dir).toUpperCase();
+      r.locked = true;
+    }
+    merged[sym] = r;
+  });
+  /* 2) Lock terminal yang belum muncul di siklus scan ini tetap tampil. */
+  locks.forEach(l => {
+    const sym = String(l.symbol).toUpperCase();
+    if (merged[sym]) return;
+    merged[sym] = {
+      symbol: l.symbol, asset: 'CRYPTO', dir: String(l.direction || '').toUpperCase(),
+      score: Number(l.confluenceScore) || 0, quality: Number(l.confluenceScore) || 0,
+      ready: true, livePrice: null,
+      lv: { entry: l.entry, sl: l.sl, tp1: l.tp1, tp2: l.tp2, tp3: l.tp3 },
+      locked: true, fresh: false
+    };
+  });
+  /* 3) Setup lama yang belum selesai tetap dipakai walau siklus ini tidak
+        menghitungnya lagi (pair tidak hilang dari papan). */
+  Object.keys(mem).forEach(sym => {
+    if (merged[sym]) return;
+    const m = mem[sym];
+    if (!m || (now - Number(m.seenAt || 0)) > SCALP_MAX_AGE_MS) return;
+    merged[sym] = {
+      symbol: m.symbol, asset: m.asset || 'CRYPTO', dir: m.dir,
+      score: Number(m.score) || 0, quality: Number(m.score) || 0,
+      ready: true, livePrice: null, lv: m.lv || {},
+      locked: !!m.locked, fresh: false, carried: true
+    };
+  });
+
+  const out = [];
+  const newMem = {};
+  const priceBySymbol = {};
+  raw.forEach(r => { if (r.livePrice > 0) priceBySymbol[String(r.symbol).toUpperCase()] = r.livePrice; });
+  Object.keys(merged).forEach(sym => {
+    const r = merged[sym];
+    const px = Number(r.livePrice) || Number(priceBySymbol[sym]) || null;
+    const st = scalpStatusOf(r.dir, r.lv, px);
+    const prev = mem[sym] || {};
+    /* TP yang benar-benar tersentuh dicatat ke riwayat, sekali saja. */
+    if (['TP1', 'TP2', 'TP3'].includes(st.state)) {
+      const sig = sym + '|' + Number(r.lv.entry).toFixed(8);
+      if (!hist.some(h => h.key === sig)) {
+        hist.push({
+          key: sig, symbol: r.symbol, dir: r.dir, entry: Number(r.lv.entry),
+          tp: st.state, tpLevel: Number(r.lv[st.state.toLowerCase()]) || null,
+          price: px, at: now, locked: !!r.locked
+        });
+        scalpSave(SCALP_HIST_KEY, hist.slice(-120));
+      }
+      delete newMem[sym];
+      return; // sudah selesai: hilang dari daftar aktif, masuk riwayat
+    }
+    if (st.state === 'SL') {
+      delete newMem[sym];
+      return;
+    }
+    newMem[sym] = {
+      symbol: r.symbol, asset: r.asset, dir: r.dir, score: r.score, lv: r.lv,
+      locked: !!r.locked, seenAt: Number(prev.seenAt || now), state: st.state,
+      lastPrice: px || Number(prev.lastPrice || 0) || null
+    };
+    out.push(Object.assign({}, r, {
+      state: st.state, livePrice: px,
+      entryPassed: st.state === 'RUNNING' || ['TP1', 'TP2', 'TP3'].includes(st.state)
+    }));
+  });
+  /* Batasi ingatan: 40 setup terbaru. Tanpa batas, pair yang menunggu entry
+     berbulan-bulan akan menumpuk dan memperlambat papan. */
+  const memKeys = Object.keys(newMem);
+  if (memKeys.length > 40) {
+    memKeys.sort((a, b) => Number(newMem[b].seenAt || 0) - Number(newMem[a].seenAt || 0));
+    memKeys.slice(40).forEach(k => { delete newMem[k]; });
+  }
+  scalpSave(SCALP_MEM_KEY, newMem);
+  const order = { RUNNING: 0, WAITING: 1, WAIT_PRICE: 2 };
+  return out.sort((a, b) =>
+    (order[a.state] ?? 3) - (order[b.state] ?? 3) ||
+    (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || b.quality - a.quality);
 }
 function renderScalpBoard() {
   const body = el('rowsScalp');
   if (!body) return;
   const rows = scalpRows();
+  const hist = scalpLoad(SCALP_HIST_KEY, []);
   const meta = el('scalpMeta');
   if (meta) {
-    /* READY = level yang masih bisa dipasang. RUNNING = level yang harganya
-       sudah dilewati. Dua angka terpisah supaya "1 READY" tidak dipakai untuk
-       masuk di harga yang sudah lewat. */
-    const readyFresh = rows.filter(r => r.ready && !r.entryPassed && !r.tp1Passed).length;
-    const runningRows = rows.filter(r => r.ready && r.entryPassed && !r.tp1Passed).length;
-    /* Kata "READY" dibuang dari papan ini. Papan screener hanya radar: ia tidak
-       bisa melihat keputusan terminal, dan dua kali terbukti READY di sini
-       bertabrakan dengan terminal yang menulis NETRAL. "setup baru" = trigger
-       masih segar, bukan izin order; keputusan tetap di terminal. */
-    meta.textContent = rows.length
-      ? tf('{n} kandidat M5 · {fresh} setup baru · {running} running — cek terminal sebelum order',
-        '{n} M5 candidates · {fresh} new setups · {running} running — check the terminal before an order',
-        { n: rows.length, fresh: readyFresh, running: runningRows })
-      : '—';
+    const running = rows.filter(r => r.state === 'RUNNING').length;
+    const waiting = rows.filter(r => r.state === 'WAITING' || r.state === 'WAIT_PRICE').length;
+    const part = [];
+    if (rows.length || hist.length) {
+      part.push(tf('{n} setup dipantau · {run} RUNNING · {wait} menunggu harga', '{n} setups tracked · {run} RUNNING · {wait} waiting for price',
+        { n: rows.length, run: running, wait: waiting }));
+      part.push(tf('{h} TP nyata di riwayat', '{h} real TPs in history', { h: hist.length }));
+    }
+    meta.textContent = part.length ? part.join(' · ') : '—';
   }
   const table = el('tableScalp');
   const empty = el('stateScalp');
   body.innerHTML = '';
   if (!rows.length) {
-    if (table) table.hidden = true;
-    if (empty) {
+    if (table) table.hidden = hist.length === 0;
+    if (empty && hist.length === 0) {
       empty.hidden = false;
       const scanned = [...(state.cexRows ? state.cexRows.values() : [])]
         .filter(r => r && r.m5 && r.m5.direction).length;
@@ -2541,10 +2684,11 @@ function renderScalpBoard() {
         : tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
           'No M5 candidate in this cycle yet. Wait for the next cycle.');
     }
-    return;
   }
-  if (table) table.hidden = false;
-  if (empty) empty.hidden = true;
+  if (rows.length) {
+    if (table) table.hidden = false;
+    if (empty) empty.hidden = true;
+  }
   const price = (v) => (Number(v) > 0 ? fmtPrice(Number(v)) : '—');
   rows.forEach(r => {
     const lv = r.lv || {};
@@ -2552,15 +2696,15 @@ function renderScalpBoard() {
     const sl = Number(lv.sl);
     const risk = Math.abs(entry - sl);
     const sign = r.dir === 'SHORT' ? -1 : 1;
-    const tp1 = Number(lv.tp1) || (risk > 0 ? entry + sign * risk : 0);
+    const tp1 = Number(lv.tp1) || (risk > 0 ? entry + sign * 0.5 * risk : 0);
     const tp2 = Number(lv.tp2) || (risk > 0 ? entry + sign * 2 * risk : 0);
-    const tp3 = risk > 0 ? entry + sign * 3 * risk : 0;
+    const tp3 = Number(lv.tp3) || (risk > 0 ? entry + sign * 3 * risk : 0);
 
     const tr = document.createElement('tr');
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
     tdSym.innerHTML = '<span class="sym">' + r.symbol + '</span><span class="sub">' +
-      (r.asset || '') + ' · M5</span>';
+      (r.asset || '') + ' · M5' + (r.locked ? ' · 🔒' : '') + '</span>';
     tr.appendChild(tdSym);
 
     const tdDir = document.createElement('td');
@@ -2575,7 +2719,7 @@ function renderScalpBoard() {
     tdScore.textContent = String(Math.round(r.score));
     tr.appendChild(tdScore);
 
-    [['Entry', entry], ['SL', sl], ['TP1 1:1', tp1], ['TP2 1:2', tp2], ['TP3 1:3', tp3]].forEach(([label, v]) => {
+    [['Entry', entry], ['SL', sl], ['TP1 0,5R', tp1], ['TP2 2R', tp2], ['TP3 3R', tp3]].forEach(([label, v]) => {
       const td = document.createElement('td');
       td.className = 'num plan';
       td.setAttribute('data-l', label);
@@ -2584,19 +2728,20 @@ function renderScalpBoard() {
     });
 
     const tdTrig = document.createElement('td');
-    tdTrig.setAttribute('data-l', 'Trigger');
-    const isRunning = !!(r.ready && r.entryPassed && !r.tp1Passed);
-    tdTrig.innerHTML = isRunning
-      ? '<span class="trig wait" style="color:#fbbf24;">RUNNING · ' + tx('entry sudah lewat', 'entry already passed') + '</span>'
-      : r.ready
-      ? '<span class="trig wait" style="color:#fbbf24;">' + tx('SETUP BARU · CEK TERMINAL', 'NEW SETUP · CHECK TERMINAL') + '</span>'
-      : (r.score >= 60
-        ? '<span class="trig wait">WAIT</span>'
-        : '<span class="trig wait">LEMAH · ' + Math.round(r.score) + '</span>');
+    tdTrig.setAttribute('data-l', 'Status');
+    if (r.state === 'RUNNING') {
+      tdTrig.innerHTML = '<span class="trig" style="color:#34d399;">RUNNING · SL+ ' + price(entry) + '</span>';
+    } else if (r.state === 'WAITING') {
+      tdTrig.innerHTML = '<span class="trig wait" style="color:#fbbf24;">' +
+        tx('MENUNGGU HARGA SENTUH ENTRY', 'WAITING FOR ENTRY') + '</span>';
+    } else if (r.state === 'WAIT_PRICE') {
+      tdTrig.innerHTML = '<span class="trig wait" style="color:#94a3b8;">' +
+        tx('MENUNGGU HARGA BARU', 'WAITING FOR NEW PRICE') + '</span>';
+    } else {
+      tdTrig.innerHTML = '<span class="trig wait">' + escAttr(r.state) + '</span>';
+    }
     tr.appendChild(tdTrig);
 
-    /* Tombol masuk terminal: membawa simbol, TF M5, dan horizon scalping.
-       Tidak ada request tambahan — ini hanya tautan. */
     const tdAct = document.createElement('td');
     tdAct.className = 'act';
     tdAct.setAttribute('data-l', tx('Aksi', 'Action'));
@@ -2607,6 +2752,25 @@ function renderScalpBoard() {
     tr.appendChild(tdAct);
     body.appendChild(tr);
   });
+  /* Riwayat: HANYA TP yang benar-benar tersentuh, bukan order kadaluarsa.
+     Sumbernya papan ini sendiri (harga nyata), bukan jurnal. */
+  if (hist.length) {
+    const head = document.createElement('tr');
+    head.innerHTML = '<td colspan="10" style="padding:10px 8px;color:#94a3b8;font-size:12px;">' +
+      tx('📜 RIWAYAT TP NYATA — hanya baris yang benar-benar menyentuh TP', '📜 REAL TP HISTORY — only setups that actually reached a TP') + '</td>';
+    body.appendChild(head);
+    hist.slice(-10).reverse().forEach(h => {
+      const tr = document.createElement('tr');
+      const when = new Date(Number(h.at) || 0).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      tr.innerHTML = '<td class="sym-cell"><span class="sym">' + escAttr(h.symbol) + '</span><span class="sub">' + when + '</span></td>' +
+        '<td data-l="Arah"><span class="' + (h.dir === 'LONG' ? 'bias-long' : 'bias-short') + '">' + (h.dir === 'LONG' ? 'BUY' : 'SELL') + '</span></td>' +
+        '<td class="num" data-l="TP">' + escAttr(h.tp) + '</td>' +
+        '<td class="num plan" data-l="Entry">' + price(h.entry) + '</td>' +
+        '<td class="num plan" data-l="TP level">' + price(h.tpLevel) + '</td>' +
+        '<td colspan="5" class="num" data-l="Harga">' + price(h.price) + '</td>';
+      body.appendChild(tr);
+    });
+  }
 }
 function applyScreenerView(view) {
   const v = view === 'scalping' ? 'scalping' : 'sniper';
@@ -2620,8 +2784,8 @@ function applyScreenerView(view) {
     if (title) title.textContent = '⚡ XSTARZG SCALPING Screener';
     /* Subjudul ini dulu ditulis langsung dalam Bahasa Indonesia, jadi halaman
        berbahasa Inggris menampilkan satu kalimat Indonesia di kepalanya. */
-    if (sub) sub.textContent = tx('Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 1:1 / 1:2 / 1:3',
-      'M5 brain: VWAP30 · EMA9/21 · RSI7 · orderflow pressure · targets 1:1 / 1:2 / 1:3');
+    if (sub) sub.textContent = tx('Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 0,5R / 2R / 3R',
+      'M5 brain: VWAP30 · EMA9/21 · RSI7 · orderflow pressure · targets 0,5R / 2R / 3R');
   } else {
     if (title) title.textContent = '🎯 XSTARZG SNIPER Screener';
     if (sub) sub.textContent = tx('Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine',

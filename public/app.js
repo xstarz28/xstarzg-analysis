@@ -3581,6 +3581,14 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
       html += ' ' + (langIsId()
         ? '· Angka Entry/SL/TP di bawah = bacaan terakhir yang sah (' + staleAt + '), bukan order baru.'
         : '· The Entry/SL/TP below are the last valid reading (' + staleAt + '), not a new order.');
+      /* Label (REF) sering dikira bug. Sebabnya dua: candle aktif belum lolos
+         gerbang, ATAU pasar instrumen itu sedang tutup (mis. nikel/timah SHFE
+         saat akhir pekan). Sebutkan sebabnya, jangan hanya menulis REF. */
+      if (a.sessionInfo && a.sessionInfo.isOptimal === false) {
+        html += ' ' + (langIsId()
+          ? 'Sebab: pasar instrumen ini sedang tutup (' + (a.sessionInfo.sessionDesc || 'sesi bursa tidak aktif') + '). Level tidak berubah sampai pasar buka.'
+          : 'Reason: this instrument market is closed (' + (a.sessionInfo.sessionDesc || 'exchange session inactive') + '). Levels stay frozen until the market opens.');
+      }
     }
     bg = 'rgba(244,63,94,0.08)'; border = 'rgba(244,63,94,0.35)'; color = '#fca5a5';
   }
@@ -3780,8 +3788,20 @@ function renderPanels(a) {
   else if (a.signalEligible) lockBadge = fillTpl(a.signalTier === 'ELITE' ? T('ui.eEliteSetup', '✅ ELITE SETUP {tf}') : T('ui.eProSetup', '✅ PRO SETUP {tf}'), { tf: (a.timeframe || state.tf) });
   else lockBadge = fillTpl(T('ui.eNoTradeTf', '🚫 NO-TRADE ZONE {tf}'), { tf: (a.timeframe || state.tf) });
   setTxt('valSetupLockBadge', lockBadge);
-  var scoreToShow = (oc && oc.lock && oc.lock.score) ? oc.lock.score : num(a.convictionScore, a.confluenceScore || a.confidence || 50);
-  setTxt('valConfidenceScore', scoreToShow + '%');
+  /* Skor lock tidak boleh tertimpa skor candle sekarang. Dulu angka besar di
+     panel berganti 87 -> 53 -> 86 setelah refresh, padahal tidak ada sinyal
+     baru: yang berubah hanya candle aktif. Sekarang skor lock ditampilkan
+     dengan penanda, dan skor candle sekarang ditulis terpisah. */
+  var liveScore = num(a.convictionScore, a.confluenceScore || a.confidence || 50);
+  var lockedScore = (oc && oc.lock && oc.lock.score) ? Number(oc.lock.score)
+    : (a.lockedSignal && Number(a.lockedSignal.score) ? Number(a.lockedSignal.score) : null);
+  var scoreToShow = lockedScore || liveScore;
+  var scoreNote = (lockedScore && Math.abs(lockedScore - liveScore) >= 3)
+    ? (langIsId()
+      ? ' · terkunci ' + Math.round(lockedScore) + '% · candle ini ' + Math.round(liveScore) + '%'
+      : ' · locked ' + Math.round(lockedScore) + '% · this candle ' + Math.round(liveScore) + '%')
+    : '';
+  setTxt('valConfidenceScore', scoreToShow + '%' + scoreNote);
   setTxt('valRegime', localizeEngineString(a.regime || '-'));
   var L = effectiveLevels(a);
   renderSetupVerdict(a, L, oc, isEst, isSpot);
