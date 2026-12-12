@@ -53,5 +53,11 @@ chk('sumber candle crypto dicoba bersamaan dengan batas waktu',
 chk('urutan sumber lama (satu per satu) sudah tidak dipakai',
   !/fetchBinanceCandles\(s, tf\);\n    if \(binData\) return binData;/.test(analyze));
 
+chk('ticker macet tidak menahan seluruh analisis (NI/USD dulu kosong)',
+  /async function fetchWithTimeout\(url, opts, ms\)/.test(analyze) &&
+  /fetchWithTimeout\('https:\/\/scanner\.tradingview\.com/.test(analyze) &&
+  /Promise\.race\(\[\s*fetchSynchronizedMarketCandles/.test(analyze) &&
+  /\}, 9000\)\)/.test(analyze));
+
 console.log(`\n=== CONSISTENCY FIXES: ${passed} pass, ${failed} fail ===`);
 if (failed > 0) process.exitCode = 1;

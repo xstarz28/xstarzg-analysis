@@ -180,6 +180,14 @@ await test('kunci publik VAPID: 503 saat belum diset, dan hanya kunci publik yan
   assert.ok(!JSON.stringify(body).includes('SECRET-DO-NOT-LEAK'));
 });
 
+await test('pengiriman push memakai prioritas tinggi dan TTL sehari', async () => {
+  const mod = await import('../scripts/push-send.mjs');
+  assert.strictEqual(mod.PUSH_OPTIONS.urgency, 'high', 'Android menahan pesan prioritas normal sampai layar dibuka');
+  assert.ok(mod.PUSH_OPTIONS.TTL >= 3600, 'pesan yang tertahan karena HP mati tidak boleh cepat dibuang');
+  const src = fs.readFileSync(path.join(process.cwd(), 'scripts/push-send.mjs'), 'utf8');
+  assert.strictEqual((src.match(/, PUSH_OPTIONS\)/g) || []).length, 2, 'semua jalur kirim (test & massal) wajib memakai PUSH_OPTIONS');
+});
+
 await test('service worker menangani push dan klik notifikasi', () => {
   const sw = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8');
   assert.ok(sw.includes("addEventListener('push'"));

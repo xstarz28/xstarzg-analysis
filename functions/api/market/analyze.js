@@ -51,7 +51,15 @@ export async function onRequest(context) {
     } catch (e) {}
     if (hit) return hit;
 
-    const marketData = await fetchSynchronizedMarketCandles(symbol, tf);
+    /* Batas total 9 detik: klien menyerah di 12 detik, jadi jawaban harus sudah
+       ada sebelum itu. Kalau semua feed macet, candle jangkar broker dipakai
+       supaya chart tetap terisi dan panel tidak kosong. */
+    const marketData = await Promise.race([
+      fetchSynchronizedMarketCandles(symbol, tf),
+      new Promise((resolve) => setTimeout(() => {
+        try { resolve(buildBrokerAnchoredCandles(symbol, tf, null)); } catch (e) { resolve(null); }
+      }, 9000))
+    ]) || buildBrokerAnchoredCandles(symbol, tf, null);
     const mRes = new Response(JSON.stringify({
       ok: true,
       symbol,
@@ -231,15 +239,27 @@ function yahooSymbolsFor(s) {
   if (s.includes('/')) return [s.replace('/', '') + '=X'];
   return [s];
 }
+/* Satu ticker yang macet (mis. TVC:NICKEL) tidak boleh menahan SELURUH
+   permintaan: dulu tanpa batas waktu, sehingga /api/market/analyze untuk NI/USD
+   menggantung dan chart-nya kosong di perangkat pengguna. */
+async function fetchWithTimeout(url, opts, ms) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms || 4000);
+  try {
+    return await fetch(url, { ...(opts || {}), signal: ctrl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
 async function fetchYahooQuote(symbol) {
   const list = yahooSymbolsFor(symbol);
   const expectedP = getExpectedPrice(symbol);
   for (const y of list) {
     for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
       try {
-        const res = await fetch('https://' + host + '/v8/finance/chart/' + encodeURIComponent(y) + '?interval=1m&range=1d', {
+        const res = await fetchWithTimeout('https://' + host + '/v8/finance/chart/' + encodeURIComponent(y) + '?interval=1m&range=1d', {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-        });
+        }, 3500);
         if (!res.ok) continue;
         const j = await res.json();
         const meta = j && j.chart && j.chart.result && j.chart.result[0] && j.chart.result[0].meta;
@@ -288,7 +308,7 @@ async function fetchYahooCandles(symbol, tf) {
       try {
         const url = 'https://' + host + '/v8/finance/chart/' + encodeURIComponent(y)
           + '?interval=' + cfg.i + '&range=' + cfg.r;
-        const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } });
+        const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } }, 3500);
         if (!res.ok) continue;
         const j = await res.json();
         const node = j && j.chart && j.chart.result && j.chart.result[0];
@@ -373,7 +393,7 @@ async function queryTradingViewScanner(tickers, tf) {
   const sfx = getTvTimeframeSuffix(tf);
   const cols = ['close', 'change', `open${sfx}`, `high${sfx}`, `low${sfx}`, `close${sfx}`, `volume${sfx}`, `EMA20${sfx}`, `EMA50${sfx}`, `ATR${sfx}`];
   const fetchScan = async (tickerList) => {
-    const res = await fetch('https://scanner.tradingview.com/global/scan', {
+    const res = await fetchWithTimeout('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -383,7 +403,7 @@ async function queryTradingViewScanner(tickers, tf) {
         symbols: { tickers: tickerList, query: { types: [] } },
         columns: cols
       })
-    });
+    }, 3500);
     if (!res.ok) return null;
     const json = await res.json();
     if (!json || !Array.isArray(json.data) || json.data.length === 0) return null;

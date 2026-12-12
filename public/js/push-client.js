@@ -159,8 +159,8 @@
     var btn = el('btnPushEnable');
     if (hint) {
       hint.textContent = tx(
-        'Notifikasi HP berdering walau aplikasi tidak dibuka. Pengirimnya layanan push browser, jadi tidak menambah kuota Functions. Saat HP mati total tidak ada yang bisa masuk — pesan dikirim lagi begitu HP hidup dan online.',
-        'Phone notifications ring even when the app is closed. Delivery goes through the browser push service, so it adds no Functions quota. Nothing can arrive while the phone is fully off — pending messages are delivered once it is back online.'
+        'Notifikasi HP berdering walau aplikasi tidak dibuka. Pengirimnya layanan push browser, jadi tidak menambah kuota Functions. Saat HP mati total tidak ada yang bisa masuk — pesan dikirim lagi begitu HP hidup dan online. Bila notifikasi hanya muncul setelah Chrome dibuka, pasang XStarZG ke layar utama (Add to Home screen) dan izinkan Chrome berjalan di latar belakang (matikan hemat baterai untuk Chrome).',
+        'Phone notifications ring even when the app is closed. Delivery goes through the browser push service, so it adds no Functions quota. Nothing can arrive while the phone is fully off — pending messages are delivered once it is back online. If notifications only appear after you open Chrome, install XStarZG on the home screen and let Chrome run in the background (turn off battery saving for Chrome).'
       );
     }
     if (btn && !btn.dataset.state) btn.textContent = tx('Aktifkan notifikasi HP', 'Enable phone notifications');

@@ -19,6 +19,12 @@
 
 const DEFAULT_HOST = process.env.XSTARZG_API_HOST || 'https://xstarzganalysis.pages.dev';
 
+/* Tanpa urgency 'high', Android menaruh notifikasi di antrean prioritas rendah
+   dan baru menampilkannya saat Chrome/HP bangun — persis gejala "notif baru
+   muncul setelah Chrome dibuka". TTL sehari membuat pesan yang tertahan karena
+   HP mati tetap dikirim saat HP hidup lagi, bukan dibuang layanan push. */
+export const PUSH_OPTIONS = { TTL: 24 * 60 * 60, urgency: 'high' };
+
 export function plainPushText(html, max = 200) {
   const text = String(html || '')
     .replace(/<br\s*\/?>/gi, ' ')
@@ -165,7 +171,7 @@ export async function processTestPushRequest(options = {}) {
   let sent = 0;
   let skipped = '';
   try {
-    await webpush.sendNotification({ endpoint: request.endpoint, keys: request.keys }, payload);
+    await webpush.sendNotification({ endpoint: request.endpoint, keys: request.keys }, payload, PUSH_OPTIONS);
     sent = 1;
   } catch (error) {
     const code = Number(error && error.statusCode);
@@ -250,7 +256,7 @@ async function dispatchPush({ title = 'XSTARZG', textId = '', textEn = '', url =
     const body = String(sub.lang || 'en').toLowerCase().startsWith('id') ? (textId || textEn) : (textEn || textId);
     const payload = JSON.stringify({ title, body: plainPushText(body, 220), url, tag });
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload);
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, PUSH_OPTIONS);
       sent++;
     } catch (error) {
       const code = Number(error && error.statusCode);
