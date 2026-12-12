@@ -28,8 +28,13 @@ test('teaser publik hanya 3 instrumen, skor & arah saja', () => {
   assert.ok(scr.includes("document.body.classList.add('teaser-mode')"));
   assert.ok(scr.includes('state.publicTeaser = true'));
   assert.ok(!/renderTeaser[\s\S]{0,400}levels/.test(scr), 'teaser tidak membocorkan level entry');
-  assert.ok(html.includes('id="teaserCard"') && html.includes('id="tableTeaser"') && html.includes('id="teaserCta"'));
-  assert.ok(html.includes('Aktifkan VIP — $29 USDT / 30 hari'));
+  assert.ok(html.includes('id="teaserCard"') && html.includes('id="tableTeaser"'));
+  /* Ajakan VIP tidak lagi berupa spanduk di atas tabel (itu menutupi papan dan
+     terlihat seperti bagian hasil scan). Sekarang satu baris di BAWAH baris
+     ke-3, hanya untuk pembaca FREE. */
+  assert.ok(!html.includes('id="teaserCta"'), 'spanduk VIP besar di atas papan teaser sudah dihapus');
+  assert.ok(scr.includes('teaser-unlock') && scr.includes("tx('Aktifkan VIP — $29 USDT / 30 hari ↗'"),
+    'info buka semua instrumen tampil di bawah baris ke-3');
   assert.ok(html.includes('class="card vip-only"') && html.includes('class="card dex vip-only"'));
 });
 

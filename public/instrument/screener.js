@@ -2392,6 +2392,21 @@ function renderTeaser(rows) {
     tr.appendChild(tdState);
     body.appendChild(tr);
   });
+  /* Info kunci ditaruh DI BAWAH baris ke-3, bukan sebagai spanduk di atas tabel:
+     spanduk besar menutupi papan dan membuat label VIP terlihat seperti bagian
+     dari hasil scan. Baris ini hanya muncul untuk pembaca FREE. */
+  if (rows.length) {
+    const trCta = document.createElement('tr');
+    trCta.className = 'teaser-unlock';
+    const tdCta = document.createElement('td');
+    tdCta.colSpan = 7;
+    tdCta.innerHTML = '<span class="sub">' +
+      tf('{n} dari {total} instrumen (versi FREE). Buka semua 60+ instrumen, trigger M5, level entry/SL/TP, jurnal, dan bot Telegram 24/7. ', '{n} of {total} instruments (FREE tier). Unlock all 60+ instruments, M5 triggers, entry/SL/TP levels, the journal, and the 24/7 Telegram bot. ', { n: rows.length, total: TEASER_SYMBOLS.length }) +
+      '<a class="cta" style="display:inline-block;margin-left:6px;padding:4px 10px;font-size:11px;" href="/?gate=instrument">' +
+      tx('Aktifkan VIP — $29 USDT / 30 hari ↗', 'Activate VIP — $29 USDT / 30 days ↗') + '</a></span>';
+    trCta.appendChild(tdCta);
+    body.appendChild(trCta);
+  }
   el('tableTeaser').hidden = rows.length === 0;
   el('stateTeaser').hidden = rows.length > 0;
   if (!rows.length) el('stateTeaser').textContent = tx('Teaser tidak bisa dimuat sekarang. Coba muat ulang sebentar lagi.',
@@ -2440,7 +2455,6 @@ function scanTeaserOnce() {
 function startPublicTeaser() {
   document.body.classList.add('teaser-mode');
   el('teaserCard').hidden = false;
-  el('teaserCta').hidden = false;
   setLive(tx('Teaser publik', 'Public teaser'), 'on');
   scanTeaserOnce();
   setInterval(() => { if (!document.hidden) scanTeaserOnce(); }, 60000);

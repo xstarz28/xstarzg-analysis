@@ -1388,6 +1388,34 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
       else { thetaNote = 'Momentum seimbang / berkelanjutan'; thetaBias = 0; }
     }
   }
+  /* Panel theta bergaya indikator garis: kemiringan regresi linier 30 candle
+     terakhir, dinyatakan sebagai sudut. ANGLE = 180 + THETA (skala 0–360 yang
+     sama dengan gambar referensi), PEARSON R = kualitas arah garis itu.
+     Regime hanya disebut BULLISH/BEARISH bila garisnya cukup miring DAN cukup
+     lurus (|R| ≥ 0,3); selain itu jujur ditulis SIDEWAYS. */
+  let thetaPanel = { theta: 0, angle: 180, pearson: 0, regime: 'SIDEWAYS', bars: 0 };
+  if (closes.length >= 30) {
+    const n = 30;
+    const start = lastIdx - n + 1;
+    const base = closes[start] || lastPrice || 1;
+    let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (let i = 0; i < n; i++) {
+      const x = i;
+      const y = ((closes[start + i] - base) / base) * 100;
+      sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+    }
+    const den = n * sxx - sx * sx;
+    if (den > 0) {
+      const slope = (n * sxy - sx * sy) / den;
+      const thetaDeg = Math.atan(slope) * 180 / Math.PI;
+      const rDen = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)) || 1e-12;
+      const pearson = Math.max(-1, Math.min(1, (n * sxy - sx * sy) / rDen));
+      const angle = ((180 + thetaDeg) % 360 + 360) % 360;
+      const strong = Math.abs(pearson) >= 0.3 && Math.abs(thetaDeg) >= 0.25;
+      const regime = strong ? (thetaDeg > 0 ? 'BULLISH' : 'BEARISH') : 'SIDEWAYS';
+      thetaPanel = { theta: thetaDeg, angle, pearson, regime, bars: n };
+    }
+  }
   // Pilar 15: VWAP Entry Hunter
   const vwapDevAtr = atr > 0 ? (lastPrice - vwap) / atr : 0;
   let vwapEntry = { text: 'Netral — harga berseimbang di VWAP sesi', quality: 50, bias: 0 };
@@ -2006,7 +2034,7 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
       demandZoneText: `${formatSmartPrice(modern.demandZone.low)} - ${formatSmartPrice(modern.demandZone.high)}`,
       supplyZoneText: `${formatSmartPrice(modern.supplyZone.low)} - ${formatSmartPrice(modern.supplyZone.high)}`,
       orbLabel: orb.label, orbState: orb.state, orbHigh: orb.high, orbLow: orb.low,
-      thetaIndex, thetaNote,
+      thetaIndex, thetaNote, thetaPanel,
       vwapEntryText: vwapEntry.text, vwapDevAtr, vwapEntryQuality: vwapEntry.quality,
       erValue, erNote, quantEdgeScore
     },

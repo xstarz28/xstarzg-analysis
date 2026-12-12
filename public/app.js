@@ -3008,8 +3008,11 @@ function renderPillars(a) {
       pillarHtml(T('ui.ePnOrb', '13. ORB Breakout (Opening Range)'), ind.orbHigh && ind.orbLow ? formatPrice(ind.orbLow, a ? a.symbol : state.symbol) + ' – ' + formatPrice(ind.orbHigh, a ? a.symbol : state.symbol) : localizeEngineString(ind.orbLabel || 'ORB'),
         localizeEngineString(ind.orbState || '-'),
         (ind.orbState || '').indexOf('ATAS ▲') > -1 ? 'bull' : (ind.orbState || '').indexOf('BAWAH ▼') > -1 ? 'bear' : 'neutral') +
-      pillarHtml(T('ui.ePnTheta', '14. Theta Index (Decay Momentum)'), 'θ ' + num(ind.thetaIndex, 50) + '/100',
-        localizeEngineString(ind.thetaNote || '-'),
+      pillarHtml(T('ui.ePnTheta', '14. Theta Index (Decay Momentum)'),
+        'θ ' + num(ind.thetaIndex, 50) + '/100' +
+        (ind.thetaPanel ? ' · ' + num(ind.thetaPanel.theta, 0).toFixed(2) + '°' : ''),
+        localizeEngineString(ind.thetaNote || '-') +
+        (ind.thetaPanel ? ' · ANGLE ' + num(ind.thetaPanel.angle, 180).toFixed(1) + '° · PEARSON R ' + num(ind.thetaPanel.pearson, 0).toFixed(2) + ' · REGIME ' + ind.thetaPanel.regime : ''),
         num(ind.thetaIndex, 50) >= 62 ? 'bull' : num(ind.thetaIndex, 50) <= 38 ? 'bear' : 'neutral') +
       pillarHtml(T('ui.ePnVwapEntry', '15. Entry Institusional di VWAP'), T('ui.ePtQuality', 'Kualitas ') + num(ind.vwapEntryQuality, 50) + '/100',
         localizeEngineString(ind.vwapEntryText || '-'),
@@ -4184,6 +4187,7 @@ function applyLiveTick(price, changePct, silent) {
     try { checkSignalAlarm(state.lastAnalysis); } catch (e) {}
   }
   try { monitorLiveSignalProgress(state.symbol, state.tf, price, bar.high, bar.low); } catch (e) {}
+  try { trackSignalRunners(price, state.symbol, bar.high, bar.low); } catch (e) {}
   scheduleLiveCanvasRepaint(); // candle canvas fallback ikut seirama tiap tick
 }
 
@@ -4306,6 +4310,9 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
     var verdict = { status: 'TP_HIT', reason: T('ui.jnlTpHitReason', 'TP tersentuh pada pemantauan harga langsung') + ' (' + formatPrice(tp1, symbol) + ')', at: Date.now(), exitPrice: tp1 };
     if (state.lastAnalysis && state.lastAnalysis.symbol === symbol) state.lastAnalysis.lockCleared = verdict;
     recordSignalOutcome(symbol, tf, verdict, lock);
+    /* TP1 menutup posisi utama. Sisa posisi tetap dipantau ke TP2 dan TP3
+       lewat runner, supaya target penuh tidak hilang setelah TP1. */
+    try { startSignalRunner(lock, symbol, tf); } catch (e) {}
     saveSignalLock(symbol, tf, null);
     try { renderSignalJournal(); } catch (e) {}
     return;
@@ -8439,6 +8446,119 @@ function notifySlPlusTriggered(symbol, tf, lock) {
     );
     try { sendTelegramAlert(tgSlPlusMsg); } catch (e) {}
   }
+}
+
+/* ==================== RUNNER TP1 → TP2 → TP3 ====================
+   TP1 sudah menutup posisi utama dan tercatat di jurnal. Sisa posisi (runner)
+   tetap dipantau supaya TP2 (1:2) dan TP3 (1:3) tidak hilang dari radar.
+   Setiap tahap mengirim SATU perintah yang jelas:
+     TP1 → geser SL ke entry (0-risiko)
+     TP2 → geser SL ke TP1 (kunci sebagian profit)
+     TP3 → tutup sisa posisi (target penuh).
+   Runner kedaluwarsa setelah 24 jam, sama dengan umur setup. */
+var RUNNER_KEY = 'xs_runner_v1';
+function runnerList() {
+  try {
+    var raw = localStorage.getItem(RUNNER_KEY);
+    var d = raw ? JSON.parse(raw) : [];
+    return Array.isArray(d) ? d : [];
+  } catch (e) { return []; }
+}
+function saveRunnerList(list) {
+  try { localStorage.setItem(RUNNER_KEY, JSON.stringify((list || []).slice(-40))); } catch (e) {}
+}
+function notifyRunnerStage(stage, symbol, tf, r) {
+  var isEn = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function')
+    ? window.XSI18N.getLanguage() !== 'id'
+    : (navigator.language || 'en-US').toLowerCase().indexOf('id') !== 0;
+  var f = function (v) { return num(v) > 0 ? formatPrice(num(v), symbol) : '—'; };
+  var title = '';
+  var body = '';
+  if (stage === 1) {
+    title = '🎯 TP1 tercapai: ' + symbol;
+    body = isEn
+      ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP1 ' + f(r.tp1) + '. Move SL to entry ' + f(r.slPlus) + ' now (0-risk). Runner target: TP2 ' + f(r.tp2) + (num(r.tp3) > 0 ? ' → TP3 ' + f(r.tp3) : '') + '.')
+      : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP1 ' + f(r.tp1) + '. Geser SL ke entry ' + f(r.slPlus) + ' sekarang (0-risiko). Sisa posisi target TP2 ' + f(r.tp2) + (num(r.tp3) > 0 ? ' → TP3 ' + f(r.tp3) : '') + '.');
+  } else if (stage === 2) {
+    title = '🎯 TP2 tercapai (1:2): ' + symbol;
+    body = isEn
+      ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP2 ' + f(r.tp2) + '. Move SL to TP1 ' + f(r.slPlus) + ' now — profit is locked. Runner target: TP3 ' + f(r.tp3) + '.')
+      : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP2 ' + f(r.tp2) + '. Geser SL ke TP1 ' + f(r.slPlus) + ' sekarang — profit terkunci. Sisa posisi target TP3 ' + f(r.tp3) + '.');
+  } else {
+    title = '🏁 TP3 tercapai (1:3): ' + symbol;
+    body = isEn
+      ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP3 ' + f(r.tp3) + '. Close the runner: full target reached.')
+      : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP3 ' + f(r.tp3) + '. Tutup sisa posisi: target penuh tercapai.');
+  }
+  try { playAlertChime(); } catch (e) {}
+  try { showAlarmToast(title, body); } catch (e) {}
+  try { sendBrowserPushNotification(title, body); } catch (e) {}
+  if (telegramConfig && telegramConfig.notifySlPlus && (telegramConfig.chatId || state.user)) {
+    var tg = '🎯 <b>[XSTARZG — TP' + stage + ' TERCAPAI]</b>\n\n' +
+      'Aset: <b>' + symbol + '</b> (' + (tf || 'M5') + ')\n' +
+      'Arah: <b>' + (r.dir === 'LONG' ? '🟢 BUY / LONG' : '🔴 SELL / SHORT') + '</b>\n' +
+      'Entry: <b>' + f(r.entry) + '</b>\n' +
+      'TP' + stage + ': <b>' + f(stage === 1 ? r.tp1 : stage === 2 ? r.tp2 : r.tp3) + '</b>\n\n' +
+      (stage === 1 ? ('Geser SL ke entry: <b>' + f(r.slPlus) + '</b> (0-risiko). Sisa posisi target TP2 ' + f(r.tp2) + (num(r.tp3) > 0 ? ' lalu TP3 ' + f(r.tp3) : '') + '.')
+        : stage === 2 ? ('Geser SL ke TP1: <b>' + f(r.slPlus) + '</b> (profit terkunci). Sisa posisi target TP3 ' + f(r.tp3) + '.')
+        : 'Target penuh tercapai. Tutup sisa posisi.') +
+      '\n\n⚠️ <i>Buka broker/exchange Anda dan ubah Stop Loss sekarang.</i>';
+    try { sendTelegramAlert(tg); } catch (e) {}
+  }
+}
+function startSignalRunner(lock, symbol, tf) {
+  try {
+    if (!lock || !(num(lock.tp2) > 0) || !lock.filled) return;
+    var list = runnerList().filter(function (x) { return !(x && x.symbol === symbol && x.tf === tf); });
+    var r = {
+      symbol: symbol, tf: tf, dir: lock.direction,
+      entry: num(lock.entry), sl: num(lock.sl), tp1: num(lock.tp1),
+      tp2: num(lock.tp2), tp3: num(lock.tp3),
+      slPlus: num(lock.entry), stage: 1, at: Date.now(),
+      source: lock.source || state.feedSource
+    };
+    list.push(r);
+    saveRunnerList(list);
+    notifyRunnerStage(1, symbol, tf, r);
+  } catch (e) {}
+}
+function trackSignalRunners(price, symbol, high, low) {
+  price = num(price);
+  if (!price || price <= 0) return;
+  if (typeof feedIsEstimate === 'function' && feedIsEstimate(state.feedSource)) return;
+  var list = runnerList();
+  if (!list.length) return;
+  var hi = num(high, price);
+  var lo = num(low, price);
+  var changed = false;
+  var keep = [];
+  list.forEach(function (r) {
+    if (!r || !r.symbol) { changed = true; return; }
+    if (Date.now() - (r.at || 0) > 24 * 3600 * 1000) { changed = true; return; }
+    if (symbol && r.symbol !== symbol) { keep.push(r); return; }
+    var isLong = r.dir === 'LONG';
+    var t2 = num(r.tp2);
+    var t3 = num(r.tp3);
+    var stopLv = num(r.slPlus);
+    var tp3Hit = t3 > 0 && (isLong ? Math.max(price, hi) >= t3 : Math.min(price, lo) <= t3);
+    var tp2Hit = t2 > 0 && (isLong ? Math.max(price, hi) >= t2 : Math.min(price, lo) <= t2);
+    var stopped = stopLv > 0 && (isLong ? Math.min(price, lo) <= stopLv : Math.max(price, hi) >= stopLv);
+    if (tp3Hit && r.stage < 3) {
+      r.stage = 3;
+      notifyRunnerStage(3, r.symbol, r.tf, r);
+      changed = true;
+      return;
+    }
+    if (tp2Hit && r.stage < 2) {
+      r.stage = 2;
+      r.slPlus = num(r.tp1) || stopLv;
+      notifyRunnerStage(2, r.symbol, r.tf, r);
+      changed = true;
+    }
+    if (stopped && r.stage >= 2) { changed = true; return; }
+    keep.push(r);
+  });
+  if (changed) saveRunnerList(keep);
 }
 
 /* ==================== INTEGRASI NOTIFIKASI BOT TELEGRAM (0 KUOTA CF) ====================
