@@ -467,8 +467,8 @@ chk('proteksi kontaminasi silang harga antar-pair (anti-terjebak harga pair sebe
   eng.includes('const aSym = String(a.symbol || \'\').toUpperCase();') &&
   eng.includes('if (aSym && lSym && aSym !== lSym) return a;'));
 
-chk('logam spot XPT/XPD/XCU/HG tidak diperlakukan sebagai forex (chart kosong XPT/USD)',
-  app.includes('var isMetalPair = /^(XAU|XAG|XPT|XPD|XCU|HG)[\\/]/.test(s)') &&
+chk('logam spot XPT/XPD/XCU/HG dan logam industri NI/SN/AL/LI tidak diperlakukan sebagai forex (chart kosong XPT/USD, NI/USD)',
+  app.includes('var isMetalPair = /^(XAU|XAG|XPT|XPD|XCU|HG|NI|SN|AL|LI)[\\/]/.test(s)') &&
   app.includes('!isMetalPair && !isJpyPair'));
 
 chk('Cloud Sentinel hanya memantau posisi manual aktif dan tidak melakukan discovery',
