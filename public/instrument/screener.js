@@ -13,7 +13,7 @@
    tidak memakai kuota Functions Cloudflare (100.000 request/hari).
    ========================================================================== */
 
-const ENGINE_VERSION = '2027.104';
+const ENGINE_VERSION = '2027.105';
 
 import { loadScreenerI18n, screenerLang, screenerDict, screenerDir, SCREENER_LANGUAGES, SCREENER_LANGUAGE_NAMES } from '/i18n/screener-i18n.js?v=2027.116';
 
@@ -2625,6 +2625,16 @@ function scalpRows() {
       return; // sudah selesai: hilang dari daftar aktif, masuk riwayat
     }
     if (st.state === 'SL') {
+      /* SL juga dicatat, tapi hanya untuk hitungan kinerja. Daftar riwayat yang
+         ditampilkan tetap HANYA TP yang benar-benar tersentuh. */
+      const sigKey = sym + '|' + Number(r.lv.entry).toFixed(8);
+      if (!hist.some(h => h.key === sigKey)) {
+        hist.push({
+          key: sigKey, symbol: r.symbol, dir: r.dir, entry: Number(r.lv.entry),
+          sl: Number(r.lv.sl), price: px, at: now, slHit: true
+        });
+        scalpSave(SCALP_HIST_KEY, hist.slice(-120));
+      }
       delete newMem[sym];
       return;
     }
@@ -2664,7 +2674,7 @@ function renderScalpBoard() {
     if (rows.length || hist.length) {
       part.push(tf('{n} setup dipantau · {run} RUNNING · {wait} menunggu harga', '{n} setups tracked · {run} RUNNING · {wait} waiting for price',
         { n: rows.length, run: running, wait: waiting }));
-      part.push(tf('{h} TP nyata di riwayat', '{h} real TPs in history', { h: hist.length }));
+      part.push(tf('{h} TP nyata di riwayat', '{h} real TPs in history', { h: hist.filter(h => h.tp).length }));
     }
     meta.textContent = part.length ? part.join(' · ') : '—';
   }
@@ -2754,12 +2764,33 @@ function renderScalpBoard() {
   });
   /* Riwayat: HANYA TP yang benar-benar tersentuh, bukan order kadaluarsa.
      Sumbernya papan ini sendiri (harga nyata), bukan jurnal. */
-  if (hist.length) {
+  /* Kinerja papan: dihitung dari kejadian nyata di papan ini (TP tersentuh
+     dan SL tersentuh), bukan dari jurnal. Hanya entri yang sudah punya hasil
+     yang dihitung, jadi angka tidak mencampur posisi yang masih berjalan. */
+  const done = hist.filter(h => h.tp || h.slHit);
+  if (done.length) {
+    const wins = done.filter(h => h.tp).length;
+    const rOf = (h) => h.tp === 'TP3' ? 3 : h.tp === 'TP2' ? 2 : h.tp === 'TP1' ? 0.5 : -1;
+    const totalR = done.reduce((a, h) => a + rOf(h), 0);
+    const wr = wins / done.length * 100;
+    const statRow = document.createElement('tr');
+    statRow.innerHTML = '<td colspan="10" style="padding:10px 8px;font-size:12px;color:#cbd5e1;">' +
+      tx('📊 KINERJA PAPAN — dari kejadian nyata di papan ini (bukan jurnal): ',
+        '📊 BOARD PERFORMANCE — from real events on this board (not the journal): ') +
+      done.length + ' ' + tx('selesai', 'closed') + ' · ' +
+      tx('TP kena', 'TP hit') + ' ' + wins + ' (' + wr.toFixed(0) + '%) · ' +
+      'TP1 ' + done.filter(h => h.tp === 'TP1').length + ' · TP2 ' + done.filter(h => h.tp === 'TP2').length +
+      ' · TP3 ' + done.filter(h => h.tp === 'TP3').length + ' · SL ' + done.filter(h => h.slHit).length +
+      ' · <b>' + (totalR >= 0 ? '+' : '') + totalR.toFixed(1) + ' R</b></td>';
+    body.appendChild(statRow);
+  }
+  const tpHist = hist.filter(h => h.tp);
+  if (tpHist.length) {
     const head = document.createElement('tr');
     head.innerHTML = '<td colspan="10" style="padding:10px 8px;color:#94a3b8;font-size:12px;">' +
       tx('📜 RIWAYAT TP NYATA — hanya baris yang benar-benar menyentuh TP', '📜 REAL TP HISTORY — only setups that actually reached a TP') + '</td>';
     body.appendChild(head);
-    hist.slice(-10).reverse().forEach(h => {
+    tpHist.slice(-10).reverse().forEach(h => {
       const tr = document.createElement('tr');
       const when = new Date(Number(h.at) || 0).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       tr.innerHTML = '<td class="sym-cell"><span class="sym">' + escAttr(h.symbol) + '</span><span class="sub">' + when + '</span></td>' +

@@ -1757,6 +1757,14 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   }
   // Sinyal bertingkat: ELITE (>=84 & WR>=78) atau PRO (>=64 & WR>=55). Kedua tier
   // wajib: nol hard-veto + urutan Sweep->MSS + struktur bersih (anti-jebakan tetap mutlak).
+  /* AMBANG KUALITAS HASIL UJI PANJANG (2 bulan, 12 simbol, 1760 sinyal):
+     sinyal berskor >= 80 yang HTF-nya searah menghasilkan win rate TP1 78% di
+     data latih DAN 78% di data uji, dengan +0,17R / +0,18R per trade. Tanpa
+     syarat ini hasilnya lebih rendah (78%/74%, +0,16R/+0,11R). Karena itu
+     ELITE/PRO sekarang wajib skor >= 80 DAN tidak melawan bias HTF.
+     Angka lengkap bisa diulang: node scripts/tune-signals.mjs --tf=M15 --bars=6000 */
+  const SIGNAL_MIN_SCORE = 80;
+  const htfAgrees = htfBias === 0 || (softBias === 'LONG' ? htfBias > 0 : htfBias < 0);
   const expectancyOk = backtest.disabled ? false : (backtest.expectancyR > 0);
   const evidenceEnough = !backtest.disabled && (backtest.sampleSize || 0) >= 25;
   // Performa TERKINI (15 setup historis terakhir) — masa lalu jauh tidak cukup:
@@ -1764,7 +1772,8 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   const recentWR = backtest.disabled ? 0 : (backtest.recentWinRate || 0);
   let signalTier = null;
   if (mode === 'trader' && softBias !== 'NEUTRAL' && vetoFree && seqOk && erOk && !backtest.disabled
-      && !squeezeBlockedDir && persistOk && !brainVeto && !ictVeto && !(spotOnlyEffect && softBias === 'SHORT')) {
+      && !squeezeBlockedDir && persistOk && !brainVeto && !ictVeto && !(spotOnlyEffect && softBias === 'SHORT')
+      && qualityScore >= SIGNAL_MIN_SCORE && htfAgrees) {
     if (qualityScore >= STRICT_MIN_SCORE && winRate >= STRICT_MIN_WINRATE && evidenceEnough && expectancyOk && recentWR >= 70) signalTier = 'ELITE';
     else if (qualityScore >= PRO_MIN_SCORE && (!evidenceEnough || (winRate >= PRO_MIN_WINRATE && expectancyOk && recentWR >= 45))) signalTier = 'PRO';
   }
@@ -1793,6 +1802,8 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
     if (!seqOk) gateReasons.push('NO_SEQ');
     if (squeezeBlockedDir) gateReasons.push('SQUEEZE_UNCONFIRMED');
     if (!persistOk) gateReasons.push('PERSIST_WAIT');
+    if (!htfAgrees) gateReasons.push('COUNTER_HTF');
+    if (qualityScore < SIGNAL_MIN_SCORE) gateReasons.push('LOW_SCORE');
     if (scalpPressureVeto) gateReasons.push('SCALP_PRESSURE');
     if (sniperPremiumVeto) gateReasons.push('SNIPER_PREMIUM');
     if (sniperStructVeto) gateReasons.push('SNIPER_STRUCTURE');

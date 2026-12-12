@@ -29,14 +29,27 @@ const INTERVAL = { M5: '5m', M15: '15m', M30: '30m', H1: '1h', H4: '4h' };
 const SYMBOLS = String(pick('symbols', 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,LINKUSDT,SUIUSDT,AVAXUSDT,ADAUSDT,BNBUSDT,LTCUSDT,DOTUSDT'))
   .split(',').map(s => s.trim()).filter(Boolean);
 
+/* Ambil histori PANJANG: Binance membatasi 1000 candle per permintaan, jadi
+   permintaan diulang mundur dengan endTime. Tanpa ini, uji hanya mencakup
+   beberapa hari dan hasilnya tidak bisa dipercaya. */
 async function klines(sym) {
-  const r = await fetch(`${HOST}/api/v3/klines?symbol=${sym}&interval=${INTERVAL[TF]}&limit=${BARS}`, { headers: { 'User-Agent': 'XStarZG-Tune/1.0' } });
-  if (!r.ok) throw new Error(`${sym} HTTP ${r.status}`);
-  const rows = await r.json();
-  const now = Math.floor(Date.now() / 1000);
   const sec = { '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400 }[INTERVAL[TF]];
-  return rows.map(d => ({ time: Math.floor(+d[0] / 1000), open: +d[1], high: +d[2], low: +d[3], close: +d[4], volume: +d[5] }))
-    .filter(c => c.time + sec <= now);
+  const now = Math.floor(Date.now() / 1000);
+  const out = [];
+  let endTime = Date.now();
+  while (out.length < BARS) {
+    const limit = Math.min(1000, BARS - out.length);
+    const url = `${HOST}/api/v3/klines?symbol=${sym}&interval=${INTERVAL[TF]}&limit=${limit}&endTime=${endTime}`;
+    const r = await fetch(url, { headers: { 'User-Agent': 'XStarZG-Tune/1.0' } });
+    if (!r.ok) throw new Error(`${sym} HTTP ${r.status}`);
+    const rows = await r.json();
+    if (!Array.isArray(rows) || !rows.length) break;
+    const mapped = rows.map(d => ({ time: Math.floor(+d[0] / 1000), open: +d[1], high: +d[2], low: +d[3], close: +d[4], volume: +d[5] }));
+    out.unshift(...mapped);
+    endTime = Number(rows[0][0]) - 1;
+    if (rows.length < limit) break;
+  }
+  return out.filter(c => c.time + sec <= now).sort((a, b) => a.time - b.time);
 }
 
 /* Simulasi eksekusi. tp1Mult = jarak TP1 dalam R (1 R = entry ke SL). */

@@ -2,8 +2,8 @@
 // Dipisah dari app.js agar Content-Security-Policy ketat bisa aktif tanpa 'unsafe-eval'
 // (sebelumnya app.js memakai trik `new Function('return import(p)')` yang diblokir CSP).
 Promise.all([
-  import('/js/shared/quant-core.js?v=2027.104'),
-  import('/js/shared/signal-engine.js?v=2027.119'),
+  import('/js/shared/quant-core.js?v=2027.120'),
+  import('/js/shared/signal-engine.js?v=2027.120'),
   import('/js/shared/group-analysis.js?v=2027.104')
 ]).then(function (mods) {
   window.__XS_QC = mods[0] || null;

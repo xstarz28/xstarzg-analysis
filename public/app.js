@@ -3788,6 +3788,10 @@ function renderPanels(a) {
   else if (a.signalEligible) lockBadge = fillTpl(a.signalTier === 'ELITE' ? T('ui.eEliteSetup', '✅ ELITE SETUP {tf}') : T('ui.eProSetup', '✅ PRO SETUP {tf}'), { tf: (a.timeframe || state.tf) });
   else lockBadge = fillTpl(T('ui.eNoTradeTf', '🚫 NO-TRADE ZONE {tf}'), { tf: (a.timeframe || state.tf) });
   setTxt('valSetupLockBadge', lockBadge);
+  /* Ambang terbit sinyal sekarang 80 + bias HTF searah (SIGNAL_MIN_SCORE di
+     signal-engine.js, hasil uji 2 bulan M15 dan 8 bulan H1). Angka di panel
+     tetap skor lock supaya tidak berubah-ubah; skor candle aktif ditulis di
+     sebelahnya. */
   /* Skor lock tidak boleh tertimpa skor candle sekarang. Dulu angka besar di
      panel berganti 87 -> 53 -> 86 setelah refresh, padahal tidak ada sinyal
      baru: yang berubah hanya candle aktif. Sekarang skor lock ditampilkan

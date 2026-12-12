@@ -698,9 +698,12 @@ test('INTEGRASI AKTUAL PEMBUATAN SIGNAL LOCK MANUAL KE JURNAL LOKAL & CLOUD', as
     const h1Analysis = rt.computeQuantEngine(h1Candles, 'SOL/USDT', 'H1', true, 'create', 'BINANCE');
     await rt.flushCloud();
 
-    assert.equal(h1Analysis.direction, 'LONG');
-    assert.equal(h1Analysis.confluenceScore, 78);
-    assert.equal(rt.getSignalLock('SOL/USDT', 'H1'), null, 'Skor 78 (< 80) tidak boleh otomatis menerbitkan Signal Lock baru di computeQuantEngine');
+    /* Ambang kualitas sekarang 80 (lihat SIGNAL_MIN_SCORE di signal-engine):
+       skor 78 tidak boleh lagi menjadi sinyal LONG, jadi arahnya NETRAL. */
+    assert.equal(h1Analysis.direction, 'NEUTRAL');
+    assert.equal(h1Analysis.signalEligible, false);
+    assert.ok(h1Analysis.confluenceScore <= 79);
+    assert.equal(rt.getSignalLock('SOL/USDT', 'H1'), null, 'Skor di bawah 80 tidak boleh otomatis menerbitkan Signal Lock baru di computeQuantEngine');
     assert.equal(rt.cloudCalls.length, 0);
 
     // Investor Spot LONG valid (skor >= 78, ALIGNED_BULLISH, manualSelection: true) tetap diterima kontrak admission & backend
