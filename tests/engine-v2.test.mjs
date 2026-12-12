@@ -94,7 +94,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('LONG SL struktural, atau dipotong plafon 3 ATR', rawSlOk || cappedOk);
   chk('LONG SL di bawah entry', L.sl < L.entry);
   chk('LONG TP2 tepat 2R (1:2)', Math.abs((L.tp2 - L.entry) / (L.entry - L.sl) - 2) < 1e-9);
-  chk('LONG TP1 tepat 1R (1:1)', Math.abs((L.tp1 - L.entry) / (L.entry - L.sl) - 1) < 1e-9);
+  chk('LONG TP1 tepat 0,5R (1:0,5)', Math.abs((L.tp1 - L.entry) / (L.entry - L.sl) - 0.5) < 1e-9);
   chk('LONG TP naik berurutan', L.tp1 < L.tp2 && L.tp2 < L.tp3 && L.entry < L.tp1);
   const S = SE.buildInstitutionalLevels('SHORT', {
     ...ctx, price: 100, bearOb: { top: 104.6, bottom: 103.8, index: 12 }, bearFvg: { top: 101.6, bottom: 100.8, mid: 101.2 }, bullOb: null, bullFvg: null
@@ -103,7 +103,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   // SHORT SL (SNIPER) = max(wick swing, OB top) + 0.60*ATR -> max(104, 104.6) + 1.2 = 105.8
   chk('SHORT SL di atas wick struktur + buffer SNIPER', Math.abs(S.sl - (104.6 + 1.2)) < 1e-6);
   chk('SHORT TP2 tepat 2R (1:2)', Math.abs((S.entry - S.tp2) / (S.sl - S.entry) - 2) < 1e-9);
-  chk('SHORT TP1 tepat 1R (1:1)', Math.abs((S.entry - S.tp1) / (S.sl - S.entry) - 1) < 1e-9);
+  chk('SHORT TP1 tepat 0,5R (1:0,5)', Math.abs((S.entry - S.tp1) / (S.sl - S.entry) - 0.5) < 1e-9);
   chk('SHORT TP turun berurutan', S.tp1 > S.tp2 && S.tp2 > S.tp3 && S.entry > S.tp1);
 }
 
@@ -123,7 +123,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('SOL/USDT SHORT: entry & SL sesuai feed (71,12 / 71,28)', Math.abs(S.entry - 71.12) < 0.01 && Math.abs(S.sl - 71.28) < 0.01);
   chk('SOL/USDT SHORT: TP2 tidak lagi menempel TP1 (jarak >= 0,5R)', S.tp1 - S.tp2 >= 0.5 * rS - 1e-9);
   chk('SOL/USDT SHORT: TP3 minimal 0,8R di bawah TP2', S.tp2 - S.tp3 >= 0.8 * rS - 1e-9);
-  chk('SOL/USDT SHORT: TP1 tepat 1R (1:1), label cocok dengan angka', Math.abs((S.entry - S.tp1) / rS - 1) < 1e-9);
+  chk('SOL/USDT SHORT: TP1 tepat 0,5R, label cocok dengan angka', Math.abs((S.entry - S.tp1) / rS - 0.5) < 1e-9);
   chk('SOL/USDT SHORT: TP3 tepat 3R (1:3)', Math.abs((S.entry - S.tp3) / rS - 3) < 1e-9);
 
   /* Cermin LONG dengan struktur rapat di atas entry. */
@@ -155,10 +155,10 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   };
   const SL = SE.buildInstitutionalLevels('LONG', ctxS);
   chk('SCALP SL buffer lebih tipis (0.30*ATR)', Math.abs(SL.sl - (94 - 0.6)) < 1e-6);
-  chk('SCALP TP1 tepat 1R (1:1)', Math.abs((SL.tp1 - SL.entry) / (SL.entry - SL.sl) - 1) < 1e-9);
+  chk('SCALP TP1 tepat 0,5R', Math.abs((SL.tp1 - SL.entry) / (SL.entry - SL.sl) - 0.5) < 1e-9);
   chk('SCALP TP2 tepat 2R (1:2)', Math.abs((SL.tp2 - SL.entry) / (SL.entry - SL.sl) - 2) < 1e-9);
   chk('SCALP TP naik berurutan', SL.tp1 < SL.tp2 && SL.tp2 < SL.tp3 && SL.entry < SL.tp1);
-  chk('SCALP rrRatio mengacu ke TP1 (1:1)', Math.abs(SL.rrRatio - 1) < 1e-9);
+  chk('SCALP rrRatio mengacu ke TP1 (1:0,5)', Math.abs(SL.rrRatio - 0.5) < 1e-9);
 }
 
 /* ---------- 5. Persistent Signal Lock lifecycle (aturan #3.2) ---------- */
@@ -612,8 +612,8 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   };
   const seiLvs = SE.buildInstitutionalLevels('LONG', ctxSeiLong);
   const rLong = seiLvs.entry - seiLvs.sl;
-  chk('SEI/USDT SCALP LONG: TP1 tepat 1R (1:1)', Math.abs((seiLvs.tp1 - seiLvs.entry) / rLong - 1) < 1e-9);
-  chk('SEI/USDT SCALP LONG: rrRatio 1.00', Math.abs(seiLvs.rrRatio - 1) < 1e-9);
+  chk('SEI/USDT SCALP LONG: TP1 tepat 0,5R', Math.abs((seiLvs.tp1 - seiLvs.entry) / rLong - 0.5) < 1e-9);
+  chk('SEI/USDT SCALP LONG: rrRatio 0.50', Math.abs(seiLvs.rrRatio - 0.5) < 1e-9);
   chk('SEI/USDT SCALP LONG: TP2 tepat 2R (1:2)', Math.abs((seiLvs.tp2 - seiLvs.entry) / rLong - 2) < 1e-9);
   chk('SEI/USDT SCALP LONG: urutan harga entry < tp1 < tp2 < tp3', seiLvs.entry < seiLvs.tp1 && seiLvs.tp1 < seiLvs.tp2 && seiLvs.tp2 < seiLvs.tp3);
 
@@ -626,8 +626,8 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   };
   const seiShortLvs = SE.buildInstitutionalLevels('SHORT', ctxSeiShort);
   const rShort = seiShortLvs.sl - seiShortLvs.entry;
-  chk('SEI/USDT SCALP SHORT: TP1 tepat 1R (1:1)', Math.abs((seiShortLvs.entry - seiShortLvs.tp1) / rShort - 1) < 1e-9);
-  chk('SEI/USDT SCALP SHORT: rrRatio 1.00', Math.abs(seiShortLvs.rrRatio - 1) < 1e-9);
+  chk('SEI/USDT SCALP SHORT: TP1 tepat 0,5R', Math.abs((seiShortLvs.entry - seiShortLvs.tp1) / rShort - 0.5) < 1e-9);
+  chk('SEI/USDT SCALP SHORT: rrRatio 0.50', Math.abs(seiShortLvs.rrRatio - 0.5) < 1e-9);
   chk('SEI/USDT SCALP SHORT: TP2 tepat 2R (1:2)', Math.abs((seiShortLvs.entry - seiShortLvs.tp2) / rShort - 2) < 1e-9);
   chk('SEI/USDT SCALP SHORT: urutan harga entry > tp1 > tp2 > tp3 > 0', seiShortLvs.entry > seiShortLvs.tp1 && seiShortLvs.tp1 > seiShortLvs.tp2 && seiShortLvs.tp2 > seiShortLvs.tp3 && seiShortLvs.tp3 > 0);
 
@@ -642,17 +642,17 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const lock = SE.createSignalLock(scalpAnalysis, 'SEI/USDT', 'trader', 'futures');
   chk('Scalp lock berhasil dibuat dengan brain SCALP', !!lock && lock.brain === 'SCALP');
 
-  // Candle 1 jemput entry & naik ke 0.5R: posisi masih berjalan, proteksi 0-Risk menyala
-  const halfTargetPrice = lock.entry + 0.5 * rLong;
+  // Candle 1 jemput entry & naik ke 0,25R (separuh jalan ke TP1 0,5R): posisi masih berjalan, proteksi 0-Risk menyala
+  const halfTargetPrice = lock.entry + 0.25 * rLong;
   const barHalf = { time: 1100, open: lock.entry, high: halfTargetPrice, low: lock.entry - 0.1 * rLong, close: halfTargetPrice, volume: 100 };
   const vHalf = SE.validateSignalLock(lock, [barHalf], null);
-  chk('Scalp pada 0,5R tetap ACTIVE (belum TP1)', vHalf.status === 'ACTIVE');
-  chk('Scalp pada 0,5R mengaktifkan proteksi 0-Risk (bePlusActive)', vHalf.bePlusActive === true);
+  chk('Scalp pada 0,25R tetap ACTIVE (belum TP1)', vHalf.status === 'ACTIVE');
+  chk('Scalp pada 0,25R mengaktifkan proteksi 0-Risk (bePlusActive)', vHalf.bePlusActive === true);
 
-  // Candle 2 lanjut naik ke TP1 (1.0R / 1:1): sah TP_HIT
+  // Candle 2 lanjut naik ke TP1 (0,5R): sah TP_HIT
   const barFull = { time: 1200, open: halfTargetPrice, high: lock.tp1, low: halfTargetPrice - 0.1 * rLong, close: lock.tp1, volume: 100 };
   const vFull = SE.validateSignalLock(lock, [barHalf, barFull], null);
-  chk('Scalp mencapai TP1 (1:1 R:R) sah TP_HIT', vFull.status === 'TP_HIT');
+  chk('Scalp mencapai TP1 (0,5R) sah TP_HIT', vFull.status === 'TP_HIT');
   chk('Scalp TP_HIT membawa exitPrice yang presisi sama dengan lock.tp1', vFull.exitPrice === lock.tp1);
 }
 

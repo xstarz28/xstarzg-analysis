@@ -423,8 +423,8 @@ function drawChartOverlays(analysis) {
     } else {
       addLine(analysis.levels.entry, '#38bdf8', 'ENTRY', 0);
       addLine(analysis.levels.sl, '#e0675f', 'STOP', 2);
-      addLine(analysis.levels.tp1, '#4db6a3', 'TP1 (1.5R)', 2);
-      addLine(analysis.levels.tp2, '#34d399', 'TP2 (2.5R)', 2);
+      addLine(analysis.levels.tp1, '#4db6a3', 'TP1 (0.5R)', 2);
+      addLine(analysis.levels.tp2, '#34d399', 'TP2 (2R)', 2);
     }
   }
 }

@@ -2833,7 +2833,7 @@ function drawChartLevels(analysis) {
   var staleRef = !!analysis.levelsStaleAt;
   var lblEntry = staleRef ? 'ENTRY (REF)' : 'ENTRY';
   var lblSl = staleRef ? 'STOP LOSS (REF)' : 'STOP LOSS';
-  var lblTp1 = staleRef ? 'TP1 (REF)' : 'TP1';
+  var lblTp1 = staleRef ? 'TP1 (REF)' : 'TP1 (0,5R)';
   var lblTp2 = staleRef ? 'TP2 (REF)' : 'TP2';
   var lblTp3 = staleRef ? 'TP3 (REF)' : 'TP3';
   var curP = (state.candles && state.candles.length) ? state.candles[state.candles.length - 1].close : (analysis.lastPrice || 0);
@@ -3617,7 +3617,7 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
    sudah dihitung untuk simbol + TF yang sama. Tidak ada fetch baru, tidak ada
    cron baru, dan tidak ada polling tambahan — jadi kuota Cloudflare tidak
    bertambah sedikit pun dibanding trader mode biasa. Otak SCALP (M1–M15) dan
-   level TP1 1:1 / TP2 1:2 / TP3 1:3 sudah dihitung oleh engine, di sini hanya
+   level TP1 0,5R / TP2 1:2 / TP3 1:3 sudah dihitung oleh engine, di sini hanya
    dirapikan supaya trader scalping tahu kapan keluar dan kapan aman. */
 var SCALP_MODE_KEY = 'xstarzg_scalp_mode_v1';
 var SCALP_TFS = ['M1', 'M5', 'M15'];
@@ -3684,7 +3684,7 @@ function renderScalpPlan(a, L, isEst) {
   setTxt('scalpHoldChip', '⏱ ≤ ' + scalpMaxHoldMinutes(tf) + 'm');
   grid.appendChild(scalpCell('Entry', fmt(entry), '#7dd3fc'));
   grid.appendChild(scalpCell('SL', fmt(sl), '#fda4af'));
-  grid.appendChild(scalpCell('TP1 · 1:1', fmt(L.tp1), '#6ee7b7'));
+  grid.appendChild(scalpCell('TP1 · 0,5R', fmt(L.tp1), '#6ee7b7'));
   grid.appendChild(scalpCell('TP2 · 1:2', fmt(L.tp2), '#6ee7b7'));
   grid.appendChild(scalpCell('TP3 · 1:3', fmt(L.tp3), '#34d399'));
   grid.appendChild(scalpCell('SL+ · 30%', fmt(slPlus), '#fcd34d'));
@@ -5605,7 +5605,7 @@ function renderSignalJournal() {
         ? ' • <b style="color:#6ee7b7;">SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (0-Risk)</b>'
         : '';
       var targetLabel = isScalp
-        ? (' • <b style="color:#38bdf8;">Target 1:1 R:R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2 1:2: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
+        ? (' • <b style="color:#38bdf8;">Target 0,5R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2 1:2: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
         : (r.tp2 ? (' • <b style="color:#38bdf8;">Target 1:2 R:R (TP2) ' + formatPrice(num(r.tp2), r.sym) + '</b> <span style="color:#64748b;">(TP1: ' + formatPrice(num(r.tp1), r.sym) + ')</span>') : (' • TP1 ' + formatPrice(num(r.tp1), r.sym)));
 
       var advisorNotice = '';

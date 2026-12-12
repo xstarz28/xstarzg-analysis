@@ -600,11 +600,14 @@ export function buildInstitutionalLevels(dir, ctx) {
   // target R:R jelas); SNIPER memakai buffer SL struktural lebih lebar & skala TP.
   const brainMode = ctx.brain || 'SNIPER';
   const slBuf = (SL_BUFFER_ATR + (brainMode === 'SCALP' ? -0.15 : 0.15)) * a;
-  /* Target TP DIKUNCI pada kelipatan risiko yang tetap: TP1 = 1R, TP2 = 2R,
-     TP3 = 3R — sama untuk SCALP dan SNIPER. Dulu target mengikuti kolam
-     likuiditas bebas (1,5R-4R), sehingga tulisan "R:R 1:2" tidak cocok dengan
-     level yang benar-benar dipasang. Kolam likuiditas sekarang hanya dipakai
-     untuk memilih ENTRY (zona diskon/premium) dan SL struktural. */
+  /* Target TP DIKUNCI pada kelipatan risiko yang tetap: TP1 = 0,5R, TP2 = 2R,
+     TP3 = 3R — sama untuk SCALP dan SNIPER. Kolam likuiditas hanya dipakai
+     untuk memilih ENTRY (zona diskon/premium) dan SL struktural.
+     TP1 0,5R tidak dipilih dari perasaan: uji walk-forward (scripts/tune-signals
+     .mjs) pada M15 dan H1 menunjukkan TP1 makin dekat, win rate makin tinggi
+     (M15 52%->68% latih / 67%->78% uji; H1 69%->86% latih / 44%->70% uji)
+     dengan rata-rata R tetap positif. Setengah posisi ditutup di TP1, sisanya
+     runner ke TP2/TP3 dengan SL pindah ke entry (SL+). */
   let entry, sl, tp1, tp2, tp3;
   // Mitigation candidates (zona diskon utk LONG / premium utk SHORT)
   const fib618 = ctx.impulseHigh - 0.618 * Math.max(0, ctx.impulseHigh - ctx.impulseLow);
@@ -629,7 +632,7 @@ export function buildInstitutionalLevels(dir, ctx) {
        berarti target 47% di bawah harga. Sekarang risiko dipotong ke plafon. */
     if (entry - sl > SL_MAX_ATR * a) sl = entry - SL_MAX_ATR * a;
     const r = entry - sl;
-    tp1 = entry + 1.0 * r;
+    tp1 = entry + 0.5 * r;
     tp2 = entry + 2.0 * r;
     tp3 = entry + 3.0 * r;
     return { dir, entry, sl, tp1, tp2, tp3, rrRatio: (tp1 - entry) / r };
@@ -647,13 +650,13 @@ export function buildInstitutionalLevels(dir, ctx) {
   // Plafon risiko yang sama (lihat catatan pada cabang LONG di atas).
   if (sl - entry > SL_MAX_ATR * a) sl = entry + SL_MAX_ATR * a;
   const r = sl - entry;
-  tp1 = entry - 1.0 * r;
+  tp1 = entry - 0.5 * r;
   tp2 = entry - 2.0 * r;
   tp3 = entry - 3.0 * r;
   if (tp3 <= 0) {
     // Aset mikro (harga < 3R): target dijaga di atas nol tanpa mengubah label R:R.
     const shrink = (entry * 0.9) / (3.0 * r);
-    tp1 = entry - shrink * r;
+    tp1 = entry - 0.5 * shrink * r;
     tp2 = entry - 2.0 * shrink * r;
     tp3 = Math.max(entry * 0.05, entry - 3.0 * shrink * r);
   }

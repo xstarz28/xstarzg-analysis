@@ -41,6 +41,6 @@ test('TP tetap kelipatan R setelah SL dipotong', () => {
     bullFvg: null, bearFvg: null
   });
   const r = S.sl - S.entry;
-  assert.ok(Math.abs((S.entry - S.tp1) / r - 1) < 1e-9, 'TP1 harus 1R');
+  assert.ok(Math.abs((S.entry - S.tp1) / r - 0.5) < 1e-9, 'TP1 harus 0,5R');
   assert.ok(Math.abs((S.entry - S.tp2) / r - 2) < 1e-9, 'TP2 harus 2R');
 });

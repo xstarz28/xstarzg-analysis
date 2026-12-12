@@ -174,9 +174,12 @@ const SPECIAL_TV_TICKERS = {
   'XPD/USD': ['OANDA:XPDUSD', 'FOREXCOM:XPDUSD'],
   'XCU/USD': ['OANDA:XCUUSD', 'COMEX:HG1!'],
   'HG/USD': ['COMEX:HG1!', 'OANDA:XCUUSD'],
-  'NI/USD': ['TVC:NICKEL'],
-  'SN/USD': ['TVC:TIN'],
-  'AL/USD': ['TVC:ALUMINIUM'],
+  // Ticker TVC:NICKEL / TVC:TIN / TVC:ALUMINIUM tidak ada di scanner TradingView,
+  // jadi selama ini NI/SN/AL selalu jatuh ke candle fabrikasi. LME:NI1! dan
+  // LME:SN1! NYATA dan aktif (harga nikel/timah LME dalam USD/ton).
+  'NI/USD': ['LME:NI1!'],
+  'SN/USD': ['LME:SN1!'],
+  'AL/USD': ['COMEX:AL1!', 'LME:AL1!'],
   'LI/USD': ['TVC:LITHIUM'],
   'WTI': ['TVC:USOIL', 'OANDA:WTICOUSD', 'NYMEX:CL1!'],
   'WTI/USD': ['TVC:USOIL', 'OANDA:WTICOUSD', 'NYMEX:CL1!'],
@@ -917,6 +920,87 @@ async function fetchCryptoCandlesFast(s, tf) {
     fetchBingxCandles(s, tf).catch(() => null)
   ], 5000);
 }
+/* ============ NIKEL & TIMAH: CANDLE NYATA DARI BURSA SHANGHAI ============
+   LME (London) tidak memberi candle gratis untuk nikel/timah, dan tidak ada ETC
+   yang bisa dipakai untuk timah. Bursa Shanghai (SHFE) punya kontrak nikel NI0
+   dan timah SN0 dengan candle NYATA (harian sejak 2015, intraday 5..60 menit).
+   Harga CNY/ton dikonversi dengan kurs USD/CNY nyata, lalu diskalakan ke harga
+   LME saat ini — jadi angka di layar tetap harga LME, bukan angka CNY. */
+const SINA_CONTRACT = { 'NI/USD': 'NI0', 'SN/USD': 'SN0' };
+const SINA_TF = {
+  'M1': { t: 5 }, 'M5': { t: 5 }, 'M15': { t: 15 }, 'M30': { t: 30 },
+  'H1': { t: 60 }, 'H4': { t: 60, bucket: 14400 },
+  'D1': { daily: true }, 'W1': { daily: true, bucket: 604800 }, 'MN': { daily: true, bucket: 2592000 }, '1Y': { daily: true, bucket: 604800 }
+};
+function parseSinaPayload(txt) {
+  const start = txt.indexOf('[');
+  const end = txt.lastIndexOf(']');
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(txt.slice(start, end + 1)); } catch (e) { return null; }
+}
+async function fetchSinaFuturesCandles(symbol, tf) {
+  const contract = SINA_CONTRACT[symbol];
+  if (!contract) return null;
+  const cfg = SINA_TF[tf] || { t: 60 };
+  const fn = cfg.daily ? 'getDailyKLine' : 'getFewMinLine';
+  const query = cfg.daily ? `symbol=${contract}` : `symbol=${contract}&type=${cfg.t}`;
+  const url = `https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_X=/InnerFuturesNewService.${fn}?${query}`;
+  const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://finance.sina.com.cn' } }, 4000);
+  if (!res.ok) return null;
+  const rows = parseSinaPayload(await res.text());
+  if (!Array.isArray(rows) || rows.length < 30) return null;
+  let candles = [];
+  for (const r of rows) {
+    const o = Number(r.o), h = Number(r.h), l = Number(r.l), c = Number(r.c);
+    if (![o, h, l, c].every(v => Number.isFinite(v) && v > 0)) continue;
+    let time;
+    if (cfg.daily) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(r.d));
+      if (!m) continue;
+      time = Date.UTC(+m[1], +m[2] - 1, +m[3]) / 1000;
+    } else {
+      const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(r.d));
+      if (!m) continue;
+      // Jam Shanghai (UTC+8) -> epoch UTC
+      time = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000 - 8 * 3600;
+    }
+    candles.push({ time, open: o, high: Math.max(h, o, c), low: Math.min(l, o, c), close: c, volume: Number(r.v) || 0 });
+  }
+  if (candles.length < 30) return null;
+  candles.sort((a, b) => a.time - b.time);
+  // Buang bar berlabel masa depan (feed SHFE kadang menaruh bar sesi berikutnya).
+  const nowSec = Math.floor(Date.now() / 1000);
+  candles = candles.filter(c => c.time <= nowSec);
+  if (candles.length < 30) return null;
+  if (cfg.bucket) candles = resampleCandles(candles, cfg.bucket);
+  candles = candles.slice(-220);
+  const lastClose = candles[candles.length - 1].close;
+  // Kurs CNY->USD nyata; bila gagal, pakai kurs jangkar wajar (7,1).
+  const fxQuote = await fetchYahooQuote('USD/CNY').catch(() => null);
+  const fx = fxQuote && fxQuote.price > 3 && fxQuote.price < 20 ? fxQuote.price : 7.1;
+  // Harga LME saat ini (USD/ton) sebagai jangkar skala — supaya NI/USD = harga LME.
+  const lmeQuote = await queryTradingViewScanner(SPECIAL_TV_TICKERS[symbol] || [], tf).catch(() => null);
+  const lme = lmeQuote && lmeQuote.price > 0 ? lmeQuote.price : 0;
+  const rawUsd = lastClose / fx;
+  const ratio = lme > 0 && rawUsd > 0 ? lme / rawUsd : 1;
+  const scaled = candles.map(c => ({
+    time: c.time,
+    open: c.open / fx * ratio,
+    high: c.high / fx * ratio,
+    low: c.low / fx * ratio,
+    close: c.close / fx * ratio,
+    volume: c.volume
+  }));
+  const prev = scaled.length > 1 ? scaled[scaled.length - 2].close : scaled[scaled.length - 1].close;
+  const finalClose = lme > 0 ? lme : scaled[scaled.length - 1].close;
+  return {
+    // Data candle NYATA (SHFE) yang dikonversi & dijangkar ke LME — bukan fabrikasi.
+    source: `SHFE:${contract}+USDCNY${lme > 0 ? '+LME' : ''}`,
+    price: finalClose,
+    changePct: prev > 0 ? ((finalClose - prev) / prev) * 100 : 0,
+    candles: scaled
+  };
+}
 async function fetchSynchronizedMarketCandles(symbol, tf) {
   const s = symbol.toUpperCase().trim();
   // BTC/USD (kuotasi USD) = pair bursa BTC/USDT yang sama — tanpa alias ini chart
@@ -936,6 +1020,11 @@ async function fetchSynchronizedMarketCandles(symbol, tf) {
   // (adaptif ke hari kerja/weekend: Yahoo mengikuti jam bursa masing-masing pasar).
   // v2026.60: XAU/USD TIDAK lagi dikecualikan — ticker spot XAUUSD=X memberi candle
   // emas spot NYATA (1m..D1), mengurangi banner ESTIMASI pada instrumen default.
+  // Nikel & timah: candle nyata dari SHFE (Yahoo tidak punya kontraknya).
+  if (SINA_CONTRACT[s]) {
+    const sina = await fetchSinaFuturesCandles(s, tf).catch(() => null);
+    if (sina && sina.candles.length >= 10) return sina;
+  }
   if (s !== 'XAU/IDR') {
     const yc = await fetchYahooCandles(s, tf).catch(() => null);
     if (yc && Array.isArray(yc.candles) && yc.candles.length >= 10) return yc;

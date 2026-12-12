@@ -43,13 +43,13 @@ export function evaluateDoctrine({ analysis = null, journal = null } = {}) {
   const tp2 = num(lv.tp2 || a.tp2);
   const tp3 = num(lv.tp3 || a.tp3);
   const risk = Math.abs(entry - sl);
-  /* Rencana exit XStarZG bertingkat: TP1 = 1:1 (keluar sebagian), TP2 = 1:2
+  /* Rencana exit XStarZG bertingkat: TP1 = 0,5R (keluar sebagian), TP2 = 1:2
      (target utama), TP3 = 1:3 (runner). Dulu pilar risiko mengukur HANYA TP1,
-     padahal engine mengunci TP1 tepat 1R — akibatnya setiap sinyal yang sudah
+     padahal engine mengunci TP1 di bawah 1R — akibatnya setiap sinyal yang sudah
      matang selalu mendapat blocker RISK_REWARD_TOO_LOW dan tidak pernah terbit
      ke jurnal/Telegram. Sekarang R diukur dari target runner (TP2, lalu TP3),
      sehingga standar "minimal 1:2 tersedia" tetap berlaku tanpa membuang sinyal
-     valid yang TP1-nya memang 1:1. */
+     valid yang TP1-nya memang 0,5R. */
   const targetValid = (v) => finitePositive(v) &&
     (dir === 'LONG' ? v > entry : dir === 'SHORT' ? v < entry : false);
   const planTarget = targetValid(tp2) ? tp2 : targetValid(tp3) ? tp3 : tp1;

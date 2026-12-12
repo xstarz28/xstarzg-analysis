@@ -43,7 +43,7 @@ chk('i18n index import locale memakai versi cache yang naik', /locales\/\$\{curr
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
 chk('label TP tidak mencetak R statis (1.5R/2.5R/4.0R)', !/lblTP1[^\n]*1\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP2[^\n]*2\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP3[^\n]*4\.0R/.test(html + R('../public/i18n/locales/en.js')));
 chk('R tiap TP dihitung dari level sebenarnya', app.includes('var riskUnit = Math.abs(num(L.sl) - num(L.entry));') && app.includes("Math.abs(lv - num(L.entry)) / riskUnit"));
-chk('target TP dikunci 1R/2R/3R (1:1, 1:2, 1:3) tanpa target mikro', eng.includes('tp1 = entry + 1.0 * r;') && eng.includes('tp2 = entry + 2.0 * r;') && eng.includes('tp3 = entry + 3.0 * r;') && eng.includes('rrRatio: (tp1 - entry) / r'));
+chk('target TP dikunci 0,5R/2R/3R tanpa target mikro', eng.includes('tp1 = entry + 0.5 * r;') && eng.includes('tp2 = entry + 2.0 * r;') && eng.includes('tp3 = entry + 3.0 * r;') && eng.includes('rrRatio: (tp1 - entry) / r'));
 chk('lock yang sudah tidak lolos gerbang tidak menulis perintah order', app.includes('var liveEligibleBeforeLock = a.signalEligible === true;') && app.includes('a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;') && app.includes('a.lockedSignal && a.signalEligibleLive !== true'));
 chk('screener CEX menyimpan riwayat 24 jam untuk simbol yang keluar daftar', R('../public/instrument/screener.js').includes("hist[sym].assetClass === 'CRYPTO'") && R('../public/instrument/screener.js').includes('KELUAR DAFTAR — BUKAN SINYAL'));
 chk('screener menahan label M5 READY sampai trigger bertahan 2 menit', R('../public/instrument/screener.js').includes('readyConfirmMs: 120000') && R('../public/instrument/screener.js').includes('stableMs >= CFG.readyConfirmMs'));
@@ -151,6 +151,7 @@ chk('gate persistensi 2-candle anti fakeout', eng.includes('persistOk') && eng.i
 chk('candle fabrikasi edge dicap jujur EST_ANCHORED', edgeAnalyze.includes("'EST_ANCHORED:'") && edgeAnalyze.includes('candle di fungsi ini DIFABRIKASI'));
 chk('crypto /USD dialiaskan ke pair /USDT (BTC/USD tidak lagi candle fabrikasi harga 100)', /function cryptoUsdtAlias/.test(edgeAnalyze) && /const cryptoAlias = cryptoUsdtAlias\(s\)/.test(edgeAnalyze) && /const usdAlias = cryptoUsdtAlias\(s\)/.test(edgeAnalyze));
 chk('AL/USD memakai candle aluminium NYATA (ALI=F)', /'AL\/USD': \['ALI=F'\]/.test(edgeAnalyze));
+chk('nikel & timah memakai candle NYATA bursa Shanghai (NI0/SN0) + kurs USD/CNY', /SINA_CONTRACT = \{ 'NI\/USD': 'NI0', 'SN\/USD': 'SN0' \}/.test(edgeAnalyze) && /SHFE:/.test(edgeAnalyze) && /cryptoUsdtAlias/.test(edgeAnalyze));
 chk('siklus hidup sinyal digerbang feed asli (feedIsReal)', app.includes('function feedIsReal(') && app.includes('if (!feedReal) a.feedUnverified = true;') && app.includes('if (feedReal && typeof SE.validateSignalLock'));
 chk('feed estimasi dan feed tidak terverifikasi dilarang masuk jurnal', app.includes('!a.__estFeed && !a.feedUnverified && feedReal'));
 chk('rekonsiliasi outcome palsu -> lock dipulihkan', app.includes('reconcileSignalOutcome(symbol, tfA, closedBars0)') && app.includes('lock: lock ? {'));
@@ -418,7 +419,7 @@ chk('sinkronisasi mutlak chart & keterangan panel via effectiveLevels oc.lock + 
   app.includes('if (oc && oc.lock && RELEASED_STATUS[oc.status])') &&
   app.includes('ui.verdictReleased') &&
   app.includes("formatPrice(tp1, symbol)") &&
-  eng.includes('tp1 = entry + 1.0 * r;') &&
+  eng.includes('tp1 = entry + 0.5 * r;') &&
   eng.includes('rrRatio: (tp1 - entry) / r'));
 
 chk('institutional confluence matrix & sentiment flow terminal widgets',
