@@ -9,7 +9,7 @@
 // Sekarang: aset dicocokkan PERSIS (termasuk ?v=), HTML selalu diambil dari
 // jaringan lebih dulu (cache hanya fallback offline), dan versi cache dinaikkan
 // agar seluruh perangkat lama dibersihkan sekali pada aktivasi berikutnya.
-const CACHE_NAME = 'xstarzg-pwa-v2027.121';
+const CACHE_NAME = 'xstarzg-pwa-v2027.128';
 // JANGAN precache JS/CSS tanpa query versi. Entri seperti '/app.js' dulu tersimpan
 // dan (pada SW lama dengan ignoreSearch) bisa menang atas '/app.js?v=baru',
 // sehingga perangkat terus menjalankan bundle lama setelah deploy.
@@ -80,9 +80,53 @@ self.addEventListener('push', (event) => {
     badge: '/assets/badge-96.png',
     tag: String(data.tag || 'xstarzg-signal'),
     data: { url: data.url || '/' },
-    renotify: true
+    renotify: true,
+    /* Getaran + waktu kirim: tanpa ini sebagian Android menampilkan notifikasi
+       diam-diam (tanpa bunyi/getar) sehingga terasa "tidak masuk". */
+    vibrate: [200, 100, 200],
+    timestamp: Date.now(),
+    silent: false
   };
   event.waitUntil(self.registration.showNotification(title, options));
+});
+
+/* Chrome/Android kadang MEMUTAR endpoint push perangkat sendiri. Kalau alamat
+   baru tidak dilaporkan, alamat lama mati (404/410) dan HP berhenti menerima
+   notifikasi sampai situs dibuka lagi — gejala "notif baru muncul setelah
+   Chrome dibuka". Di sini service worker langsung mendaftarkan alamat baru,
+   tanpa menunggu aplikasi dibuka. */
+function swBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const oldEndpoint = (event.oldSubscription && event.oldSubscription.endpoint) || '';
+      let sub = event.newSubscription || null;
+      if (!sub) {
+        const keyRes = await fetch('/api/push/public-key', { cache: 'no-store' });
+        if (!keyRes.ok) return;
+        const keyData = await keyRes.json();
+        if (!keyData || !keyData.key) return;
+        sub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: swBase64ToUint8Array(String(keyData.key))
+        });
+      }
+      if (!sub || !oldEndpoint) return;
+      await fetch('/api/push/resubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: oldEndpoint, subscription: sub.toJSON() })
+      });
+    } catch (e) {}
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

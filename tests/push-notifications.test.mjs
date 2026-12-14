@@ -9,6 +9,7 @@ import path from 'node:path';
 import { onRequestPost, onRequestDelete } from '../functions/api/push/subscribe.js';
 import { onRequestGet as listSubs, onRequestDelete as pruneSubs } from '../functions/api/push/subscriptions.js';
 import { onRequestGet as publicKey } from '../functions/api/push/public-key.js';
+import { onRequestPost as resubscribe } from '../functions/api/push/resubscribe.js';
 import { signJwt } from '../functions/lib/auth.js';
 
 let passed = 0;
@@ -58,6 +59,10 @@ class MockD1 {
         return { results: Array.from(self.rows.values()) };
       },
       async first() {
+        if (/SELECT owner_email, lang, user_agent FROM push_subscriptions WHERE endpoint = \?1/i.test(query)) {
+          const row = self.rows.get(bound[0]);
+          return row ? { owner_email: row.owner_email, lang: row.lang, user_agent: row.user_agent } : null;
+        }
         return null;
       }
     };
@@ -194,6 +199,47 @@ await test('service worker menangani push dan klik notifikasi', () => {
   assert.ok(sw.includes('showNotification'));
   assert.ok(sw.includes("addEventListener('notificationclick'"));
   assert.ok(sw.includes('openWindow'));
+});
+
+await test('alamat push yang diputar browser diganti otomatis tanpa menunggu situs dibuka', async () => {
+  const db = new MockD1();
+  const env = { DB: db, JWT_SECRET, VAPID_PUBLIC_KEY: 'BPublicKeyOnly' };
+  const token = await signJwt({ email: 'vip@user.com', tier: 'VIP', vipUntil: Date.now() + 86400000 }, JWT_SECRET);
+  await onRequestPost({ request: req('POST', { subscription: SUB, lang: 'id' }, token), env });
+  assert.strictEqual(db.rows.size, 1);
+
+  const rotated = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/new-endpoint:456',
+    keys: SUB.keys
+  };
+  const res = await resubscribe({
+    request: new Request('https://x/api/push/resubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: SUB.endpoint, subscription: rotated })
+    }),
+    env
+  });
+  assert.strictEqual(res.status, 200);
+  const body = await res.json();
+  assert.strictEqual(body.rotated, true);
+  assert.ok(!db.rows.has(SUB.endpoint), 'alamat lama harus dibuang');
+  assert.strictEqual(db.rows.get(rotated.endpoint).owner_email, 'vip@user.com');
+  assert.strictEqual(db.rows.get(rotated.endpoint).lang, 'id', 'bahasa perangkat tidak boleh hilang saat diputar');
+
+  const unknown = await resubscribe({
+    request: new Request('https://x/api/push/resubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/never-seen:1', subscription: rotated })
+    }),
+    env
+  });
+  assert.strictEqual(unknown.status, 404, 'alamat lama yang tidak dikenal tidak boleh menebak pemilik');
+
+  const sw = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8');
+  assert.ok(sw.includes("addEventListener('pushsubscriptionchange'"));
+  assert.ok(sw.includes("'/api/push/resubscribe'"));
 });
 
 await test('tombol notifikasi HP ada di aplikasi dan memakai endpoint langganan', () => {
