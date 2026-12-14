@@ -713,7 +713,11 @@ function buildBrokerAnchoredCandles(symbol, tf, liveQuote) {
   };
   const stepSec = tfSecMap[tf] || 3600;
   const nowBucket = Math.floor(Date.now() / 1000 / stepSec) * stepSec;
-  const count = 200;
+  /* v2026.126: jumlah bar estimasi disamakan dengan feed nyata (limit 220 di semua
+     bursa). Selisih 200 vs 220 dulu membuat chart "melompat" setiap kali sumber
+     berganti dari bursa ke estimasi — panjang deret berubah, EMA200 bergeser,
+     dan skala harga ikut menyesuaikan diri. */
+  const count = 220;
   const expectedP = getExpectedPrice(s) || (Number(liveQuote?.price) > 0 ? Number(liveQuote.price) : 100);
   let endPrice = Number(liveQuote?.price) > 0 ? Number(liveQuote.price) : expectedP;
   // Validasi skala harga: jika kuotasi broker menyimpang ekstrem dari harga aset, pakai harga jangkar wajar
@@ -903,22 +907,99 @@ function firstValidCandles(promises, capMs) {
     });
   });
 }
+/* ============ URUTAN SUMBER CANDLE CRYPTO YANG DETERMINISTIK (v2026.126) ============
+   Gejala: chart XAU/USDT (dan beberapa instrumen crypto) berganti-ganti sumber
+   antar-refresh — BYBIT -> OKX -> ESTIMASI — sehingga jumlah bar berubah
+   (220 -> 200) dan chart terlihat "nge-bug": garis indikator putus, skala harga
+   melompat, candle terakhir pindah tempat.
+   Penyebab: firstValidCandles() mengembalikan bursa PERTAMA yang menjawab, dan
+   urutan siapa-cepat-siapa-dapat selalu berubah (Bybit kadang diblokir, OKX kadang
+   lambat 5 detik). Sekarang:
+     1) sumber yang barusan berhasil untuk simbol+TF yang sama dipakai lagi
+        (sticky 10 menit) — jadi satu sesi tidak berganti sumber;
+     2) kalau belum ada sticky, prioritas tetap: BINANCE -> BYBIT -> OKX -> MEXC ->
+        BINGX, dan bursa yang lambat tidak mencuri giliran bursa yang lebih dulu;
+     3) anggaran total tetap 5 detik, jadi latensi tidak bertambah.
+   Catatan: peta sticky hidup per-isolate edge (bukan global). Efeknya hanya
+   "cepat lengket", bukan jaminan sumber yang sama di semua kolom edge. */
+const CRYPTO_FEED_PRIORITY = ['BINANCE', 'BYBIT', 'OKX', 'MEXC', 'BINGX'];
+const FEED_STICKY_MS = 10 * 60 * 1000;
+const CRYPTO_FEED_TOTAL_MS = 5000;
+const CRYPTO_FEED_SOURCE_MS = 2000;
+const feedSticky = new Map();
+function stickyFeedTag(key) {
+  const rec = feedSticky.get(key);
+  if (!rec) return null;
+  if (Date.now() - rec.at > FEED_STICKY_MS) { feedSticky.delete(key); return null; }
+  return rec.tag || null;
+}
+function rememberFeedTag(key, tag) {
+  if (!key || !tag) return;
+  try {
+    feedSticky.set(key, { tag, at: Date.now() });
+    if (feedSticky.size > 400) {
+      const cut = Date.now() - FEED_STICKY_MS;
+      for (const [k, v] of feedSticky) { if (!v || v.at < cut) feedSticky.delete(k); }
+    }
+  } catch (e) {}
+}
+function cryptoFeedOrder(stickyTag) {
+  const order = CRYPTO_FEED_PRIORITY.slice();
+  const at = stickyTag ? order.indexOf(stickyTag) : -1;
+  if (at > 0) { order.splice(at, 1); order.unshift(stickyTag); }
+  return order;
+}
+function taggedFeed(tag, promise) {
+  return Promise.resolve(promise).then((v) => ({ tag, v })).catch(() => null);
+}
+function settledWithin(promise, ms) {
+  return Promise.race([promise, new Promise((r) => setTimeout(() => r(null), ms))]);
+}
+function validFeedPayload(v) {
+  return !!v && Array.isArray(v.candles) && v.candles.length >= 10;
+}
 async function fetchCryptoCandlesFast(s, tf) {
-  /* Binance lebih dulu karena paling sering menjawab. Bila belum ada jawaban
-     dalam 1,2 detik, bursa lain ikut berjalan bersamaan. */
-  const bin = fetchBinanceCandles(s, tf).catch(() => null);
-  const quick = await Promise.race([
-    bin,
-    new Promise((r) => setTimeout(() => r(null), 1200))
-  ]);
-  if (quick && Array.isArray(quick.candles) && quick.candles.length >= 10) return quick;
-  return firstValidCandles([
-    bin,
-    fetchBybitCandles(s, tf).catch(() => null),
-    fetchOkxCandles(s, tf).catch(() => null),
-    fetchMexcCandles(s, tf).catch(() => null),
-    fetchBingxCandles(s, tf).catch(() => null)
-  ], 5000);
+  const key = String(s || '') + '|' + String(tf || '');
+  const sticky = stickyFeedTag(key);
+  const jobs = {
+    BINANCE: taggedFeed('BINANCE', fetchBinanceCandles(s, tf)),
+    BYBIT: taggedFeed('BYBIT', fetchBybitCandles(s, tf)),
+    OKX: taggedFeed('OKX', fetchOkxCandles(s, tf)),
+    MEXC: taggedFeed('MEXC', fetchMexcCandles(s, tf)),
+    BINGX: taggedFeed('BINGX', fetchBingxCandles(s, tf))
+  };
+  /* Jalur cepat Binance hanya dipakai bila Binance memang sumber pilihan simbol
+     ini (belum ada sticky, atau sticky-nya Binance). Kalau sesi ini sudah lengket
+     ke bursa lain, jangan ditimpa jawaban Binance yang datang belakangan. */
+  let binanceMissedQuick = false;
+  if (!sticky || sticky === 'BINANCE') {
+    const quick = await settledWithin(jobs.BINANCE, 1200);
+    if (quick && validFeedPayload(quick.v)) {
+      rememberFeedTag(key, 'BINANCE');
+      return quick.v;
+    }
+    binanceMissedQuick = true;
+  }
+  let order = cryptoFeedOrder(sticky);
+  /* Binance yang belum siap dalam 1,2 detik dipindah ke belakang: bursa lain yang
+     sudah siap tidak ikut menunggu (tanpa ini, chart terasa lambat 1-2 detik),
+     tetapi jawaban Binance yang telat tetap dipakai bila semua yang lain gagal. */
+  if (binanceMissedQuick) order = order.filter((t) => t !== 'BINANCE').concat(['BINANCE']);
+  const startedAt = Date.now();
+  for (const tag of order) {
+    const left = CRYPTO_FEED_TOTAL_MS - (Date.now() - startedAt);
+    if (left <= 0) break;
+    const job = settledWithin(jobs[tag], Math.min(CRYPTO_FEED_SOURCE_MS, left));
+    const res = await job;
+    if (res && validFeedPayload(res.v)) {
+      rememberFeedTag(key, tag);
+      return res.v;
+    }
+  }
+  /* Semua sumber prioritas gagal/kelamaan: pakai jawaban apa pun yang akhirnya
+     sah (perilaku lama), atau biarkan null supaya lapisan estimasi menentukan. */
+  const late = await firstValidCandles(Object.values(jobs).map((p) => p.then((r) => (r ? r.v : null))), 1200);
+  return validFeedPayload(late) ? late : null;
 }
 /* ============ NIKEL & TIMAH: CANDLE NYATA DARI BURSA SHANGHAI ============
    LME (London) tidak memberi candle gratis untuk nikel/timah, dan tidak ada ETC
@@ -1001,7 +1082,7 @@ async function fetchSinaFuturesCandles(symbol, tf) {
     candles: scaled
   };
 }
-async function fetchSynchronizedMarketCandles(symbol, tf) {
+async function fetchSynchronizedMarketCandlesRaw(symbol, tf) {
   const s = symbol.toUpperCase().trim();
   // BTC/USD (kuotasi USD) = pair bursa BTC/USDT yang sama — tanpa alias ini chart
   // jatuh ke candle fabrikasi dan harga tampak 100 (bukan 47.000).
@@ -1108,3 +1189,55 @@ async function fetchSynchronizedMarketCandles(symbol, tf) {
   }
   return buildBrokerAnchoredCandles(s, tf, liveQuote);
 }
+/* ============ RAPIKAN CAP WAKTU KE GRID TIMEFRAME (v2026.126) ============
+   Feed nyata kadang mengirim bar TIDAK tepat di kelipatan TF. Contoh nyata dari
+   layar G: AUD/USD M5 (YAHOO_CANDLES:AUDUSD=X) berisi dua bar berjarak 282 detik
+   dan dua cap waktu di luar grid, bukan 300 detik. Dampaknya dua lapis:
+     1) sama seperti fitContent() di sisi klien, bar di luar grid memaksa chart
+        menyisipkan slot kosong di antara candle -> deret terlihat patah-patah;
+     2) indikator/level dihitung server pada deret yang jaraknya tidak seragam,
+        lalu digambar di candle yang sudah "dirapikan" klien -> garis EMA/VWAP
+        terlihat lepas dari candle.
+   Di sini cap waktu dibulatkan ke grid TF dan bar dalam bucket yang sama
+   digabung (open pertama, high/low ekstrem, close terakhir, volume dijumlah).
+   Kalau deret sudah rapi (semua bursa crypto memang begitu), fungsi ini
+   mengembalikan array yang SAMA tanpa menyentuh apa pun — tidak ada perubahan
+   perilaku untuk instrumen yang sudah sehat. */
+const GRID_TF_SECONDS = {
+  M1: 60, M5: 300, M15: 900, M30: 1800,
+  H1: 3600, H4: 14400, D1: 86400, W1: 604800, MN: 2592000, '1Y': 7776000
+};
+function snapCandlesToGrid(candles, stepSec) {
+  const step = Number(stepSec) > 0 ? Number(stepSec) : 0;
+  const rows = Array.isArray(candles) ? candles : [];
+  if (!step || rows.length < 2) return candles;
+  let offGrid = false;
+  for (const bar of rows) {
+    const t = Number(bar && bar.time);
+    if (!Number.isFinite(t) || t % step !== 0) { offGrid = true; break; }
+  }
+  if (!offGrid) return candles;
+  const buckets = new Map();
+  for (const bar of rows) {
+    const t = Number(bar && bar.time);
+    if (!Number.isFinite(t)) continue;
+    const bucket = Math.floor(t / step) * step;
+    const cur = buckets.get(bucket);
+    if (!cur) {
+      buckets.set(bucket, { ...bar, time: bucket });
+      continue;
+    }
+    cur.high = Math.max(Number(cur.high), Number(bar.high));
+    cur.low = Math.min(Number(cur.low), Number(bar.low));
+    cur.close = Number(bar.close);
+    cur.volume = (Number(cur.volume) || 0) + (Number(bar.volume) || 0);
+  }
+  return Array.from(buckets.values()).sort((a, b) => a.time - b.time);
+}
+async function fetchSynchronizedMarketCandles(symbol, tf) {
+  const res = await fetchSynchronizedMarketCandlesRaw(symbol, tf);
+  if (!res || !Array.isArray(res.candles)) return res;
+  const snapped = snapCandlesToGrid(res.candles, GRID_TF_SECONDS[String(tf || '').toUpperCase()]);
+  return snapped === res.candles ? res : { ...res, candles: snapped };
+}
+
