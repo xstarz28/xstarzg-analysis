@@ -214,6 +214,7 @@ function scheduleChartResize() {
         var h = el.clientHeight || 0;
         if (chartInstance && w > 40) chartInstance.applyOptions({ width: w, height: h || 470 });
         if (typeof ensureChartSized === 'function') ensureChartSized();
+        if (typeof applyChartPitch === 'function') applyChartPitch(false);
       } catch (e) {}
     }, delays[i]);
   }
@@ -256,7 +257,7 @@ function renderSeedCandlesPreview(candles) {
   try {
     if (candleSeries && typeof mainSeriesPayload === 'function') {
       candleSeries.setData(mainSeriesPayload(candles));
-      if (chartInstance && chartInstance.timeScale) chartInstance.timeScale().fitContent();
+      applyChartPitch(true); // v2026.126: kerapatan, bukan fitContent() (lihat catatan di atas)
     } else if (typeof window !== 'undefined' && typeof window.drawCanvasFallbackChart === 'function') {
       window.drawCanvasFallbackChart(candles, null);
     }
@@ -2596,15 +2597,19 @@ function sanitizeChartBars(candles) {
   }
   return out;
 }
-/* ===== Grafik forex "patah patah" =====
-   Feed forex/indeks menutup pasar (weekend ±49 jam) dan kadang mengirim bar
-   live di luar grid TF (mis. 03:55:43 pada chart M5). lightweight-charts
-   menaruh setiap bar sesuai cap waktunya, jadi satu bar nyasar membuat bar
-   berdempetan, dan jeda pasar membuat deret terpotong-potong.
-   buildChartSeries(): (1) bulatkan cap waktu ke grid TF, (2) gabungkan bar
-   dalam bucket yang sama, (3) rapatkan HANYA jeda pasar (bukan data) supaya
-   candle bersambung. Label sumbu waktu tetap jam sebenarnya karena
-   chartTimeMap menyimpan waktu nyata untuk setiap waktu tampilan. */
+/* ===== Sumbu waktu chart (v2026.126) =====
+   lightweight-charts memakai INDEKS, bukan jarak waktu: setiap cap waktu unik
+   menempati satu slot tepat di sebelah slot sebelumnya. Jadi jeda pasar (weekend
+   ±49 jam) tidak pernah menggambar celah kosong — kompresi jeda yang dulu ada di
+   sini tidak mengubah gambar apa pun, tetapi justru merusak: candle digambar pada
+   waktu "tampilan" yang telah bergeser, sementara tick live dan sebagian overlay
+   memakai waktu nyata. Begitu ada cap waktu yang tidak sama persis, library
+   menyisipkan slot tambahan di antara candle (pola jarak 9 px lalu 18 px) dan
+   deretnya terlihat bolong/patah.
+   Sekarang semua seri memakai cap waktu NYATA yang dibulatkan ke grid TF:
+   buildChartSeries hanya (1) membulatkan cap waktu, (2) menggabungkan bar dalam
+   bucket yang sama. Candle, garis indikator, dan tick live selalu satu slot yang
+   sama, dan label sumbu waktu = jam pasar sebenarnya (termasuk saat jeda). */
 var chartTimeMap = null;      // waktu tampilan -> waktu nyata
 var chartShiftList = null;    // [{ real, disp }] untuk memetakan garis indikator
 var chartRealToDisp = null;
@@ -2639,15 +2644,10 @@ function buildChartSeries(candles, tf) {
     }
   }
   order.sort(function (a, b) { return a - b; });
-  var out = [], map = {}, shifts = [], r2d = {}, shift = 0;
+  var out = [], map = {}, shifts = [], r2d = {};
   for (var k = 0; k < order.length; k++) {
     var bar = buckets[order[k]];
-    if (k > 0) {
-      var gap = bar.time - buckets[order[k - 1]].time;
-      // Jeda > 1,6 bar = pasar tutup/libur, bukan data yang hilang biasa.
-      if (gap > step * 1.6) shift += gap - step;
-    }
-    var disp = bar.time - shift;
+    var disp = bar.time; // v2026.126: tanpa pergeseran — satu cap waktu nyata = satu slot
     out.push({ time: disp, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume });
     map[disp] = bar.time;
     r2d[bar.time] = disp;
@@ -2714,17 +2714,86 @@ function sanitizeSeriesPoints(points) {
   }
   return out;
 }
-/* Setel ulang zoom HANYA saat kumpulan data berganti (simbol/TF/tipe chart).
-   Tanpa ini, setData pada aset baru memakai rentang lama sehingga candle baru
-   menumpuk di kanan dan separuh kiri chart kosong. Zoom manual pengguna tidak
-   disentuh karena kunci yang sama tidak memicu fit ulang. */
+/* ==================== KERAPATAN CANDLE (v2026.126) ====================
+   Penyebab candle "patah-patah": setiap data baru memanggil timeScale().fitContent(),
+   jadi seluruh ~220 bar M5 dipaksa masuk ke lebar plot HP (~270 px CSS). Jarak antar
+   bar jatuh ke ~1,2 px CSS (sekitar 3 px fisik pada layar 2,75x): body candle hanya
+   1 px, wick saling menempel, deret terbaca seperti candle terputus. fitContent()
+   juga baru berlaku asinkron (beberapa ratus ms setelah data digambar), sehingga
+   opsi barSpacing sempat terbaca normal padahal gambarnya sudah terkompresi.
+   Sekarang jarak antar bar dijaga minimal CHART_MIN_BAR_PX (4 px CSS): kalau semua
+   bar tidak muat, yang ditampilkan adalah sejumlah bar terakhir yang muat (HP ~65
+   bar) dan pengguna bisa menggeser/mencubit untuk melihat sisanya. Data penuh tetap
+   dikirim ke seri (EMA200 butuh ~220 bar); hanya rentang tampilan yang diatur. */
+var CHART_MIN_BAR_PX = 4;      // pitch minimum agar body + wick tetap terbaca
+var CHART_TARGET_BAR_PX = 9;   // pitch nyaman di layar lebar
+var CHART_MIN_VISIBLE_BARS = 65;
+var CHART_MAX_VISIBLE_BARS = 160;
+var CHART_PRICE_SCALE_PX = 56; // ruang price scale + padding kanan
+var chartPitchApplying = false;
+var chartUserZoomed = false;
+function chartPlotWidth() {
+  var el = $id('tvChartContainer');
+  var w = (el && el.clientWidth) || 0;
+  if (w < 40 && chartInstance && chartInstance.options) {
+    try { w = Number(chartInstance.options().width) || 0; } catch (e) { w = 0; }
+  }
+  return w > 40 ? w : 320;
+}
+function chartPitchPlan() {
+  var usable = Math.max(120, chartPlotWidth() - CHART_PRICE_SCALE_PX);
+  var bars = Math.max(CHART_MIN_VISIBLE_BARS, Math.min(CHART_MAX_VISIBLE_BARS, Math.floor(usable / CHART_TARGET_BAR_PX)));
+  var spacing = Math.max(CHART_MIN_BAR_PX, Math.min(12, usable / bars));
+  return { bars: bars, spacing: spacing };
+}
+/* Dipakai semua jalur yang dulu memanggil fitContent().
+   reset=true  : dataset berganti (simbol/TF/tipe chart) -> tampilkan bar terakhir.
+   reset=false : hanya menegakkan kerapatan (mis. setelah resize/rotasi) dan tidak
+                 menggeser rentang milik pengguna. */
+function applyChartPitch(reset) {
+  if (!chartInstance || !chartInstance.timeScale) return;
+  try {
+    if (!reset && chartUserZoomed) return;
+    var plan = chartPitchPlan();
+    var ts = chartInstance.timeScale();
+    chartPitchApplying = true;
+    chartInstance.applyOptions({ timeScale: { barSpacing: plan.spacing, rightOffset: 6 } });
+    if (reset) {
+      chartUserZoomed = false;
+      var n = (state && Array.isArray(state.candles)) ? state.candles.length : 0;
+      if (n > 1) {
+        ts.setVisibleLogicalRange({ from: Math.max(0, n - plan.bars), to: n - 1 + 6 });
+      } else {
+        try { ts.scrollToRealTime(); } catch (eReal) {}
+      }
+    }
+    setTimeout(function () { chartPitchApplying = false; }, 0);
+  } catch (e) {}
+}
+/* Zoom/geser manual pengguna harus dihormati: setelah dia menyentuh skala waktu,
+   applyChartPitch(reset=false) tidak lagi mengubah rentang tampilan. */
+function watchChartZoom() {
+  if (!chartInstance || !chartInstance.timeScale) return;
+  try {
+    var ts = chartInstance.timeScale();
+    if (typeof ts.subscribeVisibleLogicalRangeChange !== 'function') return;
+    ts.subscribeVisibleLogicalRangeChange(function () {
+      if (!chartPitchApplying) chartUserZoomed = true;
+    });
+  } catch (e) {}
+}
+
+/* Setel ulang rentang tampilan HANYA saat kumpulan data berganti (simbol/TF/tipe
+   chart). Tanpa ini, setData pada aset baru memakai rentang lama sehingga candle
+   baru menumpuk di kanan dan separuh kiri chart kosong. Zoom manual pengguna tidak
+   disentuh karena kunci yang sama tidak memicu setel ulang. */
 var lastFittedChartKey = '';
 function fitChartIfDatasetChanged() {
   if (!chartInstance || !chartInstance.timeScale) return;
   var key = (state.symbol || '') + '|' + (state.tf || '') + '|' + (state.chartType || 'candles');
   if (key === lastFittedChartKey) return;
   lastFittedChartKey = key;
-  try { chartInstance.timeScale().fitContent(); } catch (e) {}
+  try { applyChartPitch(true); } catch (e) {}
 }
 function mainSeriesPayload(candles) {
   var clean = buildChartSeries(sanitizeChartBars(candles), state.tf);
@@ -2779,7 +2848,7 @@ function applyChartType(type, skipSave) {
     try { syncIndicatorOverlays(state.lastAnalysis); } catch (e) {}
     try { drawChartLevels(state.lastAnalysis); } catch (e) {}
   }
-  try { chartInstance.timeScale().fitContent(); } catch (e) {}
+  try { applyChartPitch(true); } catch (e) {}
 }
 
 /* ==================== 4. GRAFIK TRADINGVIEW (Lightweight Charts) ==================== */
@@ -2856,7 +2925,7 @@ function initChart() {
       grid: { vertLines: { color: 'rgba(30, 41, 59, 0.55)' }, horzLines: { color: 'rgba(30, 41, 59, 0.55)' } },
       crosshair: { mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Normal : 0 },
       rightPriceScale: { borderColor: '#1e293b', scaleMargins: { top: 0.12, bottom: 0.10 } },
-      timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing: 9, tickMarkFormatter: function (t, type) { return chartTimeLabel(t, type); } },
+      timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing: CHART_TARGET_BAR_PX, tickMarkFormatter: function (t, type) { return chartTimeLabel(t, type); } },
       localization: { locale: 'id-ID', timeFormatter: function (t) { return chartTimeLabel(t); } }
     });
     if (typeof ResizeObserver !== 'undefined') {
@@ -2870,6 +2939,7 @@ function initChart() {
               lastChartWidth = w;
               lastChartHeight = h;
               chartInstance.applyOptions({ width: w, height: h });
+              applyChartPitch(false); // lebar berubah -> pitch & jumlah bar yang muat ikut berubah
             }
           } catch (e) {}
         });
@@ -2882,6 +2952,7 @@ function initChart() {
       borderUpColor: '#10b981', borderDownColor: '#f43f5e',
       wickUpColor: '#10b981', wickDownColor: '#f43f5e'
     });
+    watchChartZoom(); // v2026.126: zoom manual pengguna tidak lagi ditimpa
     ema20Line = chartInstance.addLineSeries({ color: '#38bdf8', lineWidth: 1, lastValueVisible: false, priceLineVisible: false });
     ema50Line = chartInstance.addLineSeries({ color: '#eab308', lineWidth: 1, lastValueVisible: false, priceLineVisible: false });
     ma200Line = chartInstance.addLineSeries({ color: '#a855f7', lineWidth: 2, lastValueVisible: false, priceLineVisible: false });
@@ -2891,7 +2962,7 @@ function initChart() {
     if (candleSeries && state.candles && state.candles.length) {
       try {
         candleSeries.setData(mainSeriesPayload(state.candles));
-        if (chartInstance && chartInstance.timeScale) chartInstance.timeScale().fitContent();
+        applyChartPitch(true); // v2026.126: kerapatan, bukan fitContent()
       } catch (eCandle) {}
     }
     if (sk) { try { sk.style.display = 'none'; } catch (e) {} }
@@ -2904,6 +2975,7 @@ function initChart() {
           lastChartWidth = w;
           lastChartHeight = h;
           chartInstance.applyOptions({ width: w, height: h });
+          applyChartPitch(false);
         }
       } catch (e) {}
     });
@@ -3028,8 +3100,9 @@ function drawChartLevels(analysis) {
     }
   }
 }
-/* Garis indikator memakai waktu nyata, candle memakai waktu tampilan. Tanpa
-   pemetaan ini EMA/VWAP bergeser dan terlihat "lepas" dari candle forex. */
+/* v2026.126: waktu tampilan = waktu nyata, jadi pemetaan ini kini identitas.
+   Tetap dipakai agar titik di luar grid candle (cap waktu nyasar dari feed)
+   DIBUANG, bukan disisipkan sebagai slot kosong di antara candle. */
 function chartPoints(points) {
   var clean = sanitizeSeriesPoints(points);
   if (!chartRealToDisp) return clean;
@@ -4308,12 +4381,17 @@ function applyLiveTick(price, changePct, silent) {
     return;
   }
   var step = TF_SECONDS[state.tf] || 3600;
-  var nowSec = Math.floor(Date.now() / 1000);
-  var bucket = Math.floor(nowSec / step) * step;
   var idx = state.candles.length - 1;
   var last = state.candles[idx];
+  /* v2026.126: bar live dihitung dari bar TERAKHIR, bukan dari jam dinding. Dulu
+     bucket = jam dinding, sehingga saat feed telat beberapa bar atau sesudah jeda
+     pasar bar baru mendarat jauh di kanan deret nyata dan muncul deretan slot
+     kosong (chart terlihat patah) sampai refresh penuh berikutnya. */
+  var lastBucket = Math.floor(Number(last.time) / step) * step;
+  var nowBucket = Math.floor(Math.floor(Date.now() / 1000) / step) * step;
+  var bucket = lastBucket + step;
   var bar;
-  if (last.time < bucket) {
+  if (lastBucket < nowBucket && bucket <= nowBucket) {
     bar = { time: bucket, open: last.close, high: Math.max(last.close, price), low: Math.min(last.close, price), close: price, volume: 0 };
     state.candles.push(bar);
     if (state.candles.length > 700) state.candles.shift();
@@ -4561,7 +4639,7 @@ function scheduleFeedReconnect() {
           if (state.symbol !== targetSym) return;
           renderAllVisuals(analysis, true);
           try { drawCanvasFallbackChart(state.candles, analysis); } catch (e) {}
-          if (chartInstance) chartInstance.timeScale().fitContent();
+          applyChartPitch(true); // v2026.126 (dulu fitContent)
           try { clearInterval(feedReconnectTimer); feedReconnectTimer = null; } catch (e) {}
         }
       });
@@ -7748,7 +7826,7 @@ function resetHeaderForSymbol(sym) {
   setTxt('hdrATR', '--');
   setTxt('lblEngineStatus', '⏳ MEMUAT ' + (state.tf || '') + ' — mengambil candle broker…');
   try { if (candleSeries) candleSeries.setData([]); } catch (e) {}
-  try { if (chartInstance && chartInstance.timeScale) chartInstance.timeScale().fitContent(); } catch (e) {}
+  try { applyChartPitch(false); } catch (e) {} // chart dikosongkan: cukup tegakkan kerapatan
 }
 
 /* CAKUPAN PAIR MURNI PILIHAN PENGGUNA.
@@ -11826,7 +11904,10 @@ if (document.readyState === 'loading') {
     ctx.fillStyle = '#050811';
     ctx.fillRect(0, 0, w, h);
     if (!candles || !candles.length) return;
-    const slice = candles.slice(-90);
+    /* v2026.126: jumlah bar mengikuti lebar kanvas supaya jarak antar candle di
+       kanvas fallback juga >= CHART_MIN_BAR_PX (90 bar di lebar HP = patah-patah). */
+    const fbBars = Math.max(45, Math.min(90, Math.floor(Math.max(120, w - CHART_PRICE_SCALE_PX) / CHART_MIN_BAR_PX)));
+    const slice = candles.slice(-fbBars);
     const N = slice.length;
 
     // ---- Toggle indikator & level (sama dengan chart utama) ----
@@ -12157,7 +12238,7 @@ if (document.readyState === 'loading') {
           setTxt('lblEngineStatus', '⚠ ' + state.syntheticBars + '/' + state.candles.length + ' bar histori estimasi — metrik jangka panjang kurang akurat');
         }
         drawCanvasFallbackChart(state.candles, analysis);
-        if (chartInstance) chartInstance.timeScale().fitContent();
+        fitChartIfDatasetChanged(); // v2026.126 (dulu fitContent setiap analisis)
         // Isi feed native D1/H4/M15/M5 di latar belakang; analisis berikutnya
         // (dan radar) langsung memakai alignment multi-TF asli tanpa klik manual.
         try { prefetchTimeframeFeeds(reqSymbol); } catch (e) {}
