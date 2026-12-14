@@ -75,7 +75,21 @@ export async function onRequestPost(context) {
     // -> anti enumeration dari luar.
     return new Response(JSON.stringify({ ok: false, error: 'Invalid credentials.' }), { status: 401, headers });
   }
-  const token = await signJwt({ email, name, tier: 'OWNER_VIP', role: 'owner' }, secret);
+  /* Sesi sementara membawa penanda entri (tempCodeId) dan umurnya dipotong tepat
+     di waktu kedaluwarsa entri. Dengan begitu mencabut akses = hapus entri di
+     functions/lib/owner-temp.js; semua pemeriksaan sesi langsung menolak
+     (lihat isTempOwnerSessionAlive / authenticateRequest). */
+  const tempTtl = tempMatch
+    ? Math.max(60, Math.floor((Number(tempMatch.expiresAt) - Date.now()) / 1000))
+    : undefined;
+  const token = await signJwt({
+    email,
+    name,
+    tier: 'OWNER_VIP',
+    role: 'owner',
+    tempCodeId: tempMatch ? tempMatch.id : undefined,
+    tempUntil: tempMatch ? Number(tempMatch.expiresAt) : undefined
+  }, secret, tempTtl);
   return new Response(JSON.stringify({
     ok: true,
     user: { email, name, tier: 'OWNER_VIP' },

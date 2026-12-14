@@ -1,21 +1,54 @@
-/* Kode akses OWNER SEMENTARA (uji pasar nyata, Senin 7 Des 2026).
+/* Kode akses OWNER SEMENTARA.
    ----------------------------------------------------------------------------
    Yang disimpan di repo HANYA hash SHA-256 + waktu kedaluwarsa; kode aslinya
-   tidak pernah ditulis ke file mana pun. Kode ini mati sendiri setelah
-   expiresAt, dan entri di bawah WAJIB dihapus setelah pengujian selesai.
+   tidak pernah ditulis ke file mana pun. Entri aktif saat ini:
+     id: chart-audit-2026-12-14 - pemeriksaan kerapatan & kesehatan chart untuk
+         SEMUA instrumen (permintaan G, 14 Des 2026), berlaku 30 hari.
 
-   Kenapa ada: OWNER_ACCESS_CODE hanya bisa dipasang lewat dashboard Cloudflare,
-   yang tidak bisa dijangkau dari sesi kerja ini. Kode sementara ini memberi
-   jalur login owner yang bisa dicabut: cukup hapus satu entri di bawah, atau
-   biarkan lewat tanggal kedaluwarsa. Tanpa entri aktif, /api/auth/owner
-   kembali fail-closed seperti sebelumnya. */
+   Kode ini mati sendiri setelah expiresAt DAN bisa dicabut kapan saja dengan cara
+   menghapus entrinya. Sejak v2026.126 pencabutan benar-benar berlaku: sesi yang
+   sudah terbit membawa penanda tempCodeId, dan setiap pemeriksaan sesi
+   (/api/auth/me, /api/auth/owner-verify, resolvePrivilegedAccess) mengecek ulang
+   entri di file ini - entri hilang atau kedaluwarsa = sesi langsung ditolak,
+   tidak menunggu JWT kedaluwarsa (dulu JWT 30 hari tetap sah setelah entri
+   dihapus, jadi "revoke" tidak nyata).
+   Revoke darurat tanpa deploy: pasang env OWNER_TEMP_REVOKED=<id>[,<id>].
+   Tanpa entri aktif, /api/auth/owner kembali fail-closed seperti semula. */
 export const TEMP_OWNER_CODES = [
   {
-    id: 'market-open-2026-12-07',
-    sha256: '39782cb6ba41cbf76c7763fd5287d56beb4d58b19a90fb6ccf4376f3331abed0',
-    expiresAt: Date.parse('2026-12-09T00:00:00Z')
+    id: 'chart-audit-2026-12-14',
+    sha256: '6e74ca2e9f898744222d658cccae42d7feb1dc857ca53197570b7b4d86d9ac48',
+    expiresAt: Date.parse('2027-01-13T07:00:00Z')
   }
 ];
+
+// Id yang dimatikan lewat environment (kill-switch tanpa perlu deploy ulang).
+export function revokedTempOwnerIds(env) {
+  const raw = String((env && env.OWNER_TEMP_REVOKED) || '');
+  return raw.split(',').map((v) => v.trim()).filter(Boolean);
+}
+
+// Cari entri berdasarkan id; entri kedaluwarsa tidak pernah dianggap hidup.
+export function tempOwnerCodeById(id, now = Date.now(), codes = TEMP_OWNER_CODES) {
+  const wanted = String(id || '');
+  if (!wanted) return null;
+  for (const entry of codes) {
+    if (!entry || !entry.id || String(entry.id) !== wanted) continue;
+    if (Number(entry.expiresAt) && now > Number(entry.expiresAt)) return null;
+    return entry;
+  }
+  return null;
+}
+
+/* Sesi akses sementara hanya hidup bila entrinya masih ADA dan belum kedaluwarsa.
+   Dipakai semua titik pemeriksaan sesi supaya mencabut akses = cukup menghapus
+   satu entri di TEMP_OWNER_CODES (atau menambah id ke OWNER_TEMP_REVOKED). */
+export function isTempOwnerSessionAlive(payload, now = Date.now(), env = null, codes = TEMP_OWNER_CODES) {
+  const id = payload && payload.tempCodeId ? String(payload.tempCodeId) : '';
+  if (!id) return false;
+  if (revokedTempOwnerIds(env).indexOf(id) !== -1) return false;
+  return !!tempOwnerCodeById(id, now, codes);
+}
 
 const NUL = '\u0000';
 

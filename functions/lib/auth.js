@@ -1,3 +1,5 @@
+import { isTempOwnerSessionAlive } from './owner-temp.js';
+
 export const OWNER_EMAILS = ['sevenfoldarmy2822@gmail.com', 'gilfanputra@gmail.com'];
 export const VIP_WALLET_BSC = '0xB2Da154e6619A57A2B839D7845920e55Bc58A12C';
 export const USDT_CONTRACT_BSC = '0x55d398326f99059fF775485246999027B3197955';
@@ -39,9 +41,16 @@ function b64url(str) {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export async function signJwt(payload, secret = 'xstarzg-2026-quant-secret') {
+/* Secret WAJIB dikirim eksplisit: tidak ada lagi nilai default yang tertulis di
+   repo publik ini (dulu 'xstarzg-2026-quant-secret' dipakai sebagai cadangan,
+   sehingga siapa pun bisa menandatangani JWT owner palsu). Pemanggil tanpa secret
+   gagal keras, bukan diam-diam memakai kunci publik.
+   ttlSeconds opsional: sesi akses sementara memakai sisa umur entrinya. */
+export async function signJwt(payload, secret, ttlSeconds) {
+  if (!secret) throw new Error('JWT_SECRET is not configured.');
+  const ttl = Number(ttlSeconds) > 0 ? Math.floor(Number(ttlSeconds)) : 86400 * 30;
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const body = b64url(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + 86400 * 30 }));
+  const body = b64url(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + ttl }));
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sigBuf = await crypto.subtle.sign('HMAC', key, enc.encode(`${header}.${body}`));
@@ -49,7 +58,8 @@ export async function signJwt(payload, secret = 'xstarzg-2026-quant-secret') {
   return `${header}.${body}.${sig}`;
 }
 
-export async function verifyJwt(token, secret = 'xstarzg-2026-quant-secret') {
+export async function verifyJwt(token, secret) {
+  if (!secret) return null; // tanpa JWT_SECRET tidak ada yang bisa diverifikasi
   try {
     const parts = (token || '').split('.');
     if (parts.length !== 3) return null;
@@ -70,7 +80,27 @@ export async function verifyJwt(token, secret = 'xstarzg-2026-quant-secret') {
 export async function authenticateRequest(request, env) {
   const token = readSessionToken(request);
   if (!token) return null;
-  return await verifyJwt(token, (env && env.JWT_SECRET) || 'xstarzg-2026-quant-secret');
+  const secret = authSecret(env);
+  if (!secret) return null; // fail-closed: JWT_SECRET belum dipasang
+  const payload = await verifyJwt(token, secret);
+  if (!payload) return null;
+  /* v2026.126: sesi akses sementara mati saat entrinya dicabut, bukan hanya saat
+     exp JWT lewat. */
+  if (payload.tempCodeId && !isTempOwnerSessionAlive(payload, Date.now(), env)) return null;
+  return payload;
+}
+
+/* Dipakai /api/auth/me untuk membedakan "token kadaluwarsa/palsu" dari
+   "akses sementara sudah dicabut" (klien hanya menurunkan tier saat server
+   menjawab tegas, jadi alasan ini penting agar UI tidak salah menyimpan tier). */
+export async function tempSessionRevoked(request, env) {
+  const token = readSessionToken(request);
+  if (!token) return false;
+  const secret = authSecret(env);
+  if (!secret) return false;
+  const payload = await verifyJwt(token, secret);
+  if (!payload || !payload.tempCodeId) return false;
+  return !isTempOwnerSessionAlive(payload, Date.now(), env);
 }
 
 export function isOwnerEmail(email) {
@@ -110,6 +140,11 @@ export async function resolvePrivilegedAccess(request, env) {
   if (!token) return { ok: false, reason: 'unauthenticated' };
   const payload = await verifyJwt(token, secret);
   if (!payload || !payload.email) return { ok: false, reason: 'invalid_session' };
+  /* v2026.126: sesi akses sementara yang entrinya sudah dicabut/kedaluwarsa TIDAK
+     boleh menembus halaman/aset terbatas walau JWT-nya belum kedaluwarsa. */
+  if (payload.tempCodeId && !isTempOwnerSessionAlive(payload, Date.now(), env)) {
+    return { ok: false, reason: 'revoked' };
+  }
   const email = String(payload.email).trim().toLowerCase();
   // Kurangi baca D1: entitlement baru perlu dicek saat sesi VIP kedaluwarsa atau
   // mendekati kedaluwarsa (<=7 hari). Sesi yang masih jauh dari kedaluwarsa
