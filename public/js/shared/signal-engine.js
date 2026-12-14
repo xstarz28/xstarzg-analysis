@@ -2222,11 +2222,10 @@ export function validateSignalLock(lock, closedCandles, fresh) {
     const risk = Math.max(Math.abs(entry - sl), 1e-12);
     const targetDist = Math.max(Math.abs(tp1 - entry), 1e-12);
     const brain = lock.brain || (lock.tfSeconds <= 900 ? 'SCALP' : 'SNIPER');
-    // Batas pemicu saran SL+ (0-Risk):
-    // SCALP (M1-M15): 30% jarak ke TP1
-    // SNIPER (M30+): bernapas hingga 38% jarak ke TP1
-    /* Aturan pemilik: SL+ hanya setelah harga menempuh 50% jarak ke TP1. */
-    const beTriggerRatio = 0.5;
+    /* Aturan pemilik: SL+ (break-even) hanya SETELAH TP1 tersentuh.
+       Dulu 50% jarak ke TP1; karena TP1 kini 0,5R, itu hanya 0,25R sehingga
+       stop pindah ke entry terlalu cepat dan kena BE sebelum TP2/TP3. */
+    const beTriggerRatio = 1.0;
 
     let newBars = 0;
     let maxFavorableDist = 0;
@@ -2287,10 +2286,10 @@ export function validateSignalLock(lock, closedCandles, fresh) {
       // Cek eksekusi TP / SL
       if (isLong) {
         if (c.low <= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.sl };
-        if (c.high >= lock.tp1) return { status: 'TP_HIT', reason: (lock.brain === 'SCALP' ? 'Target 1:2 R:R tersentuh — setup selesai' : 'TP tersentuh — setup selesai'), at: c.time, exitPrice: lock.tp1 };
+        if (c.high >= lock.tp1) return { status: 'TP_HIT', reason: 'TP1 tersentuh — 50% ditutup, SL+ pindah ke entry, sisa posisi ke TP2/TP3', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.tp1 };
       } else {
         if (c.high >= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.sl };
-        if (c.low <= lock.tp1) return { status: 'TP_HIT', reason: (lock.brain === 'SCALP' ? 'Target 1:2 R:R tersentuh — setup selesai' : 'TP tersentuh — setup selesai'), at: c.time, exitPrice: lock.tp1 };
+        if (c.low <= lock.tp1) return { status: 'TP_HIT', reason: 'TP1 tersentuh — 50% ditutup, SL+ pindah ke entry, sisa posisi ke TP2/TP3', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.tp1 };
       }
     }
     // Masa hidup setup = 24 JAM PENUH untuk SEMUA timeframe, dihitung dari waktu

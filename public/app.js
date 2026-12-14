@@ -4319,10 +4319,11 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
   var risk = Math.max(Math.abs(entry - sl), 1e-12);
   var targetDist = Math.max(Math.abs(tp1 - entry), 1e-12);
   var brain = lock.brain || (['M1', 'M5', 'M15'].indexOf(tf) > -1 ? 'SCALP' : 'SNIPER');
-  /* SL+ baru disarankan setelah harga menempuh 50% jarak menuju TP1.
-     Sebelum itu harga masih bisa bolak-balik di sekitar entry (chop), dan
-     menggeser SL ke BE terlalu dini hanya memicu pesan palsu + stop lebih cepat. */
-  var beTriggerRatio = 0.5;
+  /* SL+ (break-even) HANYA setelah TP1 tersentuh — bukan sebelumnya.
+     Dulu ambangnya 50% jarak ke TP1. Karena TP1 kini 0,5R, ambang itu hanya
+     0,25R: stop pindah ke entry terlalu cepat, lalu kena di BE sebelum harga
+     sempat jalan ke TP2/TP3. Aturan pemilik: geser SL setelah TP1. */
+  var beTriggerRatio = 1.0;
 
   var effectiveSl = (lock.bePlusActive && num(lock.slPlus) > 0) ? num(lock.slPlus) : sl;
   /* Lock lama menyimpan SL+ di bawah entry untuk SELL. Level itu bukan stop yang
@@ -5407,6 +5408,7 @@ function localizeJournalReason(reason) {
   var isEn = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function' && window.XSI18N.getLanguage() !== 'id');
   if (isEn) {
     s = s.replace(/Terselamatkan oleh proteksi SL\+ \(0-Risk, modal aman\)/g, 'Saved by SL+ protection (0-Risk, capital safe)');
+    s = s.replace(/TP1 tersentuh — 50% ditutup, SL\+ pindah ke entry, sisa posisi ke TP2\/TP3/g, 'TP1 hit — 50% closed, SL+ moved to entry, runner keeps going to TP2/TP3');
     s = s.replace(/Target 1,5R tersentuh — setup selesai/g, 'Target 1,5R hit — setup completed');
     s = s.replace(/TP tersentuh — setup selesai/g, 'TP hit — setup completed');
     s = s.replace(/TP tersentuh pada pemantauan harga langsung/g, 'TP hit on live price stream');

@@ -505,14 +505,17 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   // SL+ = break-even (entry), bukan entry + buffer: itu level stop yang sah di broker.
   chk('lock Scalp membawa slPlus break-even & brain SCALP', !!lockScalp && lockScalp.brain === 'SCALP' && lockScalp.slPlus >= 2000);
 
-  // Aturan pemilik: SL+ hanya setelah harga menempuh 50% jarak ke TP1.
-  // Target 40 poin -> 50% = 20 -> harga 2020. Di 2014 (35%) BELUM boleh.
+  /* Aturan pemilik: SL+ hanya SETELAH TP1 tersentuh.
+     Target 40 poin. Di 2016 (40%) dan 2024 (60%) belum boleh pindah ke BE. */
   const cEarly = [{ time: 1300, open: 2002, high: 2016, low: 2001, close: 2015, volume: 100 }];
   const vEarly = SE.validateSignalLock(lockScalp, cEarly, null);
-  chk('scalp 35% target -> bePlusActive tetap FALSE (belum 50%)', vEarly.status === 'ACTIVE' && vEarly.bePlusActive === false);
+  chk('scalp 40% target -> bePlusActive tetap FALSE (belum TP1)', vEarly.status === 'ACTIVE' && vEarly.bePlusActive === false);
   const cUp = [{ time: 1300, open: 2002, high: 2024, low: 2001, close: 2022, volume: 100 }];
   const vScalp = SE.validateSignalLock(lockScalp, cUp, null);
-  chk('scalp mencapai 50%+ target -> bePlusActive TRUE (saran 0-risk)', vScalp.status === 'ACTIVE' && vScalp.bePlusActive === true && vScalp.slPlus >= 2000);
+  chk('scalp 60% target -> bePlusActive tetap FALSE (SL+ menunggu TP1)', vScalp.status === 'ACTIVE' && vScalp.bePlusActive === false);
+  const cTp1 = [{ time: 1300, open: 2002, high: 2041, low: 1999, close: 2039, volume: 100 }];
+  const vTp1 = SE.validateSignalLock(lockScalp, cTp1, null);
+  chk('scalp TP1 tersentuh -> TP_HIT dengan beProtected TRUE (SL+ baru di TP1)', vTp1.status === 'TP_HIT' && vTp1.beProtected === true);
 
   // Jika setelah bePlusActive harga berbalik dan kena SL lama -> ditandai beProtected
   const cDrop = [{ time: 1400, open: 2010, high: 2012, low: 1975, close: 1978, volume: 100 }];
@@ -647,13 +650,14 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const barHalf = { time: 1100, open: lock.entry, high: halfTargetPrice, low: lock.entry - 0.1 * rLong, close: halfTargetPrice, volume: 100 };
   const vHalf = SE.validateSignalLock(lock, [barHalf], null);
   chk('Scalp pada 0,25R tetap ACTIVE (belum TP1)', vHalf.status === 'ACTIVE');
-  chk('Scalp pada 0,25R mengaktifkan proteksi 0-Risk (bePlusActive)', vHalf.bePlusActive === true);
+  chk('Scalp pada 0,25R: SL+ BELUM aktif (menunggu TP1)', vHalf.bePlusActive === false);
 
   // Candle 2 lanjut naik ke TP1 (0,5R): sah TP_HIT
   const barFull = { time: 1200, open: halfTargetPrice, high: lock.tp1, low: halfTargetPrice - 0.1 * rLong, close: lock.tp1, volume: 100 };
   const vFull = SE.validateSignalLock(lock, [barHalf, barFull], null);
   chk('Scalp mencapai TP1 (0,5R) sah TP_HIT', vFull.status === 'TP_HIT');
   chk('Scalp TP_HIT membawa exitPrice yang presisi sama dengan lock.tp1', vFull.exitPrice === lock.tp1);
+  chk('Scalp TP_HIT menandai beProtected (SL+ tepat di TP1)', vFull.beProtected === true);
 }
 
 {

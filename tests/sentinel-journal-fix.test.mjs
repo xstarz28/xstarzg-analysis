@@ -289,7 +289,11 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
     { time: 1000600, open: 57100, high: 57200, low: 55500, close: 55800 }
   ];
   const verdictProfit = SE.validateSignalLock(lockFilled, candlesProfit, 55800);
-  chk('bePlusActive sah aktif setelah order SHORT terisi dan harga masuk floating profit aman', verdictProfit.bePlusActive === true);
+  chk('SL+ BELUM aktif sebelum TP1 walau harga sudah 61% jalan', verdictProfit.bePlusActive === false);
+  /* SL+ hanya menyala saat TP1 tersentuh (aturan pemilik). */
+  const candlesTp1 = candlesProfit.concat([{ time: 1000900, open: 55800, high: 55600, low: 53900, close: 54100 }]);
+  const verdictTp1 = SE.validateSignalLock(lockFilled, candlesTp1, 54100);
+  chk('SL+ menyala tepat saat TP1 tersentuh (TP_HIT + beProtected)', verdictTp1.status === 'TP_HIT' && verdictTp1.beProtected === true);
 })();
 
 (() => {

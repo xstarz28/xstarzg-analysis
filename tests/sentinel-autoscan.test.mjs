@@ -221,5 +221,11 @@ chk('pemindaian berjalan SEBELUM gerbang cloud yang bisa menghentikan run',
 chk('pasar tutup tetap dilewati (saham/forex akhir pekan)',
   isAssetMarketOpen('BTC/USDT') === true);
 
+/* Gerbang entry telat harus mengukur JARAK KE TP1, bukan 0,5R. Sejak TP1 = 0,5R,
+   batas 0,5R lama sama dengan TP1 sehingga sinyal yang sudah berjalan lolos. */
+chk('gerbang entry telat memakai jarak ke TP1 (bukan 0,5R lama)',
+  sentinelSrc.includes('const lateRatio = tp1Dist > 0 ? (priceRun / tp1Dist)') &&
+  sentinelSrc.includes('lateRatio > 0.6'));
+
 console.log(`\n=== AUTONOMOUS SCAN: ${passed} pass, ${failed} fail ===`);
 if (failed > 0) process.exitCode = 1;

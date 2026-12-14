@@ -1161,10 +1161,18 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
        Skor, veto, dan konsensus TIDAK diubah oleh pemeriksaan ini. */
     const plannedEntry = Number((a.levels && a.levels.entry) || 0);
     const plannedSl = Number((a.levels && a.levels.sl) || 0);
+    const plannedTp1 = Number((a.levels && a.levels.tp1) || 0);
     const plannedRisk = Math.abs(plannedEntry - plannedSl);
     const priceRun = dir === 'LONG' ? (livePrice - plannedEntry) : (plannedEntry - livePrice);
-    if (plannedRisk > 0 && plannedEntry > 0 && (priceRun / plannedRisk) > 0.5) {
-      console.log(`  [${sym} ${tf}] ⏱️ Setup sudah berjalan ${(priceRun / plannedRisk).toFixed(2)}R dari entry — tidak diumumkan (entry telat).`);
+    /* GERBANG JARAK KE TP1, bukan kelipatan R.
+       Dulu batasnya 0,5R. Sejak TP1 dipendekkan ke 0,5R, batas itu SAMA dengan
+       TP1: setup yang harganya sudah di TP1 tetap lolos dan HP menerima sinyal
+       yang sudah berjalan (kasus GBP/USD skor 88 dekat TP1). Sekarang sinyal
+       ditahan bila harga sudah menempuh 60% jarak entry -> TP1. */
+    const tp1Dist = Math.abs(plannedTp1 - plannedEntry);
+    const lateRatio = tp1Dist > 0 ? (priceRun / tp1Dist) : (plannedRisk > 0 ? (priceRun / plannedRisk) : 0);
+    if (plannedEntry > 0 && lateRatio > 0.6) {
+      console.log(`  [${sym} ${tf}] ⏱️ Harga sudah ${Math.round(lateRatio * 100)}% jalan ke TP1 — sinyal tidak diumumkan (setup sudah berjalan, entry telat).`);
       return;
     }
 
