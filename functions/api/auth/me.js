@@ -1,4 +1,4 @@
-import { authenticateRequest } from '../../lib/auth.js';
+import { authenticateRequest, tempSessionRevoked, clearedSessionCookie } from '../../lib/auth.js';
 // Revalidasi sesi saat boot: token diverifikasi kriptografis (tanda tangan + exp),
 // lalu jika D1 terpasang, entitlement VIP yang lebih panjang di database mengesampingkan
 // payload token (otoritatif lintas perangkat).
@@ -11,7 +11,16 @@ async function d1VipUntil(env, email) {
 }
 export async function onRequestGet(context) {
   const user = await authenticateRequest(context.request, context.env);
-  if (!user) return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  if (!user) {
+    /* v2026.126: akses sementara yang sudah dicabut dijawab tegas + cookie sesi
+       dibersihkan, supaya klien langsung menurunkan tier (bukan menyimpan sesi
+       owner yang tidak lagi sah di perangkat). */
+    if (await tempSessionRevoked(context.request, context.env)) {
+      return Response.json({ ok: false, error: 'Akses sementara sudah dicabut.', reason: 'revoked' },
+        { status: 401, headers: { 'Cache-Control': 'no-store', 'Set-Cookie': clearedSessionCookie() } });
+    }
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
   const out = { email: user.email, name: user.name, tier: user.tier, vipUntil: user.vipUntil };
   // Kurangi baca D1: entitlement baru perlu dicek saat token VIP kedaluwarsa atau
   // mendekati kedaluwarsa (<=7 hari). Sesi VIP yang masih jauh dari kedaluwarsa
