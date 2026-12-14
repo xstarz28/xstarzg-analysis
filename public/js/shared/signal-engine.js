@@ -2231,11 +2231,22 @@ export function validateSignalLock(lock, closedCandles, fresh) {
     let maxFavorableDist = 0;
     let bePlusActive = !!lock.bePlusActive;
     let filled = lock.filled === true;
+    /* TAHAP 1 vs RUNNER: setelah TP1 tersentuh, 50% posisi ditutup dan stop
+       pindah ke entry (SL+). Sisa posisi TIDAK ditutup di TP1; ia ditutup di
+       TP2 (SCALP) atau TP3 (SNIPER). Dulu TP1 langsung menutup semuanya,
+       sehingga TP2/TP3 tidak pernah tercatat sebagai hasil. */
+    let tp1Done = lock.tp1Done === true || lock.bePlusActive === true;
+    /* Waktu candle TP1. Stop-at-entry baru boleh dinilai SETELAH bar ini;
+       kalau tidak, wick lama (mis. bar yang menjemput entry) langsung dianggap
+       stop-out padahal TP1 belum terjadi saat itu. */
+    let tp1BarTime = Number(lock.tp1DoneAt) || 0;
 
     for (let i = 0; i < closedCandles.length; i++) {
       const c = closedCandles[i];
       if (!c || c.time <= lock.anchorClosedTime) continue;
       newBars++;
+      const wasFilledBefore = filled;
+      let filledThisBar = false;
 
       // Verifikasi pengisian order: Order LIMIT hanya terisi jika harga pasar masa depan
       // benar-benar menjemput entry (Low <= entry untuk Buy Limit; High >= entry untuk Sell Limit)
@@ -2255,6 +2266,10 @@ export function validateSignalLock(lock, closedCandles, fresh) {
         if (isLong && Number(c.low) <= entry) filled = true;
         if (!isLong && Number(c.high) >= entry) filled = true;
       }
+      /* Candle yang MENJEMPUT entry tidak boleh sekaligus dihitung menembus
+         stop (SL+ = entry). High/low candle itu memang menyentuh entry — itu
+         pengisian order, bukan stop-out. */
+      filledThisBar = !wasFilledBefore && filled;
 
       if (!filled) {
         // Target tersentuh sebelum order limit terjemput -> setup terlewat (unfilled)
@@ -2283,13 +2298,47 @@ export function validateSignalLock(lock, closedCandles, fresh) {
         bePlusActive = true;
       }
 
-      // Cek eksekusi TP / SL
+      /* Tahap TP1: kunci TP1 selesai, stop pindah ke entry, lalu lanjut ke
+         target akhir. Tidak ada exit di sini — itu yang membuat runner hidup. */
+      const hitTp1 = isLong ? (Number(c.high) >= Number(lock.tp1)) : (Number(c.low) <= Number(lock.tp1));
+      if (!tp1Done && hitTp1) {
+        tp1Done = true;
+        tp1BarTime = Number(c.time) || tp1BarTime;
+        bePlusActive = true;
+      }
+
+      if (tp1Done) {
+        /* Runner: stop di entry (SL+). Kena stop = BE_SAVED, bukan kerugian. */
+        const beStop = isLong
+          ? Math.max(Number(entry), Number(lock.slPlus) || Number(entry))
+          : Math.min(Number(entry), Number(lock.slPlus) || Number(entry));
+        const afterTp1 = tp1BarTime > 0 ? Number(c.time) > tp1BarTime : true;
+        const stopHit = !filledThisBar && afterTp1 && (isLong ? (Number(c.low) <= beStop) : (Number(c.high) >= beStop));
+        if (stopHit) {
+          return {
+            status: 'SL_HIT', tp1Done: true, beProtected: true, slPlus: lock.slPlus,
+            reason: 'Runner berhenti di SL+ (entry) setelah TP1 — modal aman',
+            at: c.time, exitPrice: beStop
+          };
+        }
+        const finalTp = brain === 'SCALP' ? Number(lock.tp2) : Number(lock.tp3);
+        const finalTpHit = Number.isFinite(finalTp) && finalTp > 0 &&
+          (isLong ? (Number(c.high) >= finalTp) : (Number(c.low) <= finalTp));
+        if (finalTpHit) {
+          return {
+            status: 'TP_HIT', tp1Done: true, beProtected: true, slPlus: lock.slPlus,
+            reason: (brain === 'SCALP' ? 'TP2 (akhir scalping) tersentuh — setup selesai' : 'TP3 (target sniper) tersentuh — setup selesai'),
+            at: c.time, exitPrice: finalTp
+          };
+        }
+        continue;
+      }
+
+      // Belum TP1: stop awal masih berlaku (SL struktural), TP1 belum jadi exit.
       if (isLong) {
-        if (c.low <= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.sl };
-        if (c.high >= lock.tp1) return { status: 'TP_HIT', reason: 'TP1 tersentuh — 50% ditutup, SL+ pindah ke entry, sisa posisi ke TP2/TP3', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.tp1 };
+        if (c.low <= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: false, slPlus: lock.slPlus, exitPrice: lock.sl };
       } else {
-        if (c.high >= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.sl };
-        if (c.low <= lock.tp1) return { status: 'TP_HIT', reason: 'TP1 tersentuh — 50% ditutup, SL+ pindah ke entry, sisa posisi ke TP2/TP3', at: c.time, beProtected: bePlusActive, slPlus: lock.slPlus, exitPrice: lock.tp1 };
+        if (c.high >= lock.sl) return { status: 'SL_HIT', reason: 'SL tersentuh pada candle closed', at: c.time, beProtected: false, slPlus: lock.slPlus, exitPrice: lock.sl };
       }
     }
     // Masa hidup setup = 24 JAM PENUH untuk SEMUA timeframe, dihitung dari waktu
@@ -2300,7 +2349,7 @@ export function validateSignalLock(lock, closedCandles, fresh) {
     const lifeBars = Math.max(1, Math.ceil((24 * 3600) / lifeTfSec));
     if (newBars > 0 && newBars >= lifeBars) {
       const lastBar = closedCandles[closedCandles.length - 1];
-      return { status: 'EXPIRED', reason: 'Horison setup berakhir tanpa TP/SL (' + newBars + ' candle berlalu)', at: lastBar ? lastBar.time : Date.now(), beProtected: bePlusActive, slPlus: lock.slPlus };
+      return { status: 'EXPIRED', tp1Done: tp1Done, tp1DoneAt: tp1BarTime, reason: 'Horison setup berakhir tanpa TP/SL (' + newBars + ' candle berlalu)', at: lastBar ? lastBar.time : Date.now(), beProtected: bePlusActive, slPlus: lock.slPlus };
     }
     // Pembatalan struktur: flip label SMC saja TIDAK cukup untuk membunuh setup yang
     // sudah direkomendasikan (TF scalping memang sering chop-flip). Invalidasi baru sah
@@ -2322,6 +2371,9 @@ export function validateSignalLock(lock, closedCandles, fresh) {
     return {
       status: 'ACTIVE',
       filled: filled,
+      tp1Done: tp1Done,
+      tp1DoneAt: tp1BarTime,
+      finalTarget: brain === 'SCALP' ? Number(lock.tp2) : Number(lock.tp3),
       bePlusActive: bePlusActive,
       slPlus: lock.slPlus,
       brain: brain,

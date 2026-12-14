@@ -178,7 +178,7 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
   });
 
   chk('Pesan TP2 Tercapai terkirim', sentMessages.length === 3 && sentMessages[2].includes('TAKE PROFIT 2 TERCAPAI!'));
-  chk('Stop Loss digeser ke TP1 setelah TP2', Number(cache.slPlusLocks['XAU/USD'].slPlus) === 2670);
+  chk('Stop Loss tetap di entry (BE) setelah TP2, runner lanjut ke TP3', Number(cache.slPlusLocks['XAU/USD'].slPlus) === 2650 && cache.slPlusLocks['XAU/USD'].tp1Done === true);
 
   // Run cycle 7: harga mencapai target akhir TP3 (2700)
   const candlesTp3 = [...candles];
@@ -293,7 +293,11 @@ await asyncChk('Sentinel tidak boleh mengirim SL+ pada cycle penerbitan sinyal (
   /* SL+ hanya menyala saat TP1 tersentuh (aturan pemilik). */
   const candlesTp1 = candlesProfit.concat([{ time: 1000900, open: 55800, high: 55600, low: 53900, close: 54100 }]);
   const verdictTp1 = SE.validateSignalLock(lockFilled, candlesTp1, 54100);
-  chk('SL+ menyala tepat saat TP1 tersentuh (TP_HIT + beProtected)', verdictTp1.status === 'TP_HIT' && verdictTp1.beProtected === true);
+  chk('SL+ menyala tepat saat TP1 tersentuh (fase runner, bePlusActive)', verdictTp1.status === 'ACTIVE' && verdictTp1.tp1Done === true && verdictTp1.bePlusActive === true);
+  const lockRun = Object.assign({}, lockFilled, { tp1Done: true, tp1DoneAt: 1000900, bePlusActive: true });
+  const candlesTp3 = candlesTp1.concat([{ time: 1001200, open: 54100, high: 54500, low: 49900, close: 50100 }]);
+  const verdictTp3 = SE.validateSignalLock(lockRun, candlesTp3, 50100);
+  chk('Runner SHORT M5 (SCALP) mencapai TP2 -> TP_HIT exitPrice TP2', verdictTp3.status === 'TP_HIT' && verdictTp3.exitPrice === 52000);
 })();
 
 (() => {

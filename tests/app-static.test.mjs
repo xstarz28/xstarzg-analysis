@@ -418,7 +418,7 @@ chk('sinkronisasi mutlak chart & keterangan panel via effectiveLevels oc.lock + 
   app.includes('var RELEASED_STATUS = { TP_HIT: 1, SL_HIT: 1, BE_SAVED: 1, MISSED: 1, CANCELLED: 1, EXPIRED: 1, STRUCTURE_INVALID: 1 };') &&
   app.includes('if (oc && oc.lock && RELEASED_STATUS[oc.status])') &&
   app.includes('ui.verdictReleased') &&
-  app.includes("formatPrice(tp1, symbol)") &&
+  app.includes('formatPrice(finalTarget, symbol)') &&
   eng.includes('tp1 = entry + 0.5 * r;') &&
   eng.includes('rrRatio: (tp1 - entry) / r'));
 

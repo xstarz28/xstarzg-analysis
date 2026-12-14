@@ -1823,6 +1823,8 @@ function recordSignalOutcome(symbol, tf, verdict, lock) {
       status: finalStatus, reason: finalReason, at: Date.now(),
       dir: lock && lock.direction, entry: lock && lock.entry, score: lock && lock.score,
       slPlus: lock && lock.slPlus, bePlusActive: beSaved,
+      exitPrice: (verdict && Number(verdict.exitPrice)) || null,
+      tp1Done: !!(lock && lock.tp1Done),
       // Snapshot lock penuh -> outcome bisa direkonsiliasi terhadap candle asli
       // (jika badge lahir dari feed fabrikasi, lock dipulihkan & badge dicabut).
       lock: lock ? {
@@ -2171,6 +2173,11 @@ function computeQuantEngine(candles, symbol, tf, forceRecalc, lockScope, feedSou
                 var lockModified = false;
                 if (verdict.filled && !lock.filled) {
                   lock.filled = true;
+                  lockModified = true;
+                }
+                if (verdict.tp1Done && !lock.tp1Done) {
+                  lock.tp1Done = true;
+                  lock.tp1DoneAt = Number(verdict.tp1DoneAt) || lock.fillBarTime || Date.now();
                   lockModified = true;
                 }
                 if (verdict.bePlusActive && !lock.bePlusActive && (lock.filled || verdict.filled)) {
@@ -4325,30 +4332,42 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
      sempat jalan ke TP2/TP3. Aturan pemilik: geser SL setelah TP1. */
   var beTriggerRatio = 1.0;
 
-  var effectiveSl = (lock.bePlusActive && num(lock.slPlus) > 0) ? num(lock.slPlus) : sl;
-  /* Lock lama menyimpan SL+ di bawah entry untuk SELL. Level itu bukan stop yang
-     sah di broker dan membuat harga yang belum bergerak dianggap sudah tersentuh.
-     Mulai sekarang level 0-Risk tidak pernah lebih buruk dari harga entry. */
-  if (lock.bePlusActive) effectiveSl = Math.max(Number(effectiveSl) || entry, entry);
+  /* DUA TAHAP: TP1 mengunci 50% + stop ke entry, lalu sisa posisi berjalan ke
+     TP2 (SCALP) atau TP3 (SNIPER). Dulu TP1 langsung menutup lock, jadi TP2/TP3
+     tidak pernah punya kesempatan dan jurnal tidak punya hasil runner. */
+  var tp1Done = lock.tp1Done === true;
+  var finalTarget = brain === 'SCALP' ? num(lock.tp2) : num(lock.tp3);
+  var effectiveSl = num(sl);
+  if (tp1Done) {
+    effectiveSl = isLong ? Math.max(num(entry), num(lock.slPlus) || num(entry)) : Math.min(num(entry), num(lock.slPlus) || num(entry));
+  } else if (lock.bePlusActive && num(lock.slPlus) > 0) {
+    effectiveSl = isLong ? Math.max(num(lock.slPlus), num(entry)) : Math.min(num(lock.slPlus), num(entry));
+  }
   var isPostFillBar = lock.fillBarTime && currentBarTime > lock.fillBarTime;
-  var tpHit = isLong ? (price >= tp1 || (isPostFillBar && high >= tp1)) : (price <= tp1 || (isPostFillBar && low <= tp1));
+  var tpHit1 = isLong ? (price >= tp1 || (isPostFillBar && high >= tp1)) : (price <= tp1 || (isPostFillBar && low <= tp1));
+  var finalHit = num(finalTarget) > 0 && (isLong
+    ? (price >= finalTarget || (isPostFillBar && high >= finalTarget))
+    : (price <= finalTarget || (isPostFillBar && low <= finalTarget)));
   var slHit = isLong ? (price <= effectiveSl || (isPostFillBar && low <= effectiveSl)) : (price >= effectiveSl || (isPostFillBar && high >= effectiveSl));
 
-  if (tpHit) {
-    var verdict = { status: 'TP_HIT', reason: T('ui.jnlTpHitReason', 'TP tersentuh pada pemantauan harga langsung') + ' (' + formatPrice(tp1, symbol) + ')', at: Date.now(), exitPrice: tp1 };
-    if (state.lastAnalysis && state.lastAnalysis.symbol === symbol) state.lastAnalysis.lockCleared = verdict;
-    recordSignalOutcome(symbol, tf, verdict, lock);
-    /* TP1 menutup posisi utama. Sisa posisi tetap dipantau ke TP2 dan TP3
-       lewat runner, supaya target penuh tidak hilang setelah TP1. */
+  /* Tahap 1: TP1 tersentuh. Bukan exit — hanya kunci profit + stop pindah. */
+  if (!tp1Done && tpHit1) {
+    lock.tp1Done = true;
+    lock.tp1DoneAt = currentBarTime || Date.now();
+    tp1Done = true;
+    lock.bePlusActive = true;
+    lock.notifiedSlPlus = true;
+    lock.slPlusAlerted = true;
+    saveSignalLock(symbol, tf, lock);
+    try { notifySlPlusTriggered(symbol, tf, lock); } catch (e) {}
     try { startSignalRunner(lock, symbol, tf); } catch (e) {}
-    saveSignalLock(symbol, tf, null);
-    try { renderSignalJournal(); } catch (e) {}
-    return;
+    effectiveSl = isLong ? Math.max(num(entry), num(lock.slPlus) || num(entry)) : Math.min(num(entry), num(lock.slPlus) || num(entry));
+    slHit = isLong ? (price <= effectiveSl || (isPostFillBar && low <= effectiveSl)) : (price >= effectiveSl || (isPostFillBar && high >= effectiveSl));
   }
 
   if (slHit) {
     var wasAlerted = !!(lock.notifiedSlPlus || lock.slPlusAlerted || lock.slPlusNotified);
-    var isBeExit = !!lock.bePlusActive && num(lock.slPlus) > 0 && wasAlerted;
+    var isBeExit = (tp1Done || !!lock.bePlusActive) && num(lock.slPlus) > 0 && wasAlerted;
     var verdict = {
       status: isBeExit ? 'BE_SAVED' : 'SL_HIT',
       reason: isBeExit
@@ -4366,26 +4385,28 @@ function monitorLiveSignalProgress(symbol, tf, price, high, low) {
     return;
   }
 
-  // Pemicu SL+ (0-Risk):
-  // HANYA boleh dihitung dari harga LIVE saat ini setelah order terisi,
-  // BUKAN dari high lampau candle sebelum order terjemput!
-  var favDist = isLong ? (price - entry) : (entry - price);
-  /* Skala harga harus cocok dengan simbol. Feed berskala lain (pair hasil
-     pencarian bursa) tidak boleh memicu alarm 0-Risk. */
-  var livePriceOk = num(price) > 0 && (typeof isPriceCompatibleWithSymbol !== 'function' || isPriceCompatibleWithSymbol(price, symbol));
-  if (livePriceOk && !lock.bePlusActive && targetDist > 0 && favDist >= beTriggerRatio * targetDist) {
-    lock.bePlusActive = true;
-    lock.notifiedSlPlus = true;
-    lock.slPlusAlerted = true;
-    try { notifySlPlusTriggered(symbol, tf, lock); } catch (e) {}
-    saveSignalLock(symbol, tf, lock);
-    if (state.lastAnalysis && state.lastAnalysis.lockedSignal) {
-      state.lastAnalysis.bePlusActive = true;
-      renderAllVisuals(state.lastAnalysis);
-    }
-  } else {
-    scheduleLiveJournalUpdate();
+  if (tp1Done && finalHit) {
+    var tpVerdict = {
+      status: 'TP_HIT',
+      reason: (brain === 'SCALP' ? 'TP2 (akhir scalping) tersentuh — setup selesai' : 'TP3 (target sniper) tersentuh — setup selesai') + ' (' + formatPrice(finalTarget, symbol) + ')',
+      at: Date.now(),
+      beProtected: true,
+      slPlus: lock.slPlus,
+      exitPrice: finalTarget
+    };
+    if (state.lastAnalysis && state.lastAnalysis.symbol === symbol) state.lastAnalysis.lockCleared = tpVerdict;
+    recordSignalOutcome(symbol, tf, tpVerdict, lock);
+    saveSignalLock(symbol, tf, null);
+    try { renderSignalJournal(); } catch (e) {}
+    return;
   }
+
+  /* Runner masih jalan: simpan status dan kembali ke layar. */
+  if (tp1Done) {
+    scheduleLiveJournalUpdate();
+    return;
+  }
+  scheduleLiveJournalUpdate();
 }
 /* v2026.60: janji banner "menyambung ulang" kini DIPENUHI — jika candle saat ini
    ESTIMASI, klien mencoba lagi feed broker asli tiap 45 detik dan langsung menukar

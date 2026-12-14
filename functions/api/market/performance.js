@@ -13,24 +13,30 @@ const CORS = {
   'Cache-Control': 'public, max-age=300'
 };
 
-/* R multiple per hasil akhir, diselaraskan dengan manajemen posisi yang memang
-   diajarkan ke pengguna: TP1 adalah target struktural pertama (~1.1R pada doktrin
-   SNIPER), 50% posisi ditutup di TP1 dan sisanya digeser ke Break-Even.
-     TP_HIT   = +1.1R   (seluruh posisi ditutup di TP1)
-     BE_SAVED = +0.55R  (50% di TP1, sisa ditutup di entry — bukan 0R)
-     SL_HIT   = -1R
+/* R multiple per hasil akhir, mengikuti manajemen posisi dua tahap yang sekarang
+   dijalankan engine: 50% ditutup di TP1 (0,5R), stop sisa pindah ke entry, dan
+   runner keluar penuh di TP2 (SCALP, 1,5R) atau TP3 (SNIPER, 2R).
+     TP_HIT SCALP  = 0,5×0,5 + 0,5×1,5 = +1,00R
+     TP_HIT SNIPER = 0,5×0,5 + 0,5×2,0 = +1,25R
+     BE_SAVED      = 0,5×0,5 + 0,5×0   = +0,25R (sisa ditutup di entry)
+     SL_HIT        = -1R
    Setup yang tidak pernah terisi (EXPIRED / CANCELLED / MISSED) dan invalidasi
-   struktur bernilai 0R: itu bukan trade, jadi tidak mengubah win rate. Angka ini
-   lebih konservatif daripada label "1:2" lama yang tidak pernah dipublikasikan. */
+   struktur bernilai 0R: itu bukan trade, jadi tidak mengubah win rate. */
 const R_BY_STATUS = {
-  TP_HIT: 1.1,
-  BE_SAVED: 0.55,
+  BE_SAVED: 0.25,
   SL_HIT: -1,
   STRUCTURE_INVALID: 0,
   EXPIRED: 0,
   CANCELLED: 0,
   MISSED: 0
 };
+
+/* TP_HIT bergantung horizon: scalping keluar di TP2 (1,5R pada sisa 50%),
+   sniper keluar di TP3 (2R pada sisa 50%). */
+function rForStatus(status, tf) {
+  if (status === 'TP_HIT') return horizonOfTf(tf) === 'scalping' ? 1.0 : 1.25;
+  return Object.prototype.hasOwnProperty.call(R_BY_STATUS, status) ? R_BY_STATUS[status] : 0;
+}
 
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS });
@@ -77,7 +83,7 @@ export function aggregatePerformance(rows = []) {
     Number(a.at || a.issued_at || 0) - Number(b.at || b.issued_at || 0));
   chronological.forEach((row, index) => {
     const status = String(row.status || row.outcome_status || '').toUpperCase();
-    const r = Object.prototype.hasOwnProperty.call(R_BY_STATUS, status) ? R_BY_STATUS[status] : 0;
+    const r = rForStatus(status, row.tf);
     byStatus[status] = (byStatus[status] || 0) + 1;
     if (status === 'TP_HIT') wins++;
     else if (status === 'SL_HIT') losses++;

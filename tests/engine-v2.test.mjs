@@ -182,7 +182,10 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('candle baru aman -> lock ACTIVE', v.status === 'ACTIVE');
   // TP hit
   v = SE.validateSignalLock(lock, [{ time: 1200, open: 101, high: 103.5, low: 100.6, close: 103.1, volume: 1 }], null);
-  chk('TP tersentuh -> setup selesai (unlock)', v.status === 'TP_HIT');
+  chk('TP1 tersentuh -> ACTIVE fase runner (tp1Done), bukan unlock', v.status === 'ACTIVE' && v.tp1Done === true);
+  const lockRun = Object.assign({}, lock, { tp1Done: true, tp1DoneAt: 1200, bePlusActive: true, filled: true, slPlus: 100 });
+  v = SE.validateSignalLock(lockRun, [{ time: 1300, open: 104, high: 109.5, low: 103.6, close: 109.1, volume: 1 }], null);
+  chk('SNIPER runner mencapai TP3 -> TP_HIT dengan exitPrice TP3', v.status === 'TP_HIT' && v.exitPrice === 109);
   // SL hit
   v = SE.validateSignalLock(lock, [{ time: 1200, open: 100, high: 101, low: 97.2, close: 97.4, volume: 1 }], null);
   chk('SL ditembus -> invalidated (unlock)', v.status === 'SL_HIT');
@@ -489,7 +492,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   // TP tetap menang melawan usia: candle menyentuh tp1 duluan => TP_HIT
   const c2 = mkCandles(30, t0); c2[3].high = 102.6;
   const v2 = SE.validateSignalLock(lock, c2, null);
-  chk('TP tersentuh lebih dulu => TP_HIT (usia setup tidak membatalkan win)', v2.status === 'TP_HIT');
+  chk('TP1 tersentuh lebih dulu => hasil membawa tp1Done (bukan kalah)', v2.tp1Done === true);
 }
 
 /* ---------- 25. ZERO-RISK SL+ & DUAL-BRAIN PROTEKSI MODAL ---------- */
@@ -513,9 +516,13 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const cUp = [{ time: 1300, open: 2002, high: 2024, low: 2001, close: 2022, volume: 100 }];
   const vScalp = SE.validateSignalLock(lockScalp, cUp, null);
   chk('scalp 60% target -> bePlusActive tetap FALSE (SL+ menunggu TP1)', vScalp.status === 'ACTIVE' && vScalp.bePlusActive === false);
-  const cTp1 = [{ time: 1300, open: 2002, high: 2041, low: 1999, close: 2039, volume: 100 }];
+  const cTp1 = [{ time: 1300, open: 1999.5, high: 2041, low: 1999, close: 2039, volume: 100 }];
   const vTp1 = SE.validateSignalLock(lockScalp, cTp1, null);
-  chk('scalp TP1 tersentuh -> TP_HIT dengan beProtected TRUE (SL+ baru di TP1)', vTp1.status === 'TP_HIT' && vTp1.beProtected === true);
+  chk('scalp TP1 tersentuh -> ACTIVE fase runner + bePlusActive TRUE', vTp1.status === 'ACTIVE' && vTp1.tp1Done === true && vTp1.bePlusActive === true);
+  const lockRunScalp = Object.assign({}, lockScalp, { tp1Done: true, tp1DoneAt: 1300, bePlusActive: true, filled: true, slPlus: 2000 });
+  const cTp2 = [{ time: 1400, open: 2045, high: 2061, low: 2042, close: 2058, volume: 100 }];
+  const vTp2 = SE.validateSignalLock(lockRunScalp, cTp2, null);
+  chk('scalp runner mencapai TP2 -> TP_HIT dengan exitPrice TP2', vTp2.status === 'TP_HIT' && vTp2.exitPrice === 2060);
 
   // Jika setelah bePlusActive harga berbalik dan kena SL lama -> ditandai beProtected
   const cDrop = [{ time: 1400, open: 2010, high: 2012, low: 1975, close: 1978, volume: 100 }];
@@ -569,7 +576,10 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
     { time: 1200, open: 87.10, high: 87.55, low: 87.05, close: 87.52, volume: 100 }
   ];
   const vFilled = SE.validateSignalLock(lockUnfilled, barsFilled, null);
-  chk('Order limit terjemput -> kemudian capai target sah menjadi TP_HIT', vFilled.status === 'TP_HIT');
+  chk('Order limit terjemput -> TP1 jadi fase runner (tp1Done)', vFilled.status === 'ACTIVE' && vFilled.tp1Done === true);
+  const barsRunner = barsFilled.concat([{ time: 1300, open: 87.6, high: 88.2, low: 87.55, close: 88.1, volume: 100 }]);
+  const vRunner = SE.validateSignalLock(lockUnfilled, barsRunner, null);
+  chk('Runner SNIPER mencapai TP3 -> TP_HIT', vRunner.status === 'TP_HIT' && vRunner.exitPrice === 88);
 
   // 3. Kasus NZD/JPY terbalik: TP1 di bawah harga jangkar / harga live (87.07 vs 87.328)
   const lockInverted = {
@@ -655,9 +665,8 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   // Candle 2 lanjut naik ke TP1 (0,5R): sah TP_HIT
   const barFull = { time: 1200, open: halfTargetPrice, high: lock.tp1, low: halfTargetPrice - 0.1 * rLong, close: lock.tp1, volume: 100 };
   const vFull = SE.validateSignalLock(lock, [barHalf, barFull], null);
-  chk('Scalp mencapai TP1 (0,5R) sah TP_HIT', vFull.status === 'TP_HIT');
-  chk('Scalp TP_HIT membawa exitPrice yang presisi sama dengan lock.tp1', vFull.exitPrice === lock.tp1);
-  chk('Scalp TP_HIT menandai beProtected (SL+ tepat di TP1)', vFull.beProtected === true);
+  chk('Scalp mencapai TP1 (0,5R) -> fase runner (tp1Done)', vFull.status === 'ACTIVE' && vFull.tp1Done === true);
+  chk('Runner menunggu TP2 (bukan exit di TP1)', vFull.finalTarget === lock.tp2);
 }
 
 {

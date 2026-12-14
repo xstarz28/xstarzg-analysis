@@ -22,20 +22,20 @@ test('aggregatePerformance menghitung win rate, R, profit factor, dan drawdown s
   assert.equal(s.filled, 4); // W + L + BE = setup yang benar-benar terisi
   assert.equal(s.expired, 1);
   assert.equal(s.tp1HitRate, 75); // 3 dari 4 posisi terisi menyentuh TP1 (2 TP + 1 BE)
-  // Urut kronologis: TP(+1.1) -> SL(-1) -> TP(+1.1) -> BE(+0.55) -> invalid(0) -> expired(0)
+  // Urut kronologis (ladder baru): TP sniper(+1.25) -> SL(-1) -> TP sniper(+1.25) -> BE(+0.25) -> invalid(0) -> expired(0)
   assert.equal(s.totalR, 1.75);
   assert.equal(s.avgR, 0.29);
   assert.equal(s.profitFactor, 2.75); // grossWin 2.75 / grossLoss 1
   assert.deepEqual(s.curve, [
     { i: 0, r: 0 },
-    { i: 1, r: 1.1 },
-    { i: 2, r: 0.1 },
-    { i: 3, r: 1.2 },
+    { i: 1, r: 1.25 },
+    { i: 2, r: 0.25 },
+    { i: 3, r: 1.5 },
     { i: 4, r: 1.75 },
     { i: 5, r: 1.75 },
     { i: 6, r: 1.75 }
   ]);
-  assert.equal(s.maxDD, 1); // puncak 1.1 -> 0.1
+  assert.equal(s.maxDD, 1); // puncak 1.25 -> 0.25
   assert.equal(s.byStatus.SL_HIT, 1);
 });
 

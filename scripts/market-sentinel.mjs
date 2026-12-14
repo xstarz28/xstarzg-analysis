@@ -1685,36 +1685,40 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
 
     await sendFn(tpMsg, { id: tpMsg, en: tpMsgEn });
 
+    /* Dua tahap: TP1 = kunci 50% + stop ke entry, posisi TETAP hidup dan
+       mengejar target akhir. Exit penuh baru di TP2 (SCALP) atau TP3 (SNIPER). */
+    const isScalpLock = String(activeLock.brain || '').toUpperCase() === 'SCALP' || /^M(5|15)$/i.test(String(activeLock.tf || ''));
+    const finalTp = isScalpLock ? 2 : 3;
+
     if (tp.n === 1) {
-      // Kunci break-even untuk sisa posisi (jangan pernah melonggarkan SL+ yang sudah aman).
       const currentPlus = Number(activeLock.slPlus);
       activeLock.slPlus = Number.isFinite(currentPlus)
         ? (isLong ? Math.max(entry, currentPlus) : Math.min(entry, currentPlus))
         : entry;
       activeLock.bePlusActive = true;
-      if (!tpPlan.some(next => next.n > 1)) {
-        await syncJournalToCloud({
-          action: 'record_outcome',
-          outcome: { id: activeLock.id, symbol: sym, tf: activeLock.tf, status: 'TP_HIT', reason: 'Target Take Profit 1 tercapai', at: Date.now() }
-        });
-        delete cache.slPlusLocks[lockKey];
-        return;
-      }
+      activeLock.notifiedSlPlus = true;
+      activeLock.slPlusAlerted = true;
+      activeLock.slPlusBarTime = lastBar ? lastBar.time : Date.now();
+      activeLock.tp1Done = true;
+      activeLock.tp1DoneAt = lastBar ? lastBar.time : Date.now();
       await syncJournalToCloud({ action: 'save_lock', lock: activeLock });
       return;
     }
 
-    if (tp.n === 2) {
-      activeLock.slPlus = Number(activeLock.tp1) || activeLock.slPlus;
-      activeLock.bePlusActive = true;
+    if (tp.n < finalTp) {
       await syncJournalToCloud({ action: 'save_lock', lock: activeLock });
       return;
     }
 
     activeLock.status = 'CLOSED';
+    activeLock.finalTargetAt = Date.now();
     await syncJournalToCloud({
       action: 'record_outcome',
-      outcome: { id: activeLock.id, symbol: sym, tf: activeLock.tf, status: 'TP_HIT', reason: 'Target Take Profit 3 tercapai', at: Date.now() }
+      outcome: {
+        id: activeLock.id, symbol: sym, tf: activeLock.tf, status: 'TP_HIT',
+        reason: `Target Take Profit ${tp.n} (target akhir ${isScalpLock ? 'scalping' : 'sniper'}) tercapai`,
+        exitPrice: tp.level, beProtected: true, at: Date.now()
+      }
     });
     delete cache.slPlusLocks[lockKey];
     return;
@@ -1760,8 +1764,10 @@ export async function processInstrumentAnalysis({ inst, candles, a, cache, sendF
           id: activeLock.id,
           symbol: sym,
           tf: activeLock.tf,
-          status: 'TP_HIT',
-          reason: 'TP1 tercapai lebih dulu sebelum candle SL (terverifikasi replay candle)',
+          status: 'BE_SAVED',
+          reason: 'TP1 tercapai lebih dulu, lalu stop BE di entry (terverifikasi replay candle)',
+          exitPrice: Number(activeLock.slPlus) || Number(activeLock.entry),
+          beProtected: true,
           at: Number(replayPrior.at) * 1000
         }
       });
