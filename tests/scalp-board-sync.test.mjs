@@ -49,14 +49,14 @@ test('label REF dijelaskan: pasar tutup vs candle belum lolos gerbang', () => {
   assert.match(app, /a\.sessionInfo\.isOptimal === false/);
 });
 
-test('kolom header scalping memakai TP 0,5R / 2R / 3R', () => {
+test('kolom header scalping memakai TP 0,5R / 1,5R / 2R', () => {
   assert.match(html, /TP1 0,5R/);
-  assert.match(html, /TP2 2R/);
-  assert.match(html, /TP3 3R/);
+  assert.match(html, /TP2 1,5R/);
+  assert.match(html, /TP3 2R/);
 });
 
 test('kinerja papan dihitung dari kejadian nyata papan (TP dan SL), bukan jurnal', () => {
-  assert.match(screener, /KINERJA PAPAN — dari kejadian nyata di papan ini/);
+  assert.match(screener, /KINERJA SCALPING M5 — dari kejadian nyata di papan ini/);
   assert.match(screener, /slHit: true/);
   assert.match(screener, /const done = hist\.filter\(h => h\.tp \|\| h\.slHit\)/);
   // Daftar riwayat yang DITAMPILKAN tetap hanya TP yang tersentuh.

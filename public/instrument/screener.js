@@ -246,6 +246,20 @@ const CLASS_LABEL = {
   METALS: tx('Logam', 'Metals'),
   COMMODITIES: tx('Komoditas', 'Commodities')
 };
+
+/* Label kelas aset dari katalog, bukan dari default tabel. Dulu baris scalping
+   GBP/USD ditulis CRYPTO karena baris tanpa assetClass mewarisi default tabel
+   crypto — pembaca mengira itu pair kripto. */
+function assetLabelOf(sym, fallback) {
+  const s = String(sym || '').toUpperCase();
+  try {
+    const hit = (state.catalog || []).find(i => String(i.symbol || '').toUpperCase() === s);
+    if (hit && hit.assetClass) return CLASS_LABEL[hit.assetClass] || hit.assetClass;
+  } catch (e) {}
+  if (/^[A-Z]{3}\/[A-Z]{3}$/.test(s)) return CLASS_LABEL.FOREX;
+  const key = String(fallback || '').toUpperCase();
+  return CLASS_LABEL[key] || fallback || '';
+}
 const TIER_CLASS = { ELITE: 'tier-elite', PRO: 'tier-pro' };
 
 /* ------------------------------- utilitas -------------------------------- */
@@ -748,10 +762,14 @@ function applyM5Trigger(row, candles, stack, source, opts) {
       if (readyNow) {
         if (latch) {
           latch.bad = 0;
+          latch.paused = '';
+          latch.lastPrice = isFinite(lastClose) ? lastClose : latch.lastPrice;
         } else if (matured && levelsNow && isFinite(levelsNow.entry)) {
           /* READY pertama: level dibekukan di sini dan TIDAK ikut berubah tiap
              siklus. Satu level, satu alarm — bukan level baru tiap 15 detik. */
-          latch = { since: Date.now(), dir: row.direction, score: m5.confluenceScore, levels: levelsNow, bad: 0 };
+          latch = { since: Date.now(), dir: row.direction, score: m5.confluenceScore, levels: levelsNow, bad: 0,
+            assetClass: row.assetClass || 'CRYPTO', table: row.binanceSymbol ? 'cex' : (row.poolAddress ? 'dex' : 'tradfi'),
+            lastPrice: isFinite(lastClose) ? lastClose : null };
           state.m5Latch.set(row.symbol, latch);
           saveLatchStore();
         }
@@ -791,20 +809,31 @@ function applyM5Trigger(row, candles, stack, source, opts) {
           latch.bad = 0;
         }
         if (why) {
-          /* READY dilepas hanya dengan sebab yang bisa ditunjuk, dan sebabnya
-             ikut disimpan supaya kolom rencana menyebut alasan pembatalan. */
-          state.m5Lost.set(row.symbol, {
-            at: Date.now(),
-            dir: latch.dir,
-            score: latch.score,
-            levels: latch.levels,
-            reason: why
-          });
-          state.m5Latch.delete(row.symbol);
-          state.m5ReadySince.delete(row.symbol);
-          saveLatchStore();
-          latch = null;
-          readySince = 0;
+          /* HANYA harga yang membatalkan rencana alarm. Dulu feed yang sesaat
+             kosong, gate yang menolak satu siklus, atau skor yang turun
+             sedikit langsung menghapus level yang sudah dipasang pengguna di
+             alarm harga — barisnya hilang dan rencananya lenyap. Sekarang
+             rencana DITAHAN dengan sebab tertulis sampai harga benar-benar
+             menyentuh entry, SL, atau TP1. */
+          if (why === 'sl' || why === 'tp1') {
+            state.m5Lost.set(row.symbol, {
+              at: Date.now(),
+              dir: latch.dir,
+              score: latch.score,
+              levels: latch.levels,
+              reason: why
+            });
+            state.m5Latch.delete(row.symbol);
+            state.m5ReadySince.delete(row.symbol);
+            saveLatchStore();
+            latch = null;
+            readySince = 0;
+          } else {
+            latch.paused = why;
+            latch.pausedAt = Date.now();
+            latch.pausedCount = (latch.pausedCount || 0) + 1;
+            saveLatchStore();
+          }
         }
       } else {
         state.m5ReadySince.delete(row.symbol);
@@ -845,7 +874,10 @@ function applyM5Trigger(row, candles, stack, source, opts) {
         heldMs: latch ? Date.now() - latch.since : 0,
         /* ready = trigger searah bertahan readyConfirmMs, lalu DITAHAN sampai
            batal secara sah (arah berbalik / SL tembus / rusak 2 siklus). */
-        ready: !!latch
+        ready: !!latch,
+        paused: latch ? (latch.paused || '') : '',
+        planDir: latch ? (latch.dir || '') : '',
+        latchTable: latch ? (latch.table || '') : ''
       };
     }
 
@@ -860,8 +892,11 @@ function enrichTriggers(rows) {
   if (scalpViewOn()) {
     /* Ambil 10 skor tertinggi tanpa ambang: papan scalping harus tetap terisi
        walaupun sniper H1 sedang menahan semua instrumen. */
+    /* 18 kandidat, bukan 10: papan scalping yang hanya berisi satu setup bukan
+       karena pasar tidak punya peluang, tetapi karena kandidat M5-nya tidak
+       pernah dihitung. Biaya tambahan tetap dibatasi mapLimit di bawah. */
     scalpPool = rows.filter(r => !r.pass)
-      .sort((a, b) => (Number(b.quality) || 0) - (Number(a.quality) || 0)).slice(0, 10);
+      .sort((a, b) => (Number(b.quality) || 0) - (Number(a.quality) || 0)).slice(0, 18);
   }
   /* Baris yang sedang memegang level READY (latch) HARUS ikut diperiksa M5
      supaya level lama langsung gugur bila pasar sudah berubah — tanpa ini
@@ -1237,10 +1272,20 @@ function scoreCell(row) {
 function dirCell(row) {
   const td = document.createElement('td');
   td.setAttribute('data-l', colLabel('Arah', 'Direction'));
+  /* Baris alarm menampilkan ARAH RENCANA (level yang dibekukan), bukan bias H1
+     siklus ini. Dulu arah berubah jadi NEUTRAL padahal rencana alarm tetap SELL,
+     sehingga barisnya terbaca seperti setup yang berbeda. */
+  const shownDir = (row._alarm && row.m5 && row.m5.planDir) ? row.m5.planDir : row.direction;
   const span = document.createElement('span');
-  span.className = row.direction === 'LONG' ? 'bias-long' : (row.direction === 'SHORT' ? 'bias-short' : 'bias-flat');
-  span.textContent = row.direction || '—';
+  span.className = shownDir === 'LONG' ? 'bias-long' : (shownDir === 'SHORT' ? 'bias-short' : 'bias-flat');
+  span.textContent = shownDir || '—';
   td.appendChild(span);
+  if (row._alarm && row.m5 && row.m5.planDir) {
+    const planTag = document.createElement('span');
+    planTag.className = 'sub';
+    planTag.textContent = tx('arah rencana alarm', 'the alarm plan direction');
+    td.appendChild(planTag);
+  }
   /* Skor dekat 50 = tidak ada tekanan arah. Menampilkan "SELL" telanjang pada
      skor 51 membuat orang mengira TF besar sudah kompak sell, padahal terminal
      akan menulis NETRAL untuk angka yang sama. Beri penanda eksplisit. */
@@ -1287,6 +1332,12 @@ function tfCell(row) {
     trig.textContent = running
       ? tf('M5 ▶ RUNNING — entry {entry} sudah lewat', 'M5 ▶ RUNNING — entry {entry} already passed',
         { entry: fmtPrice(row.m5.levels && row.m5.levels.entry) })
+      : row.m5.ready && row.m5.paused
+      ? 'ALARM DITAHAN · ' + fmtPrice(row.m5.levels && row.m5.levels.entry) + ' — ' +
+        (row.m5.paused === 'dir' ? tx('arah M5 berbalik, level tetap', 'M5 direction flipped, level unchanged')
+          : row.m5.paused === 'feed' || row.m5.paused === 'stale' ? tx('feed M5 sedang jeda, level tetap', 'M5 feed paused, level unchanged')
+          : row.m5.paused === 'veto' ? tx('gate menolak siklus ini, level tetap', 'gate rejected this cycle, level unchanged')
+          : tx('skor turun siklus ini, level tetap', 'score fell this cycle, level unchanged'))
       : row.m5.ready
       ? 'M5 ✓ SETUP @ ' + fmtPrice(row.m5.levels && row.m5.levels.entry) + ' — ' + tx('cek terminal', 'check the terminal')
       : row.m5.snapshotOnly && row.m5.engineOk && row.m5.direction === row.direction
@@ -1308,6 +1359,10 @@ function tfCell(row) {
       trig.title = row.m5.feedProblem === 'feed'
         ? tx('M5 feed estimasi — tunggu feed asli', 'M5 feed is an estimate — wait for a real feed')
         : tx('M5 data basi — tunggu candle baru (market tutup atau feed berhenti)', 'M5 data is stale — wait for a new candle (market closed or feed stopped)');
+    }
+    if (!trig.title && row.m5.ready && row.m5.paused) {
+      trig.title = tx('Level entry dibekukan dan TIDAK berubah walau data/gate sedang jeda. Rencana alarm tetap berlaku sampai harga menyentuh entry (jadi setup), SL, atau TP1.',
+        'The entry level is frozen and does NOT change while data or the gate is paused. The alarm plan stands until price touches the entry (it becomes a setup), the stop, or TP1.');
     }
     trig.title = trig.title || (row.m5.ready
       ? tf('READY bertahan {min} mnt — level entry dibekukan di {entry} dan TIDAK berubah tiap siklus. Alarm/order dari level ini berlaku sampai batal: arah M5 berbalik, harga menembus SL, atau gate menolak 2 siklus berturut-turut.',
@@ -1410,7 +1465,52 @@ function saveLatchStore() {
     if (state.m5Latch.has(sym)) return;
     state.m5ReadySince.set(sym, at);
   });
+  /* READY dari snapshot harus TAMPIL saat halaman dibuka, bukan setelah siklus
+     scan pertama (yang bisa 15-30 detik). Tanpa ini baris yang tadi ditandai
+     "pasang alarm di <entry>" terlihat hilang saat pengguna kembali ke halaman. */
+  try { if (seedLatchRows()) renderCex(); } catch (e) {}
 })();
+
+/* Bangun baris tabel dari level READY yang tersimpan. Dipakai saat halaman
+   dimuat dan sebelum tiap siklus scan, supaya level alarm tidak berkedip hilang. */
+function seedLatchRows() {
+  let added = 0;
+  try {
+    const now = Date.now();
+    state.m5Latch.forEach((v, sym) => {
+      if (!v || !v.levels || !isFinite(Number(v.levels.entry))) return;
+      if (now - Number(v.since || 0) > LATCH_TTL) return;
+      const table = v.table || (String(v.assetClass || '').toUpperCase() === 'CRYPTO' ? 'cex' : 'tradfi');
+      if (table !== 'cex') return;
+      const key = String(sym).toUpperCase();
+      if (state.cexRows.has(key)) return;
+      const lv = v.levels;
+      const px = Number(v.lastPrice) > 0 ? Number(v.lastPrice) : null;
+      const score = Number(v.score) || 0;
+      const row = {
+        symbol: key, name: key, assetClass: 'CRYPTO', price: px, changePct: null,
+        score: score, quality: score, tier: 'READY', eligible: true,
+        direction: String(v.dir || '').toUpperCase(), action: 'WAIT',
+        agreement: null, tfRows: [], winRate: null, levels: lv, vetoes: [], gates: [],
+        timeframe: 'H1', extra: true, scanAt: now, seeded: true,
+        binanceSymbol: key.replace('/', ''), h1Candles: null, d1Candles: null,
+        source: 'latch', at: now,
+        m5: {
+          score: score, direction: String(v.dir || '').toUpperCase(), eligible: true,
+          scalpEligible: false, levels: lv, livePrice: px,
+          entryPassed: false, tp1Passed: false, feedProblem: '', snapshotOnly: false,
+          engineOk: true, readyNow: false, readySince: Number(v.since) || now,
+          stableMs: now - (Number(v.since) || now), heldMs: now - (Number(v.since) || now),
+          ready: true, paused: v.paused || '', latchTable: 'cex'
+        }
+      };
+      row.pass = true;
+      state.cexRows.set(key, row);
+      added++;
+    });
+  } catch (e) {}
+  return added;
+}
 
 /* Lencana NEW hanya berguna untuk instrumen yang benar-benar baru masuk daftar.
    Satu jam setelah pertama terlihat, instrumen itu bukan berita lagi. */
@@ -1745,13 +1845,24 @@ function renderGatePanel(all) {
 }
 
 function renderCex() {
+  /* Level READY tersimpan dimasukkan lagi di sini, karena peta baris diganti
+     utuh oleh tiap siklus scan (pair tambahan yang tidak dipindai bisa hilang). */
+  try { seedLatchRows(); } catch (e) {}
   const all = [...state.cexRows.values()];
   const looseTh = Math.max(40, CFG.minScore - 8);
   const passRows = all.filter(r => r.pass);
   passRows.forEach(r => { r._cand = false; });
   const candRows = looseMode ? all.filter(r => !r.pass && r.score >= looseTh) : [];
   candRows.forEach(r => { r._cand = true; });
-  const rows = passRows.concat(candRows).sort((a, b) =>
+  /* Baris yang memegang level READY (alarm sudah dipasang pengguna) SELALU
+     tampil, walau gate H1 menolaknya di siklus ini. Dulu barisnya keluar dari
+     tabel live lalu pindah ke riwayat sebagai "keluar daftar", jadi alarm yang
+     sudah dipasang terlihat hilang. Level tetap dibekukan sampai harga
+     menyentuh entry, SL, atau TP1. */
+  const passSet = new Set(passRows.map(r => r.symbol));
+  const alarmRows = all.filter(r => r.m5 && r.m5.ready && !passSet.has(r.symbol));
+  alarmRows.forEach(r => { r._alarm = true; });
+  const rows = passRows.concat(alarmRows).concat(candRows).sort((a, b) =>
     (a._cand ? 1 : 0) - (b._cand ? 1 : 0) ||
     ((b.m5 && b.m5.ready) ? 1 : 0) - ((a.m5 && a.m5.ready) ? 1 : 0) ||
     (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
@@ -1768,7 +1879,7 @@ function renderCex() {
   const liveBySym = {};
   all.forEach(r => { liveBySym[r.symbol] = r; });
   const seen = {};
-  passRows.forEach(r => {
+  [...passRows, ...alarmRows].forEach(r => {
     seen[r.symbol] = true;
     const prev = hist[r.symbol] || {};
     /* Episode baru = simbol ini sebelumnya keluar daftar (punya reason). Dalam
@@ -2526,9 +2637,27 @@ function scalpTerminalLocks() {
 /* Status satu setup terhadap harga terakhir. Hanya harga SEGAR (dari siklus
    scan) yang boleh memindahkan status, jadi tidak ada TP yang dicatat dari
    harga basi. */
+/* Tangga TP papan scalping: TP1 0,5R, TP2 1,5R, TP3 2R dari entry & SL yang
+   tayang. Level dari sumber lain (snapshot lama / lock terminal) bisa memakai
+   tangga berbeda, sehingga kolom TP1/TP2/TP3 tidak berurutan (kasus TSLA: TP3 di
+   bawah TP2). Kalau level yang tersimpan tidak cocok dengan tangga ini, hitung
+   ulang dari entry & SL supaya yang tampil dan yang dipakai menilai sama. */
+function scalpLadder(dir, lv) {
+  const entry = Number(lv && lv.entry), sl = Number(lv && lv.sl);
+  const risk = Math.abs(entry - sl);
+  const sign = dir === 'SHORT' ? -1 : 1;
+  const calc = (mult) => (risk > 0 && Number.isFinite(entry) ? entry + sign * mult * risk : 0);
+  const stored = [Number(lv && lv.tp1), Number(lv && lv.tp2), Number(lv && lv.tp3)];
+  const want = [0.5, 1.5, 2].map(calc);
+  const near = (a, b) => Number.isFinite(a) && b > 0 && Math.abs(a - b) <= Math.abs(b) * 0.03;
+  const ok = risk > 0 && stored.every((v, i) => near(v, want[i]));
+  return { entry, sl, tp1: ok ? stored[0] : want[0], tp2: ok ? stored[1] : want[1], tp3: ok ? stored[2] : want[2] };
+}
+
 function scalpStatusOf(dir, lv, px) {
-  const entry = Number(lv.entry), sl = Number(lv.sl);
-  const tp1 = Number(lv.tp1), tp2 = Number(lv.tp2), tp3 = Number(lv.tp3);
+  const ladder = scalpLadder(dir, lv);
+  const entry = ladder.entry, sl = ladder.sl;
+  const tp1 = ladder.tp1, tp2 = ladder.tp2, tp3 = ladder.tp3;
   if (!Number.isFinite(px) || px <= 0) return { state: 'WAIT_PRICE' };
   const short = dir === 'SHORT';
   const reached = (level) => Number.isFinite(level) && level > 0 && (short ? px <= level : px >= level);
@@ -2597,8 +2726,11 @@ function scalpRows() {
     const sym = String(l.symbol).toUpperCase();
     if (merged[sym]) return;
     merged[sym] = {
-      symbol: l.symbol, asset: 'CRYPTO', dir: String(l.direction || '').toUpperCase(),
-      score: Number(l.confluenceScore) || 0, quality: Number(l.confluenceScore) || 0,
+      symbol: l.symbol, asset: assetLabelOf(l.symbol, 'CRYPTO'), dir: String(l.direction || '').toUpperCase(),
+      /* Skor dari lock bisa kosong (lock lama/terminal). Pakai skor terakhir
+         yang tercatat di ingatan papan, jangan tulis 0 — 0 terbaca "tanpa skor". */
+      score: Number(l.confluenceScore) || Number((mem[sym] || {}).score) || 0,
+      quality: Number(l.confluenceScore) || Number((mem[sym] || {}).score) || 0,
       ready: true, livePrice: null,
       lv: { entry: l.entry, sl: l.sl, tp1: l.tp1, tp2: l.tp2, tp3: l.tp3 },
       locked: true, fresh: false
@@ -2613,7 +2745,7 @@ function scalpRows() {
     if (!m || (now - Number(m.seenAt || 0)) > SCALP_MAX_AGE_MS) return;
     if (tradfiClosed && String(m.asset || '').toUpperCase() === 'TRADFI') { delete mem[sym]; return; }
     merged[sym] = {
-      symbol: m.symbol, asset: m.asset || 'CRYPTO', dir: m.dir,
+      symbol: m.symbol, asset: m.asset || assetLabelOf(m.symbol, 'CRYPTO'), dir: m.dir,
       score: Number(m.score) || 0, quality: Number(m.score) || 0,
       ready: true, livePrice: null, lv: m.lv || {},
       locked: !!m.locked, fresh: false, carried: true
@@ -2721,19 +2853,18 @@ function renderScalpBoard() {
   const price = (v) => (Number(v) > 0 ? fmtPrice(Number(v)) : '—');
   rows.forEach(r => {
     const lv = r.lv || {};
-    const entry = Number(lv.entry);
-    const sl = Number(lv.sl);
-    const risk = Math.abs(entry - sl);
-    const sign = r.dir === 'SHORT' ? -1 : 1;
-    const tp1 = Number(lv.tp1) || (risk > 0 ? entry + sign * 0.5 * risk : 0);
-    const tp2 = Number(lv.tp2) || (risk > 0 ? entry + sign * 2 * risk : 0);
-    const tp3 = Number(lv.tp3) || (risk > 0 ? entry + sign * 3 * risk : 0);
+    const ladder = scalpLadder(r.dir, lv);
+    const entry = ladder.entry;
+    const sl = ladder.sl;
+    const tp1 = ladder.tp1;
+    const tp2 = ladder.tp2;
+    const tp3 = ladder.tp3;
 
     const tr = document.createElement('tr');
     const tdSym = document.createElement('td');
     tdSym.className = 'sym-cell';
     tdSym.innerHTML = '<span class="sym">' + r.symbol + '</span><span class="sub">' +
-      (r.asset || '') + ' · M5' + (r.locked ? ' · 🔒' : '') + '</span>';
+      assetLabelOf(r.symbol, r.asset) + ' · M5' + (r.locked ? ' · 🔒' : '') + '</span>';
     tr.appendChild(tdSym);
 
     const tdDir = document.createElement('td');
@@ -2794,8 +2925,8 @@ function renderScalpBoard() {
     const wr = wins / done.length * 100;
     const statRow = document.createElement('tr');
     statRow.innerHTML = '<td colspan="10" style="padding:10px 8px;font-size:12px;color:#cbd5e1;">' +
-      tx('📊 KINERJA PAPAN — dari kejadian nyata di papan ini (bukan jurnal): ',
-        '📊 BOARD PERFORMANCE — from real events on this board (not the journal): ') +
+      tx('📊 KINERJA SCALPING M5 — dari kejadian nyata di papan ini (bukan jurnal): ',
+        '📊 SCALPING M5 PERFORMANCE — from real events on this board (not the journal): ') +
       done.length + ' ' + tx('selesai', 'closed') + ' · ' +
       tx('TP kena', 'TP hit') + ' ' + wins + ' (' + wr.toFixed(0) + '%) · ' +
       'TP1 ' + done.filter(h => h.tp === 'TP1').length + ' · TP2 ' + done.filter(h => h.tp === 'TP2').length +
@@ -2803,6 +2934,25 @@ function renderScalpBoard() {
       ' · <b>' + (totalR >= 0 ? '+' : '') + totalR.toFixed(1) + ' R</b></td>';
     body.appendChild(statRow);
   }
+  /* Kinerja SNIPER (H1) dari riwayat papan 24 jam crypto + TradFi. Tanpa baris
+     ini tab scalping hanya menampilkan angka scalping, sehingga pembaca mengira
+     seluruh performa alat ini scalping saja. Yang dihitung hanya level yang
+     memang sudah punya hasil (TP1 tersentuh / SL), bukan posisi berjalan. */
+  try {
+    const h1Hist = Object.values(loadHist()).filter(h => h && h.entry && (h.outcome === 'TP1' || h.outcome === 'SL'));
+    if (h1Hist.length) {
+      const h1Tp = h1Hist.filter(h => h.outcome === 'TP1').length;
+      const h1Sl = h1Hist.filter(h => h.outcome === 'SL').length;
+      const rowS = document.createElement('tr');
+      rowS.innerHTML = '<td colspan="10" style="padding:10px 8px;font-size:12px;color:#cbd5e1;">' +
+        tx('📊 KINERJA SNIPER H1 — dari riwayat papan 24 jam (crypto + TradFi): ',
+          '📊 SNIPER H1 PERFORMANCE — from the 24-hour board history (crypto + TradFi): ') +
+        h1Hist.length + ' ' + tx('selesai', 'closed') + ' · ' +
+        tx('TP1 kena', 'TP1 hit') + ' ' + h1Tp + ' (' + Math.round(h1Tp / h1Hist.length * 100) + '%) · ' +
+        'SL ' + h1Sl + '</td>';
+      body.appendChild(rowS);
+    }
+  } catch (e) {}
   const tpHist = hist.filter(h => h.tp);
   if (tpHist.length) {
     const head = document.createElement('tr');
