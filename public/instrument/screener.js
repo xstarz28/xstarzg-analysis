@@ -2672,8 +2672,11 @@ function scalpViewOn() {
    kehilangan jejak: "pair saya hilang, ini sinyal palsu atau bukan?".
    Sekarang setiap setup disimpan sampai TP/SL tersentuh atau 24 jam lewat.
    Riwayat di papan ini HANYA berisi TP yang benar-benar tersentuh. */
-const SCALP_MEM_KEY = 'xstarzg_scalp_mem_v1';
-const SCALP_HIST_KEY = 'xstarzg_scalp_hist_v1';
+/* v2: riwayat v1 memuat SL palsu (SL dinilai sebelum entry tersentuh), jadi
+   angka "11 closed · 0 TP · -11R" lahir dari bug, bukan dari pasar. Kunci baru
+   membuang catatan cacat itu tanpa menyentuh data perangkat lain. */
+const SCALP_MEM_KEY = 'xstarzg_scalp_mem_v2';
+const SCALP_HIST_KEY = 'xstarzg_scalp_hist_v2';
 const SCALP_MAX_AGE_MS = 24 * 3600 * 1000;
 function scalpLoad(key, dflt) {
   try {
@@ -2727,19 +2730,30 @@ function scalpLadder(dir, lv) {
   return { entry, sl, tp1: ok ? stored[0] : want[0], tp2: ok ? stored[1] : want[1], tp3: ok ? stored[2] : want[2] };
 }
 
-function scalpStatusOf(dir, lv, px) {
+function scalpStatusOf(dir, lv, px, wasEntered) {
   const ladder = scalpLadder(dir, lv);
   const entry = ladder.entry, sl = ladder.sl;
   const tp1 = ladder.tp1, tp2 = ladder.tp2, tp3 = ladder.tp3;
-  if (!Number.isFinite(px) || px <= 0) return { state: 'WAIT_PRICE' };
+  if (!Number.isFinite(px) || px <= 0) return { state: 'WAIT_PRICE', entered: !!wasEntered };
   const short = dir === 'SHORT';
   const reached = (level) => Number.isFinite(level) && level > 0 && (short ? px <= level : px >= level);
-  if (reached(sl)) return { state: 'SL' };
-  if (reached(tp3)) return { state: 'TP3' };
-  if (reached(tp2)) return { state: 'TP2' };
-  if (reached(tp1)) return { state: 'TP1' };
-  const passed = short ? px <= entry : px >= entry;
-  return { state: passed ? 'RUNNING' : 'WAITING' };
+  /* Harga wajib menyentuh ENTRY lebih dulu. Tanpa syarat ini, setup SELL yang
+     harganya justru naik melewati SL (padahal entry belum pernah tersentuh)
+     dicatat sebagai SL. Itulah deretan "0% TP, semua SL, -11R": kerugian dari
+     posisi yang tidak pernah dibuka. */
+  const enteredNow = short ? px <= entry : px >= entry;
+  const entered = !!wasEntered || enteredNow;
+  if (!entered) return { state: 'WAITING', entered: false };
+  /* SL ada di SISI LAIN entry: untuk SELL SL di atas entry, untuk BUY di bawah.
+     Dulu SL dinilai dengan rumus TP (SELL: px <= sl), sehingga SELL yang harga
+     turun (sedang profit) langsung dicap SL — itulah kenapa papan menulis
+     "0% TP, semua SL". */
+  const slHit = Number.isFinite(sl) && sl > 0 && (short ? px >= sl : px <= sl);
+  if (slHit) return { state: 'SL', entered: true };
+  if (reached(tp3)) return { state: 'TP3', entered: true };
+  if (reached(tp2)) return { state: 'TP2', entered: true };
+  if (reached(tp1)) return { state: 'TP1', entered: true };
+  return { state: 'RUNNING', entered: true };
 }
 function scalpRows() {
   const raw = [];
@@ -2832,8 +2846,10 @@ function scalpRows() {
   Object.keys(merged).forEach(sym => {
     const r = merged[sym];
     const px = Number(r.livePrice) || Number(priceBySymbol[sym]) || null;
-    const st = scalpStatusOf(r.dir, r.lv, px);
     const prev = mem[sym] || {};
+    /* entered berasal dari siklus sebelumnya: posisi yang sudah dibuka tetap
+       dinilai SL walau harga sempat kembali ke sisi entry. */
+    const st = scalpStatusOf(r.dir, r.lv, px, !!prev.entered);
     /* TP yang benar-benar tersentuh dicatat ke riwayat, sekali saja. */
     if (['TP1', 'TP2', 'TP3'].includes(st.state)) {
       const sig = sym + '|' + Number(r.lv.entry).toFixed(8);
@@ -2865,11 +2881,12 @@ function scalpRows() {
     newMem[sym] = {
       symbol: r.symbol, asset: r.asset, dir: r.dir, score: r.score, lv: r.lv,
       locked: !!r.locked, seenAt: Number(prev.seenAt || now), state: st.state,
+      entered: !!st.entered,
       lastPrice: px || Number(prev.lastPrice || 0) || null
     };
     out.push(Object.assign({}, r, {
       state: st.state, livePrice: px,
-      entryPassed: st.state === 'RUNNING' || ['TP1', 'TP2', 'TP3'].includes(st.state)
+      entryPassed: !!st.entered
     }));
   });
   /* Batasi ingatan: 40 setup terbaru. Tanpa batas, pair yang menunggu entry
@@ -2910,16 +2927,27 @@ function renderScalpBoard() {
   body.innerHTML = '';
   if (!rows.length) {
     if (table) table.hidden = hist.length === 0;
-    if (empty && hist.length === 0) {
-      empty.hidden = false;
-      const scanned = [...(state.cexRows ? state.cexRows.values() : [])]
-        .filter(r => r && r.m5 && r.m5.direction).length;
-      const noDirection = tx('Belum ada arah M5 yang layak pada siklus ini: semua instrumen yang sudah punya data M5 masih NEUTRAL. Papan terisi otomatis saat arah dan skor muncul.',
-        'No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.');
-      empty.textContent = scanned
-        ? (scanned + ' · ' + noDirection)
-        : tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
-          'No M5 candidate in this cycle yet. Wait for the next cycle.');
+    if (empty) {
+      /* Placeholder statis di HTML ("Menunggu siklus M5 pertama…") tidak boleh
+         tertinggal saat riwayat sudah ada. Dulu teks itu bertahan berjam-jam di
+         layar HP padahal hitungan kinerja di bawahnya sudah berjalan, sehingga
+         terbaca seolah papan tidak pernah memuat. */
+      if (hist.length) {
+        empty.hidden = true;
+      } else {
+        empty.hidden = false;
+        const scanned = [...(state.cexRows ? state.cexRows.values() : [])]
+          .filter(r => r && r.m5 && r.m5.direction).length;
+        const noDirection = tx('Belum ada arah M5 yang layak pada siklus ini: semua instrumen yang sudah punya data M5 masih NEUTRAL. Papan terisi otomatis saat arah dan skor muncul.',
+          'No tradeable M5 direction this cycle: every instrument with M5 data is still NEUTRAL. The board fills automatically when direction and score appear.');
+        empty.textContent = state.publicTeaser
+          ? tx('Papan scalping hanya untuk sesi VIP. Login untuk melihat pair.',
+            'The scalping board is for VIP sessions only. Sign in to see the pairs.')
+          : scanned
+            ? (scanned + ' · ' + noDirection)
+            : tx('Belum ada kandidat M5 pada siklus ini. Tunggu siklus berikutnya.',
+              'No M5 candidate in this cycle yet. Wait for the next cycle.');
+      }
     }
   }
   if (rows.length) {

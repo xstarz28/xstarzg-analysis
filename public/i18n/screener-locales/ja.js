@@ -126,6 +126,7 @@ export default {
   "The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.": "機器カタログをロードできませんでした (セッション/権限が拒否されたか、接続が失敗しました)。そのため、暗号リストをまだスキャンできません。再度サインインした後、ページをリロードします。",
   "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "プール M5 トリガーは調整され、成熟しています。エントリ レベルは凍結されており、アラームが設定されている可能性があります。",
   "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "プール M5 トリガーの準備ができていません。流動性スコアだけから購入しないでください。",
+  "The scalping board is for VIP sessions only. Sign in to see the pairs.": "スキャルピングボードはVIPセッション専用です。サインインしてペアを表示します。",
   "The teaser could not be loaded right now. Reload in a moment.": "現在ティーザーをロードできませんでした。すぐにリロードしてください。",
   "This list uses the engine's M5 trigger (VWAP30, EMA9/21, RSI7, orderflow pressure) computed in your browser. TP1 0,5R, TP2 1,5R, TP3 2R. No extra requests: the rows come from the same M5 cycle as the main screener.": "このリストは、ブラウザで計算されたエンジンの M5 トリガー（VWAP30、EMA9/21、RSI7、オーダーフロー プレッシャー）を使用します。 TP1 0,5R、TP2 1,5R、TP3 2R。追加のリクエストはありません。行はメイン スクリーナーと同じ M5​​ サイクルから取得されます。",
   "This score measures {tf} bias, not an entry. An entry waits for the M5 trigger": "このスコアは、エントリではなく、{tf} のバイアスを測定します。エントリは M5 トリガーを待機します",

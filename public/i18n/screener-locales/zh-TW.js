@@ -126,6 +126,7 @@ export default {
   "The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.": "無法載入儀器目錄（會話/權限被拒絕或連線失敗），因此尚無法掃描加密清單。再次登入後重新載入頁面。",
   "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "池 M5 觸發器已對齊且成熟 — 入門級別已凍結，可以設定警報。",
   "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "池 M5 觸發器未準備好。不要只根據流動性評分來購買。",
+  "The scalping board is for VIP sessions only. Sign in to see the pairs.": "倒賣板僅適用於 VIP 會話。登入查看配對。",
   "The teaser could not be loaded right now. Reload in a moment.": "目前無法載入預告片。稍後重新加載。",
   "This list uses the engine's M5 trigger (VWAP30, EMA9/21, RSI7, orderflow pressure) computed in your browser. TP1 0,5R, TP2 1,5R, TP3 2R. No extra requests: the rows come from the same M5 cycle as the main screener.": "此清單使用瀏覽器中計算的引擎的 M5 觸發器（VWAP30、EMA9/21、RSI7、訂單流壓力）。 TP1 0,5R，TP2 1,5R，TP3 2R。沒有額外的請求：這些行來自與主篩選器相同的 M5 週期。",
   "This score measures {tf} bias, not an entry. An entry waits for the M5 trigger": "此分數衡量的是 {tf} 偏差，而不是條目。條目等待 M5 觸發器",

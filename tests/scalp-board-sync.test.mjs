@@ -16,7 +16,7 @@ const app = read('public/app.js');
 const html = read('public/instrument/index.html');
 
 test('papan scalping menyimpan setup yang masih berjalan (pair tidak hilang)', () => {
-  assert.match(screener, /SCALP_MEM_KEY = 'xstarzg_scalp_mem_v1'/);
+  assert.match(screener, /SCALP_MEM_KEY = 'xstarzg_scalp_mem_v2'/);
   assert.match(screener, /SCALP_MAX_AGE_MS = 24 \* 3600 \* 1000/);
   assert.match(screener, /Setup lama yang belum selesai tetap dipakai/);
   assert.match(screener, /scalpSave\(SCALP_MEM_KEY, newMem\)/);
@@ -29,7 +29,7 @@ test('papan scalping memakai level lock terminal supaya angkanya sama', () => {
 });
 
 test('riwayat papan hanya berisi TP yang benar-benar tersentuh', () => {
-  assert.match(screener, /SCALP_HIST_KEY = 'xstarzg_scalp_hist_v1'/);
+  assert.match(screener, /SCALP_HIST_KEY = 'xstarzg_scalp_hist_v2'/);
   assert.match(screener, /if \(\['TP1', 'TP2', 'TP3'\]\.includes\(st\.state\)\)/);
   assert.match(screener, /RIWAYAT TP NYATA/);
 });

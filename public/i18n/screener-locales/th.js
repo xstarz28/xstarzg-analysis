@@ -126,6 +126,7 @@ export default {
   "The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.": "ไม่สามารถโหลดแค็ตตาล็อกเครื่องมือได้ (เซสชัน/สิทธิ์ถูกปฏิเสธ หรือการเชื่อมต่อล้มเหลว) ดังนั้นจึงไม่สามารถสแกนรายการ crypto ได้ โหลดหน้านี้ซ้ำหลังจากลงชื่อเข้าใช้อีกครั้ง",
   "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "ทริกเกอร์พูล M5 ได้รับการจัดตำแหน่งและเติบโต — ระดับรายการถูกหยุดนิ่ง อาจมีการตั้งค่าสัญญาณเตือน",
   "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "ทริกเกอร์พูล M5 ยังไม่พร้อม อย่าซื้อจากคะแนนสภาพคล่องเพียงอย่างเดียว",
+  "The scalping board is for VIP sessions only. Sign in to see the pairs.": "Scalping Board มีไว้สำหรับเซสชัน VIP เท่านั้น เข้าสู่ระบบเพื่อดูคู่",
   "The teaser could not be loaded right now. Reload in a moment.": "ไม่สามารถโหลดทีเซอร์ได้ในขณะนี้ โหลดซ้ำในอีกสักครู่",
   "This list uses the engine's M5 trigger (VWAP30, EMA9/21, RSI7, orderflow pressure) computed in your browser. TP1 0,5R, TP2 1,5R, TP3 2R. No extra requests: the rows come from the same M5 cycle as the main screener.": "รายการนี้ใช้ทริกเกอร์ M5 ของกลไก (VWAP30, EMA9/21, RSI7, ความดันการสั่งซื้อ) ที่คำนวณในเบราว์เซอร์ของคุณ TP1 0,5R, TP2 1,5R, TP3 2R ไม่มีคำขอเพิ่มเติม: แถวมาจากรอบ M5 เดียวกันกับตัวคัดกรองหลัก",
   "This score measures {tf} bias, not an entry. An entry waits for the M5 trigger": "คะแนนนี้วัดอคติ {tf} ไม่ใช่รายการ รายการรอทริกเกอร์ M5",

@@ -3804,8 +3804,15 @@ function renderPanels(a) {
      baru: yang berubah hanya candle aktif. Sekarang skor lock ditampilkan
      dengan penanda, dan skor candle sekarang ditulis terpisah. */
   var liveScore = num(a.convictionScore, a.confluenceScore || a.confidence || 50);
+  /* Skor setup yang tersimpan harus selalu ikut tampil, juga saat analisis
+     candle ini tidak menempelkan lockedSignal (mis. M5 sekarang NEUTRAL).
+     Tanpa cadangan ini, angka 87% dari alert Telegram berganti jadi 55% tanpa
+     penjelasan dan terbaca seperti sinyal yang berubah sendiri. */
+  var storedLock = null;
+  try { storedLock = getSignalLock(a.symbol, a.timeframe || state.tf); } catch (e) { storedLock = null; }
   var lockedScore = (oc && oc.lock && oc.lock.score) ? Number(oc.lock.score)
-    : (a.lockedSignal && Number(a.lockedSignal.score) ? Number(a.lockedSignal.score) : null);
+    : (a.lockedSignal && Number(a.lockedSignal.score) ? Number(a.lockedSignal.score)
+      : (storedLock && Number(storedLock.score) ? Number(storedLock.score) : null));
   var scoreToShow = lockedScore || liveScore;
   var scoreNote = (lockedScore && Math.abs(lockedScore - liveScore) >= 3)
     ? (langIsId()

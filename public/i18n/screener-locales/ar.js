@@ -126,6 +126,7 @@ export default {
   "The instrument catalog could not be loaded (session/permission denied or connection failed), so the crypto list cannot be scanned yet. Reload the page after signing in again.": "تعذر تحميل كتالوج الأداة (تم رفض الجلسة/الإذن أو فشل الاتصال)، لذلك لا يمكن فحص قائمة التشفير حتى الآن. أعد تحميل الصفحة بعد تسجيل الدخول مرة أخرى.",
   "The pool M5 trigger is aligned and mature — the entry level is frozen, an alarm may be set.": "مشغل التجمع M5 محاذٍ وناضج — تم تجميد مستوى الإدخال، وقد يتم ضبط إنذار.",
   "The pool M5 trigger is not ready. Do not buy from the liquidity score alone.": "مشغل التجمع M5 غير جاهز. لا تشتري من درجة السيولة وحدها.",
+  "The scalping board is for VIP sessions only. Sign in to see the pairs.": "لوحة السكالبينج مخصصة لجلسات VIP فقط. قم بتسجيل الدخول لرؤية الأزواج.",
   "The teaser could not be loaded right now. Reload in a moment.": "تعذر تحميل الجملة المحفزة الآن. إعادة التحميل في لحظة.",
   "This list uses the engine's M5 trigger (VWAP30, EMA9/21, RSI7, orderflow pressure) computed in your browser. TP1 0,5R, TP2 1,5R, TP3 2R. No extra requests: the rows come from the same M5 cycle as the main screener.": "تستخدم هذه القائمة مشغل المحرك M5 (VWAP30، EMA9/21، RSI7، ضغط تدفق الطلب) المحسوب في متصفحك. TP1 0,5R، TP2 1,5R، TP3 2R. لا توجد طلبات إضافية: تأتي الصفوف من نفس دورة M5 مثل أداة الفرز الرئيسية.",
   "This score measures {tf} bias, not an entry. An entry waits for the M5 trigger": "تقيس هذه النتيجة تحيز {tf}، وليس إدخالاً. هناك إدخال ينتظر المشغل M5.",
