@@ -42,5 +42,5 @@ test('TP tetap kelipatan R setelah SL dipotong', () => {
   });
   const r = S.sl - S.entry;
   assert.ok(Math.abs((S.entry - S.tp1) / r - 0.5) < 1e-9, 'TP1 harus 0,5R');
-  assert.ok(Math.abs((S.entry - S.tp2) / r - 2) < 1e-9, 'TP2 harus 2R');
+  assert.ok(Math.abs((S.entry - S.tp2) / r - 1.5) < 1e-9, 'TP2 harus 1,5R');
 });

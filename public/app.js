@@ -3271,7 +3271,7 @@ function gateBlockHtml(a) {
         '</div>';
     } else {
       out += '<div style="margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);font-size:11.5px;color:#bae6fd;">' +
-        fillTpl(T('ui.eSniperAdvisor', '🎯 OTAK SNIPER (Target Minimal 1:2 R:R): Kesabaran institusional — target penuh di TP2 (≥2R). Jika belum mencapai 1:2, sistem menyarankan geser SL ke SL+ ({slp}) {dir} untuk mengunci 0-Risk.'), { slp: slPlusFmt, dir: dirSlPlusTxt }) +
+        fillTpl(T('ui.eSniperAdvisor', '🎯 OTAK SNIPER (Target minimal 1,5R): Kesabaran institusional — target penuh di TP2 (≥1,5R). Sebelum mencapai 1,5R, sistem menyarankan geser SL ke SL+ ({slp}) {dir} untuk mengunci 0-Risk.'), { slp: slPlusFmt, dir: dirSlPlusTxt }) +
         '</div>';
     }
 
@@ -3625,7 +3625,7 @@ function renderSetupVerdict(a, L, oc, isEst, isSpot) {
    sudah dihitung untuk simbol + TF yang sama. Tidak ada fetch baru, tidak ada
    cron baru, dan tidak ada polling tambahan — jadi kuota Cloudflare tidak
    bertambah sedikit pun dibanding trader mode biasa. Otak SCALP (M1–M15) dan
-   level TP1 0,5R / TP2 1:2 / TP3 1:3 sudah dihitung oleh engine, di sini hanya
+   level TP1 0,5R / TP2 1,5R / TP3 2R sudah dihitung oleh engine, di sini hanya
    dirapikan supaya trader scalping tahu kapan keluar dan kapan aman. */
 var SCALP_MODE_KEY = 'xstarzg_scalp_mode_v1';
 var SCALP_TFS = ['M1', 'M5', 'M15'];
@@ -3693,8 +3693,8 @@ function renderScalpPlan(a, L, isEst) {
   grid.appendChild(scalpCell('Entry', fmt(entry), '#7dd3fc'));
   grid.appendChild(scalpCell('SL', fmt(sl), '#fda4af'));
   grid.appendChild(scalpCell('TP1 · 0,5R', fmt(L.tp1), '#6ee7b7'));
-  grid.appendChild(scalpCell('TP2 · 1:2', fmt(L.tp2), '#6ee7b7'));
-  grid.appendChild(scalpCell('TP3 · 1:3', fmt(L.tp3), '#34d399'));
+  grid.appendChild(scalpCell('TP2 · 1,5R', fmt(L.tp2), '#6ee7b7'));
+  grid.appendChild(scalpCell('TP3 · 2R', fmt(L.tp3), '#34d399'));
   grid.appendChild(scalpCell('SL+ · 30%', fmt(slPlus), '#fcd34d'));
   if (note) {
     note.textContent = fillTpl(T('ui.eScalpAdvisor', '⚡ OTAK SCALP: Disiplin proteksi agresif — saat harga bergerak 30% ke target, sistem menyalakan instruksi SL+ ke {slp} untuk mengunci modal 0-risk.'), { slp: fmt(slPlus) });
@@ -5407,7 +5407,7 @@ function localizeJournalReason(reason) {
   var isEn = (window.XSI18N && typeof window.XSI18N.getLanguage === 'function' && window.XSI18N.getLanguage() !== 'id');
   if (isEn) {
     s = s.replace(/Terselamatkan oleh proteksi SL\+ \(0-Risk, modal aman\)/g, 'Saved by SL+ protection (0-Risk, capital safe)');
-    s = s.replace(/Target 1:2 R:R tersentuh — setup selesai/g, 'Target 1:2 R:R hit — setup completed');
+    s = s.replace(/Target 1,5R tersentuh — setup selesai/g, 'Target 1,5R hit — setup completed');
     s = s.replace(/TP tersentuh — setup selesai/g, 'TP hit — setup completed');
     s = s.replace(/TP tersentuh pada pemantauan harga langsung/g, 'TP hit on live price stream');
     s = s.replace(/SL tersentuh pada pemantauan harga langsung/g, 'SL hit on live price stream');
@@ -5641,27 +5641,27 @@ function renderSignalJournal() {
         ? ' • <b style="color:#6ee7b7;">SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (0-Risk)</b>'
         : '';
       var targetLabel = isScalp
-        ? (' • <b style="color:#38bdf8;">Target 0,5R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2 1:2: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
-        : (r.tp2 ? (' • <b style="color:#38bdf8;">Target 1:2 R:R (TP2) ' + formatPrice(num(r.tp2), r.sym) + '</b> <span style="color:#64748b;">(TP1: ' + formatPrice(num(r.tp1), r.sym) + ')</span>') : (' • TP1 ' + formatPrice(num(r.tp1), r.sym)));
+        ? (' • <b style="color:#38bdf8;">Target 0,5R (TP1) ' + formatPrice(num(r.tp1), r.sym) + '</b>' + (r.tp2 ? (' <span style="color:#64748b;">(TP2 1,5R: ' + formatPrice(num(r.tp2), r.sym) + ')</span>') : ''))
+        : (r.tp2 ? (' • <b style="color:#38bdf8;">Target 1,5R (TP2) ' + formatPrice(num(r.tp2), r.sym) + '</b> <span style="color:#64748b;">(TP1: ' + formatPrice(num(r.tp1), r.sym) + ')</span>') : (' • TP1 ' + formatPrice(num(r.tp1), r.sym)));
 
       var advisorNotice = '';
       if (isSniper && isRunning) {
         var slPosTxt = r.dir === 'LONG' ? T('ui.jnlAboveEntry', 'di atas entry') : T('ui.jnlBelowEntry', 'di bawah entry');
         advisorNotice = r.bePlusActive
           ? (isEn
-            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Stop Loss protected at SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (' + slPosTxt + ') towards the 1:2 R:R target (TP2).</div>')
-            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Stop Loss diproteksi di SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (' + slPosTxt + ') menuju Target 1:2 R:R (TP2).</div>'))
+            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Stop Loss protected at SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (' + slPosTxt + ') towards the 1,5R target (TP2).</div>')
+            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Stop Loss diproteksi di SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' (' + slPosTxt + ') menuju Target 1,5R (TP2).</div>'))
           : (isEn
-            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚠️ SNIPER ADVISOR: Full target at least 1:2 R:R (TP2). Move SL to SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' when TP1 is hit for 0-Risk protection!</div>')
-            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚠️ SNIPER ADVISOR: Target penuh minimal 1:2 R:R (TP2). Geser SL ke SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' saat menyentuh TP1 untuk proteksi 0-Risk!</div>'));
+            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚠️ SNIPER ADVISOR: Full target at least 1,5R (TP2). Move SL to SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' when TP1 is hit for 0-Risk protection!</div>')
+            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚠️ SNIPER ADVISOR: Target penuh minimal 1,5R (TP2). Geser SL ke SL+ ' + formatPrice(num(r.slPlus), r.sym) + ' saat menyentuh TP1 untuk proteksi 0-Risk!</div>'));
       } else if (isScalp && isRunning) {
         advisorNotice = r.bePlusActive
           ? (isEn
-            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Capital safe (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 is 1:1, remaining position targets 1:2 (TP2) and 1:3 (TP3).</div>')
-            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Modal aman (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 = 1:1, sisa posisi menuju 1:2 (TP2) dan 1:3 (TP3).</div>'))
+            ? ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK LOCKED: Capital safe (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 is 0,5R, remaining position targets 1,5R (TP2) and 2R (TP3).</div>')
+            : ('<div style="font-size:10.2px;color:#6ee7b7;margin-top:2px;">🛡️ 0-RISK TERKUNCI: Modal aman (SL+ ' + formatPrice(num(r.slPlus), r.sym) + ') — TP1 = 0,5R, sisa posisi menuju 1,5R (TP2) dan 2R (TP3).</div>'))
           : (isEn
-            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 at 1:1, TP2 at 1:2, TP3 at 1:3. SL+ activates automatically to protect capital.</div>')
-            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 = 1:1, TP2 = 1:2, TP3 = 1:3. SL+ aktif otomatis untuk proteksi modal.</div>'));
+            ? ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 at 0,5R, TP2 at 1,5R, TP3 at 2R. SL+ activates automatically to protect capital.</div>')
+            : ('<div style="font-size:10.2px;color:#fde68a;margin-top:2px;">⚡ SCALP ADVISOR: TP1 = 0,5R, TP2 = 1,5R, TP3 = 2R. SL+ aktif otomatis untuk proteksi modal.</div>'));
       }
 
       if (r.st === 'PENDING_FILL') {
@@ -6440,7 +6440,7 @@ function renderRadarCardHtml(it) {
   var tpSlRow = '';
   if (a.levels && a.levels.sl && a.levels.tp1 && state.mode !== 'investor') {
     var tgtVal = a.levels.tp2 ? a.levels.tp2 : a.levels.tp1;
-    var tgtLbl = a.levels.tp2 ? 'Target 1:2 (TP2)' : 'TP1';
+    var tgtLbl = a.levels.tp2 ? 'Target 1,5R (TP2)' : 'TP1';
     tpSlRow = '<div style="display:flex;justify-content:space-between;gap:4px;margin-top:3px;font-size:10px;color:#94a3b8;font-family:var(--font-mono);">' +
       '<span>SL: <b style="color:#fca5a5;">' + formatPrice(a.levels.sl, it.sym) + '</b></span>' +
       '<span>' + tgtLbl + ': <b style="color:#6ee7b7;">' + formatPrice(tgtVal, it.sym) + '</b></span>' +
@@ -7599,28 +7599,12 @@ function resetHeaderForSymbol(sym) {
   try { if (chartInstance && chartInstance.timeScale) chartInstance.timeScale().fitContent(); } catch (e) {}
 }
 
-/* Pair yang dibuka pengguna dicatat sekali per sesi. Sentinel memakai catatan
-   ini supaya bot tidak mengirim sinyal pair yang tidak pernah dibuka.
-   Tanpa token (tamu / belum login) tidak ada yang dikirim ke server. */
-var __xstarzgFollowedPairs = {};
-function recordFollowedPair(sym) {
-  try {
-    var s = String(sym || '').trim().toUpperCase();
-    if (!s || !/^[A-Z0-9][A-Z0-9._/-]{1,19}$/.test(s)) return;
-    if (__xstarzgFollowedPairs[s]) return;
-    __xstarzgFollowedPairs[s] = true;
-    if (typeof ensureAuthToken !== 'function') return;
-    ensureAuthToken().then(function (token) {
-      if (!token) return null;
-      return fetch('/api/notify/telegram-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ action: 'follow_pair', symbol: s }),
-        keepalive: true
-      });
-    }).catch(function () {});
-  } catch (e) {}
-}
+/* CAKUPAN PAIR MURNI PILIHAN PENGGUNA.
+   Dulu membuka pair di terminal otomatis menambahkannya ke cakupan Telegram.
+   Akibatnya bot mengirim sinyal BTC/USDT ke akun yang tidak pernah berniat
+   trading BTC — hanya karena pair itu pernah dibuka sekali. Sekarang tidak ada
+   pencatatan otomatis: pair masuk HANYA lewat tombol tambah di panel Telegram,
+   dan bisa dicabut kapan saja dari daftar yang sama. */
 
 function gotoInstrument(sym, tf) {
   if (!sym) return;
@@ -7636,7 +7620,6 @@ function gotoInstrument(sym, tf) {
   state.livePrice = 0;
   state.liveChangePct = 0;
   resetHeaderForSymbol(sym);
-  recordFollowedPair(sym);
   if (tf && TF_SECONDS[tf]) {
     state.tf = tf;
     state.timeframe = tf;
@@ -8489,7 +8472,7 @@ function notifySlPlusTriggered(symbol, tf, lock) {
 
 /* ==================== RUNNER TP1 → TP2 → TP3 ====================
    TP1 sudah menutup posisi utama dan tercatat di jurnal. Sisa posisi (runner)
-   tetap dipantau supaya TP2 (1:2) dan TP3 (1:3) tidak hilang dari radar.
+   tetap dipantau supaya TP2 (1,5R) dan TP3 (2R) tidak hilang dari radar.
    Setiap tahap mengirim SATU perintah yang jelas:
      TP1 → geser SL ke entry (0-risiko)
      TP2 → geser SL ke TP1 (kunci sebagian profit)
@@ -8519,12 +8502,12 @@ function notifyRunnerStage(stage, symbol, tf, r) {
       ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP1 ' + f(r.tp1) + '. Move SL to entry ' + f(r.slPlus) + ' now (0-risk). Runner target: TP2 ' + f(r.tp2) + (num(r.tp3) > 0 ? ' → TP3 ' + f(r.tp3) : '') + '.')
       : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP1 ' + f(r.tp1) + '. Geser SL ke entry ' + f(r.slPlus) + ' sekarang (0-risiko). Sisa posisi target TP2 ' + f(r.tp2) + (num(r.tp3) > 0 ? ' → TP3 ' + f(r.tp3) : '') + '.');
   } else if (stage === 2) {
-    title = '🎯 TP2 tercapai (1:2): ' + symbol;
+    title = '🎯 TP2 tercapai (1,5R): ' + symbol;
     body = isEn
       ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP2 ' + f(r.tp2) + '. Move SL to TP1 ' + f(r.slPlus) + ' now — profit is locked. Runner target: TP3 ' + f(r.tp3) + '.')
       : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP2 ' + f(r.tp2) + '. Geser SL ke TP1 ' + f(r.slPlus) + ' sekarang — profit terkunci. Sisa posisi target TP3 ' + f(r.tp3) + '.');
   } else {
-    title = '🏁 TP3 tercapai (1:3): ' + symbol;
+    title = '🏁 TP3 tercapai (2R): ' + symbol;
     body = isEn
       ? ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' hit TP3 ' + f(r.tp3) + '. Close the runner: full target reached.')
       : ('[' + (tf || 'M5') + '] ' + (r.dir || '') + ' kena TP3 ' + f(r.tp3) + '. Tutup sisa posisi: target penuh tercapai.');
@@ -10526,13 +10509,51 @@ function bindUiEvents() {
     var allOn = arr.indexOf('*') >= 0;
     if (allBox) allBox.checked = allOn;
     if (!list) return;
+    list.innerHTML = '';
     if (allOn) {
       list.textContent = T('ui.tgPairsAllOn', 'All pairs are on — the bot sends every pair it finds.');
     } else if (!arr.length) {
-      list.textContent = T('ui.tgPairsEmpty', 'No pair yet — open a pair in the Terminal to follow it.');
+      list.textContent = T('ui.tgPairsEmpty', 'No pair yet. The bot stays silent for market scans until you add one below.');
     } else {
-      list.textContent = arr.slice(0, 12).join(' · ') + (arr.length > 12 ? ' +' + (arr.length - 12) : '');
+      /* Tiap pair bisa dicabut sendiri. Tanpa tombol ini, satu pair yang salah
+         masuk hanya bisa dihapus dengan memilih "semua pair" lalu mulai lagi. */
+      arr.forEach(function (pair) {
+        var chip = document.createElement('span');
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 6px 6px 0;padding:3px 6px 3px 8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);border-radius:999px;';
+        var label = document.createElement('span');
+        label.textContent = pair;
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'tg-pair-remove';
+        del.setAttribute('data-pair', pair);
+        del.setAttribute('aria-label', '×');
+        del.textContent = '×';
+        del.style.cssText = 'background:transparent;border:0;color:#f87171;font-size:13px;line-height:1;cursor:pointer;padding:0 2px;';
+        chip.appendChild(label);
+        chip.appendChild(del);
+        list.appendChild(chip);
+      });
     }
+  }
+
+  /* Tambah / cabut satu pair. Server memakai aturan yang sama dengan
+     pairMatches, jadi daftar ini persis cakupan alert. */
+  function pairScopeAction(symbol, follow) {
+    var msg = $id('msgTgPairScope');
+    ensureAuthToken().then(function (token) {
+      if (!token) throw new Error('login');
+      return fetch('/api/notify/telegram-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ action: 'follow_pair', symbol: symbol, follow: follow !== false })
+      }).then(function (r) { return r.json(); });
+    }).then(function (d) {
+      if (!d || !d.ok) throw new Error((d && d.error) || 'gagal');
+      renderPairScope(d.pairs);
+      if (msg) { msg.style.color = '#10b981'; msg.textContent = T('ui.tgPairsSaved', '✅ Saved.'); }
+    }).catch(function (e) {
+      if (msg) { msg.style.color = '#f43f5e'; msg.textContent = '❌ ' + (e && e.message ? e.message : 'gagal'); }
+    });
   }
 
   function savePairScope(all) {
@@ -10736,6 +10757,31 @@ function bindUiEvents() {
   if (chkFollowAllPairs) {
     chkFollowAllPairs.addEventListener('change', function () {
       savePairScope(!!chkFollowAllPairs.checked);
+    });
+  }
+
+  var pairScopeList = $id('tgPairScopeList');
+  if (pairScopeList) {
+    pairScopeList.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.tg-pair-remove') : null;
+      if (!btn) return;
+      var sym = btn.getAttribute('data-pair') || '';
+      if (sym) pairScopeAction(sym, false);
+    });
+  }
+
+  var pairAddBtn = $id('tgPairAddBtn');
+  var pairAddInput = $id('tgPairAddInput');
+  function addPairFromInput() {
+    var sym = String((pairAddInput && pairAddInput.value) || '').trim().toUpperCase();
+    if (!sym) return;
+    if (pairAddInput) pairAddInput.value = '';
+    pairScopeAction(sym, true);
+  }
+  if (pairAddBtn) pairAddBtn.addEventListener('click', addPairFromInput);
+  if (pairAddInput) {
+    pairAddInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); addPairFromInput(); }
     });
   }
 
@@ -12421,7 +12467,7 @@ if (document.readyState === 'loading') {
 var XS_TOUR_STEPS = [
   { sel: '#btnModeTrader', tid: 'Terminal Trader: analisis, chart, dan rencana entry untuk futures maupun spot.', ten: 'Trader Terminal: analysis, chart, and entry plan for futures and spot.' },
   { sel: '#catalogTotalBadge', tid: 'Katalog instrumen: ketik simbol untuk mencari. Hanya instrumen yang lolos skor engine yang muncul.', ten: 'Instrument catalog: type a symbol to search. Only instruments that pass the engine score are listed.' },
-  { sel: '#btnScalpMode', tid: 'Scalping M1–M15: TP 1:1, 1:2, 1:3. Otak M5 dengan VWAP, EMA, dan RSI.', ten: 'Scalping M1–M15: TP 1:1, 1:2, 1:3 from the M5 engine with VWAP, EMA and RSI.' },
+  { sel: '#btnScalpMode', tid: 'Scalping M1–M15: TP 0,5R, 1,5R, 2R. Otak M5 dengan VWAP, EMA, dan RSI.', ten: 'Scalping M1–M15: TP 0,5R, 1,5R, 2R from the M5 engine with VWAP, EMA and RSI.' },
   { sel: '#lblAlarmText', tid: 'Alarm sinyal: pantau satu pair. Lonceng dan notifikasi HP berbunyi saat harga menyentuh entry.', ten: 'Signal alarm: watch one pair. Chime and phone notification fire when price touches entry.' },
   { sel: '#btnModeNews', tid: 'Kalender ekonomi: berita penting beserta jam rilis. Hindari entry tepat saat rilis.', ten: 'Economic calendar: major news with release times. Avoid entry right at release.' },
   { sel: '#btnModeJournal', tid: 'Jurnal sinyal: setiap setup yang terbit tercatat dengan entry, SL, dan TP. Hasil akhir juga dicatat.', ten: 'Signal journal: every published setup is logged with entry, SL and TP. The outcome is logged too.' },

@@ -600,14 +600,17 @@ export function buildInstitutionalLevels(dir, ctx) {
   // target R:R jelas); SNIPER memakai buffer SL struktural lebih lebar & skala TP.
   const brainMode = ctx.brain || 'SNIPER';
   const slBuf = (SL_BUFFER_ATR + (brainMode === 'SCALP' ? -0.15 : 0.15)) * a;
-  /* Target TP DIKUNCI pada kelipatan risiko yang tetap: TP1 = 0,5R, TP2 = 2R,
-     TP3 = 3R — sama untuk SCALP dan SNIPER. Kolam likuiditas hanya dipakai
+  /* Target TP DIKUNCI pada kelipatan risiko yang tetap: TP1 = 0,5R, TP2 = 1,5R,
+     TP3 = 2R — sama untuk SCALP dan SNIPER. Kolam likuiditas hanya dipakai
      untuk memilih ENTRY (zona diskon/premium) dan SL struktural.
      TP1 0,5R tidak dipilih dari perasaan: uji walk-forward (scripts/tune-signals
      .mjs) pada M15 dan H1 menunjukkan TP1 makin dekat, win rate makin tinggi
      (M15 52%->68% latih / 67%->78% uji; H1 69%->86% latih / 44%->70% uji)
      dengan rata-rata R tetap positif. Setengah posisi ditutup di TP1, sisanya
-     runner ke TP2/TP3 dengan SL pindah ke entry (SL+). */
+     runner ke TP2/TP3 dengan SL pindah ke entry (SL+).
+     TANGGA TP DIPENDEKKAN (TP2 1,5R, TP3 2R): uji H1 6000 bar menunjukkan TP3
+     jarak 3R hampir tidak pernah kena (1% latih / 3% uji). Dengan TP2 1,5R dan
+     TP3 2R, TP3 kena 4% latih / 9% uji dan rata-rata R uji tetap 0,18R. */
   let entry, sl, tp1, tp2, tp3;
   // Mitigation candidates (zona diskon utk LONG / premium utk SHORT)
   const fib618 = ctx.impulseHigh - 0.618 * Math.max(0, ctx.impulseHigh - ctx.impulseLow);
@@ -645,8 +648,8 @@ export function buildInstitutionalLevels(dir, ctx) {
        rapat. */
     const r = entry - sl;
     tp1 = entry + 0.5 * r;
-    tp2 = entry + 2.0 * r;
-    tp3 = entry + 3.0 * r;
+    tp2 = entry + 1.5 * r;
+    tp3 = entry + 2.0 * r;
     return { dir, entry, sl, tp1, tp2, tp3, rrRatio: (tp1 - entry) / r };
   }
   // SHORT (cermin)
@@ -670,14 +673,14 @@ export function buildInstitutionalLevels(dir, ctx) {
      LONG: hanya entry yang ditarik mendekat ke harga. */
   const r = sl - entry;
   tp1 = entry - 0.5 * r;
-  tp2 = entry - 2.0 * r;
-  tp3 = entry - 3.0 * r;
+  tp2 = entry - 1.5 * r;
+  tp3 = entry - 2.0 * r;
   if (tp3 <= 0) {
-    // Aset mikro (harga < 3R): target dijaga di atas nol tanpa mengubah label R:R.
-    const shrink = (entry * 0.9) / (3.0 * r);
+    // Aset mikro (harga < 2R): target dijaga di atas nol tanpa mengubah label R:R.
+    const shrink = (entry * 0.9) / (2.0 * r);
     tp1 = entry - 0.5 * shrink * r;
-    tp2 = entry - 2.0 * shrink * r;
-    tp3 = Math.max(entry * 0.05, entry - 3.0 * shrink * r);
+    tp2 = entry - 1.5 * shrink * r;
+    tp3 = Math.max(entry * 0.05, entry - 2.0 * shrink * r);
   }
   return { dir, entry, sl, tp1, tp2, tp3, rrRatio: (entry - tp1) / r };
 }

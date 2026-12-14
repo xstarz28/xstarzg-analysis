@@ -2748,7 +2748,7 @@ function renderScalpBoard() {
     tdScore.textContent = String(Math.round(r.score));
     tr.appendChild(tdScore);
 
-    [['Entry', entry], ['SL', sl], ['TP1 0,5R', tp1], ['TP2 2R', tp2], ['TP3 3R', tp3]].forEach(([label, v]) => {
+    [['Entry', entry], ['SL', sl], ['TP1 0,5R', tp1], ['TP2 1,5R', tp2], ['TP3 2R', tp3]].forEach(([label, v]) => {
       const td = document.createElement('td');
       td.className = 'num plan';
       td.setAttribute('data-l', label);
@@ -2834,8 +2834,8 @@ function applyScreenerView(view) {
     if (title) title.textContent = '⚡ XSTARZG SCALPING Screener';
     /* Subjudul ini dulu ditulis langsung dalam Bahasa Indonesia, jadi halaman
        berbahasa Inggris menampilkan satu kalimat Indonesia di kepalanya. */
-    if (sub) sub.textContent = tx('Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 0,5R / 2R / 3R',
-      'M5 brain: VWAP30 · EMA9/21 · RSI7 · orderflow pressure · targets 0,5R / 2R / 3R');
+    if (sub) sub.textContent = tx('Otak M5: VWAP30 · EMA9/21 · RSI7 · tekanan orderflow · target 0,5R / 1,5R / 2R',
+      'M5 brain: VWAP30 · EMA9/21 · RSI7 · orderflow pressure · targets 0,5R / 1,5R / 2R');
   } else {
     if (title) title.textContent = '🎯 XSTARZG SNIPER Screener';
     if (sub) sub.textContent = tx('Entry M15–H1 dengan konfirmasi M5 · hanya instrumen yang lolos gate engine',

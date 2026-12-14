@@ -75,11 +75,22 @@ chk('endpoint telegram-link menyimpan pair yang dibuka',
   linkSrc.includes("action === 'follow_pair'") &&
   linkSrc.includes('addPair(current, sym)') &&
   linkSrc.includes('serialisePairs(next)'));
-chk('setiap kali pair dibuka, aplikasi mencatatnya',
-  appSrc.includes('recordFollowedPair(sym)') &&
-  appSrc.includes("action: 'follow_pair'"));
-chk('panel Telegram menampilkan cakupan pair',
-  html.includes('id="tgPairScopeList"') && html.includes('id="tgFollowAllPairs"'));
+chk('membuka pair TIDAK menambah cakupan alert secara otomatis',
+  !appSrc.includes('recordFollowedPair') &&
+  !/keepalive:\s*true[\s\S]{0,80}follow_pair/.test(appSrc));
+chk('cakupan pair hanya berubah dari panel Telegram',
+  appSrc.includes("$id('tgPairAddBtn')") &&
+  appSrc.includes('function pairScopeAction(symbol, follow)') &&
+  appSrc.includes("action: 'follow_pair', symbol: symbol, follow: follow !== false"));
+chk('setiap pair di daftar bisa dicabut sendiri',
+  appSrc.includes("className = 'tg-pair-remove'") &&
+  appSrc.includes("btn.getAttribute('data-pair')"));
+chk('panel Telegram menampilkan cakupan pair dan kolom tambah pair',
+  html.includes('id="tgPairScopeList"') && html.includes('id="tgFollowAllPairs"') &&
+  html.includes('id="tgPairAddInput"') && html.includes('id="tgPairAddBtn"'));
+chk('petunjuk panel tidak lagi menyuruh membuka pair',
+  !read('public/i18n/locales/en.js').includes('pairs you open in the Terminal') &&
+  !read('public/i18n/locales/id.js').includes('pair yang Anda buka di Terminal'));
 
 /* ---------- 3. Entry manual tetap privat ---------- */
 chk('pengumuman entry jurnal mengirim email pemilik',

@@ -93,7 +93,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const cappedOk = L.entry - L.sl <= 3 * ctx.atr + 1e-9;
   chk('LONG SL struktural, atau dipotong plafon 3 ATR', rawSlOk || cappedOk);
   chk('LONG SL di bawah entry', L.sl < L.entry);
-  chk('LONG TP2 tepat 2R (1:2)', Math.abs((L.tp2 - L.entry) / (L.entry - L.sl) - 2) < 1e-9);
+  chk('LONG TP2 tepat 1,5R (1:1,5)', Math.abs((L.tp2 - L.entry) / (L.entry - L.sl) - 1.5) < 1e-9);
   chk('LONG TP1 tepat 0,5R (1:0,5)', Math.abs((L.tp1 - L.entry) / (L.entry - L.sl) - 0.5) < 1e-9);
   chk('LONG TP naik berurutan', L.tp1 < L.tp2 && L.tp2 < L.tp3 && L.entry < L.tp1);
   const S = SE.buildInstitutionalLevels('SHORT', {
@@ -102,7 +102,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   chk('SHORT entry di zona premium (>= harga closed)', S.entry >= ctx.price - 1e-9);
   // SHORT SL (SNIPER) = max(wick swing, OB top) + 0.60*ATR -> max(104, 104.6) + 1.2 = 105.8
   chk('SHORT SL di atas wick struktur + buffer SNIPER', Math.abs(S.sl - (104.6 + 1.2)) < 1e-6);
-  chk('SHORT TP2 tepat 2R (1:2)', Math.abs((S.entry - S.tp2) / (S.sl - S.entry) - 2) < 1e-9);
+  chk('SHORT TP2 tepat 1,5R (1:1,5)', Math.abs((S.entry - S.tp2) / (S.sl - S.entry) - 1.5) < 1e-9);
   chk('SHORT TP1 tepat 0,5R (1:0,5)', Math.abs((S.entry - S.tp1) / (S.sl - S.entry) - 0.5) < 1e-9);
   chk('SHORT TP turun berurutan', S.tp1 > S.tp2 && S.tp2 > S.tp3 && S.entry > S.tp1);
 }
@@ -122,9 +122,9 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const rS = S.sl - S.entry;
   chk('SOL/USDT SHORT: entry & SL sesuai feed (71,12 / 71,28)', Math.abs(S.entry - 71.12) < 0.01 && Math.abs(S.sl - 71.28) < 0.01);
   chk('SOL/USDT SHORT: TP2 tidak lagi menempel TP1 (jarak >= 0,5R)', S.tp1 - S.tp2 >= 0.5 * rS - 1e-9);
-  chk('SOL/USDT SHORT: TP3 minimal 0,8R di bawah TP2', S.tp2 - S.tp3 >= 0.8 * rS - 1e-9);
+  chk('SOL/USDT SHORT: TP3 minimal 0,4R di bawah TP2', S.tp2 - S.tp3 >= 0.4 * rS - 1e-9);
   chk('SOL/USDT SHORT: TP1 tepat 0,5R, label cocok dengan angka', Math.abs((S.entry - S.tp1) / rS - 0.5) < 1e-9);
-  chk('SOL/USDT SHORT: TP3 tepat 3R (1:3)', Math.abs((S.entry - S.tp3) / rS - 3) < 1e-9);
+  chk('SOL/USDT SHORT: TP3 tepat 2R (1:2)', Math.abs((S.entry - S.tp3) / rS - 2) < 1e-9);
 
   /* Cermin LONG dengan struktur rapat di atas entry. */
   const longCtx = {
@@ -137,7 +137,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const L = SE.buildInstitutionalLevels('LONG', longCtx);
   const rL = L.entry - L.sl;
   chk('LONG struktur rapat: TP2 minimal 0,5R di atas TP1', L.tp2 - L.tp1 >= 0.5 * rL - 1e-9);
-  chk('LONG struktur rapat: TP3 minimal 0,8R di atas TP2', L.tp3 - L.tp2 >= 0.8 * rL - 1e-9);
+  chk('LONG struktur rapat: TP3 minimal 0,4R di atas TP2', L.tp3 - L.tp2 >= 0.4 * rL - 1e-9);
 }
 
 /* v2026.51 Dual-Brain: SCALP memakai risiko TP1-berat (target mikro); SNIPER SNIPER struktural */
@@ -156,7 +156,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const SL = SE.buildInstitutionalLevels('LONG', ctxS);
   chk('SCALP SL buffer lebih tipis (0.30*ATR)', Math.abs(SL.sl - (94 - 0.6)) < 1e-6);
   chk('SCALP TP1 tepat 0,5R', Math.abs((SL.tp1 - SL.entry) / (SL.entry - SL.sl) - 0.5) < 1e-9);
-  chk('SCALP TP2 tepat 2R (1:2)', Math.abs((SL.tp2 - SL.entry) / (SL.entry - SL.sl) - 2) < 1e-9);
+  chk('SCALP TP2 tepat 1,5R (1:1,5)', Math.abs((SL.tp2 - SL.entry) / (SL.entry - SL.sl) - 1.5) < 1e-9);
   chk('SCALP TP naik berurutan', SL.tp1 < SL.tp2 && SL.tp2 < SL.tp3 && SL.entry < SL.tp1);
   chk('SCALP rrRatio mengacu ke TP1 (1:0,5)', Math.abs(SL.rrRatio - 0.5) < 1e-9);
 }
@@ -614,7 +614,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const rLong = seiLvs.entry - seiLvs.sl;
   chk('SEI/USDT SCALP LONG: TP1 tepat 0,5R', Math.abs((seiLvs.tp1 - seiLvs.entry) / rLong - 0.5) < 1e-9);
   chk('SEI/USDT SCALP LONG: rrRatio 0.50', Math.abs(seiLvs.rrRatio - 0.5) < 1e-9);
-  chk('SEI/USDT SCALP LONG: TP2 tepat 2R (1:2)', Math.abs((seiLvs.tp2 - seiLvs.entry) / rLong - 2) < 1e-9);
+  chk('SEI/USDT SCALP LONG: TP2 tepat 1,5R (1:1,5)', Math.abs((seiLvs.tp2 - seiLvs.entry) / rLong - 1.5) < 1e-9);
   chk('SEI/USDT SCALP LONG: urutan harga entry < tp1 < tp2 < tp3', seiLvs.entry < seiLvs.tp1 && seiLvs.tp1 < seiLvs.tp2 && seiLvs.tp2 < seiLvs.tp3);
 
   // 2. Short Scalp pada SEI/USDT
@@ -628,7 +628,7 @@ const gen = (sym, tf) => QC.generateInstitutionalSeries(sym, tf, 300);
   const rShort = seiShortLvs.sl - seiShortLvs.entry;
   chk('SEI/USDT SCALP SHORT: TP1 tepat 0,5R', Math.abs((seiShortLvs.entry - seiShortLvs.tp1) / rShort - 0.5) < 1e-9);
   chk('SEI/USDT SCALP SHORT: rrRatio 0.50', Math.abs(seiShortLvs.rrRatio - 0.5) < 1e-9);
-  chk('SEI/USDT SCALP SHORT: TP2 tepat 2R (1:2)', Math.abs((seiShortLvs.entry - seiShortLvs.tp2) / rShort - 2) < 1e-9);
+  chk('SEI/USDT SCALP SHORT: TP2 tepat 1,5R (1:1,5)', Math.abs((seiShortLvs.entry - seiShortLvs.tp2) / rShort - 1.5) < 1e-9);
   chk('SEI/USDT SCALP SHORT: urutan harga entry > tp1 > tp2 > tp3 > 0', seiShortLvs.entry > seiShortLvs.tp1 && seiShortLvs.tp1 > seiShortLvs.tp2 && seiShortLvs.tp2 > seiShortLvs.tp3 && seiShortLvs.tp3 > 0);
 
   // 3. Eksekusi Scalp Lock: Tidak boleh exit premature di 1:1, wajib sampai TP1 (1:2)

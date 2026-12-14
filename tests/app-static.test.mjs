@@ -43,7 +43,7 @@ chk('i18n index import locale memakai versi cache yang naik', /locales\/\$\{curr
 chk('tidak ada sisa versi lama 2026.36/2026.37', !/2026\.36|2026\.37/.test(html + boot + i18nIndex));
 chk('label TP tidak mencetak R statis (1.5R/2.5R/4.0R)', !/lblTP1[^\n]*1\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP2[^\n]*2\.5R/.test(html + R('../public/i18n/locales/en.js')) && !/lblTP3[^\n]*4\.0R/.test(html + R('../public/i18n/locales/en.js')));
 chk('R tiap TP dihitung dari level sebenarnya', app.includes('var riskUnit = Math.abs(num(L.sl) - num(L.entry));') && app.includes("Math.abs(lv - num(L.entry)) / riskUnit"));
-chk('target TP dikunci 0,5R/2R/3R tanpa target mikro', eng.includes('tp1 = entry + 0.5 * r;') && eng.includes('tp2 = entry + 2.0 * r;') && eng.includes('tp3 = entry + 3.0 * r;') && eng.includes('rrRatio: (tp1 - entry) / r'));
+chk('target TP dikunci 0,5R/1,5R/2R tanpa target mikro', eng.includes('tp1 = entry + 0.5 * r;') && eng.includes('tp2 = entry + 1.5 * r;') && eng.includes('tp3 = entry + 2.0 * r;') && eng.includes('rrRatio: (tp1 - entry) / r'));
 chk('lock yang sudah tidak lolos gerbang tidak menulis perintah order', app.includes('var liveEligibleBeforeLock = a.signalEligible === true;') && app.includes('a.signalEligibleLive = liveEligibleBeforeLock && liveDirBeforeLock === lock.direction;') && app.includes('a.lockedSignal && a.signalEligibleLive !== true'));
 chk('screener CEX menyimpan riwayat 24 jam untuk simbol yang keluar daftar', R('../public/instrument/screener.js').includes("hist[sym].assetClass === 'CRYPTO'") && R('../public/instrument/screener.js').includes('KELUAR DAFTAR — BUKAN SINYAL'));
 chk('screener menahan label M5 READY sampai trigger bertahan 2 menit', R('../public/instrument/screener.js').includes('readyConfirmMs: 120000') && R('../public/instrument/screener.js').includes('stableMs >= CFG.readyConfirmMs'));
@@ -256,8 +256,8 @@ chk('HTML memuat link manifest & mobile app meta tags', /<link rel="manifest" hr
 chk('app.js meregister service worker & menangani instalasi PWA', /navigator\.serviceWorker\.register\('\/sw\.js'\)/.test(app) && /beforeinstallprompt/.test(app) && /btnInstallPwa/.test(app));
 
 /* SNIPER MINIMAL 1:2 R:R TARGET & 0-RISK ADVISORY LINT */
-chk('jurnal menampilkan Target 1:2 R:R (TP2) untuk Sniper', /Target 1:2 R:R \(TP2\)/.test(app) && /isSniper/.test(app));
-chk('advisory peringatan SL+ proteksi 0-Risk untuk setup sniper', /SNIPER ADVISOR: Target penuh minimal 1:2 R:R \(TP2\)/.test(app) && /0-RISK TERKUNCI/.test(app));
+chk('jurnal menampilkan Target 1,5R (TP2) untuk Sniper', /Target 1,5R \(TP2\)/.test(app) && /isSniper/.test(app));
+chk('advisory peringatan SL+ proteksi 0-Risk untuk setup sniper', /SNIPER ADVISOR: Target penuh minimal 1,5R \(TP2\)/.test(app) && /0-RISK TERKUNCI/.test(app));
 
 /* MANUAL-ONLY ANALYSIS / NO RECOMMENDATION ENGINES lint */
 chk('UI radar Trader/Investor dihapus', !/id="(?:traderRadarSection|investorRadarSection|opportunityRadarGrid|investorPicksGrid)"/.test(html));

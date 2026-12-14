@@ -53,13 +53,13 @@ async function klines(sym) {
 }
 
 /* Simulasi eksekusi. tp1Mult = jarak TP1 dalam R (1 R = entry ke SL). */
-function simulate(sig, future, tp1Mult = 1.0, partial = 0.5) {
+function simulate(sig, future, tp1Mult = 1.0, partial = 0.5, tp2Mult = 2, tp3Mult = 3) {
   const long = sig.direction === 'LONG';
   const risk = Math.abs(sig.entry - sig.sl);
   if (!(risk > 0)) return { status: 'BAD', r: 0, tp1Hit: false };
   const tp1 = long ? sig.entry + tp1Mult * risk : sig.entry - tp1Mult * risk;
-  const tp2 = long ? sig.entry + 2 * risk : sig.entry - 2 * risk;
-  const tp3 = long ? sig.entry + 3 * risk : sig.entry - 3 * risk;
+  const tp2 = long ? sig.entry + tp2Mult * risk : sig.entry - tp2Mult * risk;
+  const tp3 = long ? sig.entry + tp3Mult * risk : sig.entry - tp3Mult * risk;
   let stop = sig.sl, filled = false, tp1Done = false, bars = 0, r = 0;
   for (const c of future) {
     bars++;
@@ -82,8 +82,8 @@ function simulate(sig, future, tp1Mult = 1.0, partial = 0.5) {
       continue;
     }
     if (tp1Done) {
-      if (long ? c.high >= tp3 : c.low <= tp3) return { status: 'TP3', r: r + (1 - partial) * 3, tp1Hit: true };
-      if (long ? c.high >= tp2 : c.low <= tp2) return { status: 'TP2', r: r + (1 - partial) * 2, tp1Hit: true };
+      if (long ? c.high >= tp3 : c.low <= tp3) return { status: 'TP3', r: r + (1 - partial) * tp3Mult, tp1Hit: true };
+      if (long ? c.high >= tp2 : c.low <= tp2) return { status: 'TP2', r: r + (1 - partial) * tp2Mult, tp1Hit: true };
     }
   }
   return { status: tp1Done ? 'TP1_BE' : 'OPEN', r, tp1Hit: tp1Done };
@@ -107,12 +107,20 @@ for (const raw of SYMBOLS) {
     };
     if (![sig.entry, sig.sl, sig.tp1, sig.tp2, sig.tp3].every(Number.isFinite)) continue;
     const future = candles.slice(i + 1, i + 1 + HORIZON);
-    const base = simulate(sig, future, 0.5);
+    /* Dasar = tangga TP produksi (TP1 0,5R, TP2 1,5R, TP3 2R), supaya kolom
+       "peluang TP3" di bawah berbicara tentang level yang benar-benar dikirim. */
+    const base = simulate(sig, future, 0.5, 0.5, 1.5, 2.0);
     const atr = a.indicators && a.indicators.atr;
     const px = candles[i].close;
     const market = simulate({ ...sig, entry: px }, future, 1.0);
     const variants = {};
     for (const k of [0.5, 0.75, 1.0, 1.25]) variants['t' + k] = simulate(sig, future, k);
+    /* Tangga TP: apakah TP3 bisa dicapai kalau jaraknya lebih dekat? TP1 tetap
+       0,5R. Setiap tangga diukur dengan aturan eksekusi yang sama. */
+    const ladders = {};
+    for (const [key, t2, t3] of [['l10_15', 1.0, 1.5], ['l15_20', 1.5, 2.0], ['l15_25', 1.5, 2.5], ['l20_30', 2.0, 3.0]]) {
+      ladders[key] = simulate(sig, future, 0.5, 0.5, t2, t3);
+    }
     // Level ATR seragam: entry pasar, SL 1 ATR, TP1 k*R
     let atrSim = null;
     if (atr > 0) {
@@ -136,7 +144,7 @@ for (const raw of SYMBOLS) {
       er: a.indicators && a.indicators.erValue,
       status: base.status, r: base.r, tp1Hit: base.tp1Hit,
       mStatus: market.status, mR: market.r, mTp1Hit: market.tp1Hit,
-      variants, atrSim
+      variants, ladders, atrSim
     });
   }
 }
@@ -175,7 +183,15 @@ const rules = {
   'entry dekat (<=0,5 ATR)': r => r.distAtr != null && r.distAtr <= 0.5,
   'entry jauh (>1 ATR)': r => r.distAtr != null && r.distAtr > 1,
   'RSI tidak ekstrem': r => (r.direction === 'LONG' ? r.rsi < 72 : r.rsi > 28),
-  'ATR >= 0,35%': r => r.atrPct >= 0.35
+  'ATR >= 0,35%': r => r.atrPct >= 0.35,
+  'ER >= 0,35 (trend bersih)': r => r.er >= 0.35,
+  'skor>=80+HTF+ATR>=0,35': r => r.score >= 80 && sameDir(r, r.htfBias) && r.atrPct >= 0.35,
+  'entry dekat + HTF': r => r.distAtr != null && r.distAtr <= 0.5 && sameDir(r, r.htfBias),
+  'entry dekat + HTF + ATR': r => r.distAtr != null && r.distAtr <= 0.5 && sameDir(r, r.htfBias) && r.atrPct >= 0.35,
+  'HTF+Theta+ATR>=0,35': r => sameDir(r, r.htfBias) && thetaDir(r) && r.atrPct >= 0.35,
+  'skor>=85 + HTF': r => r.score >= 85 && sameDir(r, r.htfBias),
+  'LONG saja': r => r.direction === 'LONG',
+  'SHORT saja': r => r.direction === 'SHORT'
 };
 
 console.log(`\nTF ${TF} • ${SYMBOLS.length} simbol • ${rows.length} sinyal, ${rows.length - filledRows.length} tidak terisi (entry tak tersentuh)`);
@@ -199,6 +215,19 @@ for (const k of [0.5, 0.75, 1.0, 1.25]) {
   console.log(`  TP1 = ${k.toFixed(2)} R  latih ${s(tr)}   uji ${s(te)}`);
 }
 
+/* Tangga TP: TP1 tetap 0,5R. Yang diuji hanya jarak TP2 dan TP3. */
+console.log(`\nTANGGA TP (TP1 = 0,50 R; yang berubah TP2/TP3):`);
+for (const [key, t2, t3] of [['l10_15', '1,0', '1,5'], ['l15_20', '1,5', '2,0'], ['l15_25', '1,5', '2,5'], ['l20_30', '2,0', '3,0']]) {
+  const s = (list) => {
+    const v = list.map(r => r.ladders && r.ladders[key]).filter(Boolean);
+    const n = v.length;
+    const tp3 = v.filter(x => x.status === 'TP3').length;
+    const rSum = v.reduce((a, x) => a + x.r, 0);
+    return `${String(n).padStart(4)} TP3 ${(n ? tp3 / n * 100 : 0).toFixed(0).padStart(3)}% ${(n ? rSum / n : 0).toFixed(2).padStart(6)}R`;
+  };
+  console.log(`  TP2 = ${t2} R, TP3 = ${t3} R  latih ${s(train)}   uji ${s(test)}`);
+}
+
 console.log(`\nLEVEL ATR SERAGAM (entry pasar, SL 1 ATR):`);
 for (const k of ['t05', 't1']) {
   const s = (list) => {
@@ -208,6 +237,34 @@ for (const k of ['t05', 't1']) {
   };
   console.log(`  TP1 = ${k === 't05' ? '0,50' : '1,00'} R  latih ${s(train)}   uji ${s(test)}`);
 }
+
+/* ==================== PELUANG MENCAPAI TP3 ====================
+   Win rate TP1 tinggi tidak berarti TP3 tercapai: TP3 berjarak 3R, jadi hanya
+   gerakan besar yang sampai. Angka di bawah menjawab "aturan mana yang benar-
+   benar membawa posisi sampai TP3", bukan hanya TP1. */
+const stat3 = (list) => {
+  const n = list.length;
+  const tp3 = list.filter(r => r.status === 'TP3').length;
+  const tp2 = list.filter(r => r.status === 'TP2').length;
+  const rSum = list.reduce((s, x) => s + x.r, 0);
+  return { n, tp3: n ? tp3 / n * 100 : 0, tp2plus: n ? (tp3 + tp2) / n * 100 : 0, per: n ? rSum / n : 0 };
+};
+const fmt3 = (s) => `${String(s.n).padStart(4)} ${s.tp3.toFixed(0).padStart(3)}% ${s.per.toFixed(2).padStart(6)}R`;
+console.log(`\nPELUANG MENCAPAI TP3 (kolom: trade, % TP3 kena, rata-rata R):`);
+console.log('ATURAN                        LATIH                 UJI');
+for (const [name, fn] of Object.entries(rules)) {
+  console.log(`${name.padEnd(28)} ${fmt3(stat3(train.filter(fn)))}   ${fmt3(stat3(test.filter(fn)))}`);
+}
+
+const base3 = { tr: stat3(train), te: stat3(test) };
+const goodTp3 = Object.entries(rules)
+  .filter(([n]) => n !== 'SEMUA sinyal (dasar)')
+  .map(([n, fn]) => ({ n, tr: stat3(train.filter(fn)), te: stat3(test.filter(fn)) }))
+  .filter(x => x.te.n >= 15 && x.tr.tp3 > base3.tr.tp3 && x.te.tp3 > base3.te.tp3 && x.te.per > base3.te.per);
+console.log(`\nATURAN YANG MENAIKKAN TP3 DI LATIH DAN UJI:`);
+if (!goodTp3.length) console.log('  (tidak ada)');
+goodTp3.sort((a, b) => b.te.tp3 - a.te.tp3).forEach(x =>
+  console.log(`  ${x.n}: uji TP3 ${x.te.tp3.toFixed(0)}%, TP2+ ${x.te.tp2plus.toFixed(0)}%, ${x.te.per.toFixed(2)} R/trade (${x.te.n} trade)`));
 
 const cand = Object.entries(rules).filter(([n]) => n !== 'SEMUA sinyal (dasar)');
 const base = { tr: stat(train), te: stat(test) };
