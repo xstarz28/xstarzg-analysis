@@ -470,17 +470,23 @@ export function detectModernInstitutionalStructure(candles, swings, atrVal, tfId
     smcStatus = 'LOWER HIGH / LOWER LOW (Bearish Orderflow)';
     smcBias = -1;
   }
-  // 3. Liquidity Sweep (BSL / SSL Stop Hunt on recent 8 candles)
+  // 3. Liquidity Sweep (BSL / SSL Stop Hunt)
+  /* Tusukan harus nyata: minimal 0,12 ATR di luar swing, lalu harga kembali
+     minimal 0,05 ATR ke sisi semula. Tusukan tipis (0,1 pip) dulu dihitung
+     sweep dan menyesatkan arah. Hanya 4 bar terakhir yang dinilai, dari yang
+     paling baru. */
   let liquiditySweep = 'NONE (Normal Liquidity Flow)';
   let sweepBias = 0;
+  const sweepPen = safeAtr * 0.12;
   const recentBars = candles.slice(-8);
-  for (const b of recentBars) {
-    if (b.low < recentLow && b.close > recentLow) {
+  for (let i = recentBars.length - 1; i >= 0; i--) {
+    const b = recentBars[i];
+    if (b.low < recentLow - sweepPen && b.close > recentLow) {
       liquiditySweep = `SSL SWEEP ▲ (Stop-Hunt di bawah ${recentLow.toPrecision(6)} lalu Reclaim Bullish)`;
       sweepBias = 1;
       break;
     }
-    if (b.high > recentHigh && b.close < recentHigh) {
+    if (b.high > recentHigh + sweepPen && b.close < recentHigh) {
       liquiditySweep = `BSL SWEEP ▼ (Stop-Hunt di atas ${recentHigh.toPrecision(6)} lalu Reject Bearish)`;
       sweepBias = -1;
       break;

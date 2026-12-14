@@ -1293,32 +1293,60 @@ export function runFullAnalysis({ symbol, timeframe = 'H1', mode = 'trader', hor
   // Satu kali hitung tangga semua TF, dipakai ulang oleh top-down & laporan.
   const timeframes = buildTimeframeStack(closed, timeframe, candlesMap);
   const topDown = detectTopDownAlignment(closed, symbol, timeframe, timeframes, candlesMap);
-  // Upgrade sweep: wick menembus kolam likuiditas (SSL/BSL/session lama) lalu reclaim
-  for (let i = lastIdx; i > Math.max(0, lastIdx - 8); i--) {
+  /* Sweep likuiditas yang TAJAM.
+     Dulu tusukan 0,1 pip di kolam likuiditas sudah dihitung "stop-hunt" dan
+     memberi bias struktur 12 poin. Itu sebabnya setup SELL bisa terbit saat
+     harga cuma menyenggol low, lalu harga balik naik ke SL. Sekarang sweep
+     hanya sah bila: (1) wick menusuk kolam minimal 0,12 ATR, (2) harga
+     menutup/menetap kembali ke sisi semula minimal 0,05 ATR, dan (3) sweep
+     terjadi dalam 4 bar terakhir (paling baru diperiksa lebih dulu). Tusukan
+     tipis ditandai lemah dan biasnya dipotong separuh. */
+  const sweepPen = atr * 0.12;
+  const sweepFreshFrom = Math.max(0, lastIdx - 7);
+  for (let i = lastIdx; i >= sweepFreshFrom; i--) {
     const b = closed[i];
-    if (liqPools.eqLow != null && b.low < liqPools.eqLow && (b.close > liqPools.eqLow || lastPrice > liqPools.eqLow)) {
-      modern.sweepBias = 1;
-      modern.liquiditySweep = `SSL SWEEP ▲ (Stop-Hunt di bawah ${Number(liqPools.eqLow.toPrecision(6))} lalu Reclaim Bullish)`;
-      break;
+    const backLow = Math.max(b.close, lastPrice);
+    const backHigh = Math.min(b.close, lastPrice);
+    if (liqPools.eqLow != null && b.low < liqPools.eqLow) {
+      const pen = liqPools.eqLow - b.low;
+      if (backLow > liqPools.eqLow) {
+        modern.sweepBias = 1;
+        modern.liquiditySweep = `SSL SWEEP ▲ (Stop-Hunt di bawah ${Number(liqPools.eqLow.toPrecision(6))} lalu Reclaim Bullish)`;
+        if (pen < sweepPen) modern.sweepWeak = true;
+        break;
+      }
     }
-    if (liqPools.eqHigh != null && b.high > liqPools.eqHigh && (b.close < liqPools.eqHigh || lastPrice < liqPools.eqHigh)) {
-      modern.sweepBias = -1;
-      modern.liquiditySweep = `BSL SWEEP ▼ (Stop-Hunt di atas ${Number(liqPools.eqHigh.toPrecision(6))} lalu Reject Bearish)`;
-      break;
+    if (liqPools.eqHigh != null && b.high > liqPools.eqHigh) {
+      const pen = b.high - liqPools.eqHigh;
+      if (backHigh < liqPools.eqHigh) {
+        modern.sweepBias = -1;
+        modern.liquiditySweep = `BSL SWEEP ▼ (Stop-Hunt di atas ${Number(liqPools.eqHigh.toPrecision(6))} lalu Reject Bearish)`;
+        if (pen < sweepPen) modern.sweepWeak = true;
+        break;
+      }
     }
     const poolLow = liqPools.prevSessionLow;
-    if (poolLow != null && b.low < poolLow && b.close > poolLow) {
-      modern.sweepBias = 1;
-      modern.liquiditySweep = `SSL SWEEP ▲ (Stop-Hunt di bawah ${Number(poolLow.toPrecision(6))} lalu Reclaim Bullish)`;
-      break;
+    if (poolLow != null && b.low < poolLow) {
+      const pen = poolLow - b.low;
+      if (backLow > poolLow) {
+        modern.sweepBias = 1;
+        modern.liquiditySweep = `SSL SWEEP ▲ (Stop-Hunt di bawah ${Number(poolLow.toPrecision(6))} lalu Reclaim Bullish)`;
+        if (pen < sweepPen) modern.sweepWeak = true;
+        break;
+      }
     }
     const poolHigh = liqPools.prevSessionHigh;
-    if (poolHigh != null && b.high > poolHigh && b.close < poolHigh) {
-      modern.sweepBias = -1;
-      modern.liquiditySweep = `BSL SWEEP ▼ (Stop-Hunt di atas ${Number(poolHigh.toPrecision(6))} lalu Reject Bearish)`;
-      break;
+    if (poolHigh != null && b.high > poolHigh) {
+      const pen = b.high - poolHigh;
+      if (backHigh < poolHigh) {
+        modern.sweepBias = -1;
+        modern.liquiditySweep = `BSL SWEEP ▼ (Stop-Hunt di atas ${Number(poolHigh.toPrecision(6))} lalu Reject Bearish)`;
+        if (pen < sweepPen) modern.sweepWeak = true;
+        break;
+      }
     }
   }
+  if (modern.sweepWeak) modern.sweepBias = modern.sweepBias * 0.5;
   const div = detectMomentumDivergence(closes, macdObj.hist, swings);
   const htfBiasRaw = computeHtfBias(closed, timeframe);
   const htfBias = htfBiasRaw === null ? 0 : htfBiasRaw;

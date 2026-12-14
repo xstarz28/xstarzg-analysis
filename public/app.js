@@ -2596,6 +2596,112 @@ function sanitizeChartBars(candles) {
   }
   return out;
 }
+/* ===== Grafik forex "patah patah" =====
+   Feed forex/indeks menutup pasar (weekend ±49 jam) dan kadang mengirim bar
+   live di luar grid TF (mis. 03:55:43 pada chart M5). lightweight-charts
+   menaruh setiap bar sesuai cap waktunya, jadi satu bar nyasar membuat bar
+   berdempetan, dan jeda pasar membuat deret terpotong-potong.
+   buildChartSeries(): (1) bulatkan cap waktu ke grid TF, (2) gabungkan bar
+   dalam bucket yang sama, (3) rapatkan HANYA jeda pasar (bukan data) supaya
+   candle bersambung. Label sumbu waktu tetap jam sebenarnya karena
+   chartTimeMap menyimpan waktu nyata untuk setiap waktu tampilan. */
+var chartTimeMap = null;      // waktu tampilan -> waktu nyata
+var chartShiftList = null;    // [{ real, disp }] untuk memetakan garis indikator
+var chartRealToDisp = null;
+var chartStepSec = 3600;
+function chartStepSeconds(tf) {
+  var map = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, W1: 604800, MN: 2592000, '1Y': 2592000 };
+  return map[tf || state.tf] || 3600;
+}
+function buildChartSeries(candles, tf) {
+  var step = chartStepSeconds(tf);
+  chartStepSec = step;
+  var buckets = {};
+  var order = [];
+  var src = Array.isArray(candles) ? candles : [];
+  for (var i = 0; i < src.length; i++) {
+    var c = src[i] || {};
+    var t = Number(c.time), o = Number(c.open), h = Number(c.high), l = Number(c.low), cl = Number(c.close);
+    if (!Number.isFinite(t) || t <= 0) continue;
+    if (!Number.isFinite(o) || !Number.isFinite(h) || !Number.isFinite(l) || !Number.isFinite(cl)) continue;
+    if (o <= 0 || h <= 0 || l <= 0 || cl <= 0) continue;
+    if (h < l || cl > h || cl < l) continue;
+    var b = Math.floor(t / step) * step;
+    var g = buckets[b];
+    if (!g) {
+      buckets[b] = { time: b, open: o, high: h, low: l, close: cl, volume: Number(c.volume) || 0 };
+      order.push(b);
+    } else {
+      if (h > g.high) g.high = h;
+      if (l < g.low) g.low = l;
+      g.close = cl;
+      g.volume += Number(c.volume) || 0;
+    }
+  }
+  order.sort(function (a, b) { return a - b; });
+  var out = [], map = {}, shifts = [], r2d = {}, shift = 0;
+  for (var k = 0; k < order.length; k++) {
+    var bar = buckets[order[k]];
+    if (k > 0) {
+      var gap = bar.time - buckets[order[k - 1]].time;
+      // Jeda > 1,6 bar = pasar tutup/libur, bukan data yang hilang biasa.
+      if (gap > step * 1.6) shift += gap - step;
+    }
+    var disp = bar.time - shift;
+    out.push({ time: disp, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume });
+    map[disp] = bar.time;
+    r2d[bar.time] = disp;
+    shifts.push({ real: bar.time, disp: disp });
+  }
+  chartTimeMap = map;
+  chartShiftList = shifts;
+  chartRealToDisp = r2d;
+  applyChartTimeAxis();
+  return out;
+}
+function chartDisplayTimeFor(realTime) {
+  var t = Number(realTime);
+  if (!Number.isFinite(t) || t <= 0) return t;
+  if (!chartShiftList || !chartShiftList.length) return Math.floor(t / chartStepSec) * chartStepSec;
+  var snap = Math.floor(t / chartStepSec) * chartStepSec;
+  if (chartRealToDisp && chartRealToDisp[snap] !== undefined) return chartRealToDisp[snap];
+  var last = chartShiftList[chartShiftList.length - 1];
+  var shift = last.real - last.disp;
+  return snap - shift;
+}
+var chartMonthId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+/* tickMarkType dari lightweight-charts: 0 tahun, 1 bulan, 2 tanggal, 3 jam,
+   4 jam:menit:detik. Tanpa informasi ini sumbu waktu menulis "00:00" berulang
+   di setiap pergantian hari. Saat tickMarkType tidak dikirim (label crosshair),
+   dipakai label lengkap. */
+function chartTimeLabel(t, tickMarkType) {
+  var real = (chartTimeMap && chartTimeMap[t] !== undefined) ? chartTimeMap[t] : t;
+  var d = new Date(Number(real) * 1000);
+  if (!isFinite(d.getTime())) return '';
+  var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var mon = chartMonthId[d.getUTCMonth()] || '';
+  var full = p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+  if (chartStepSec >= 86400) full = p2(d.getUTCDate()) + ' ' + mon + ' ' + d.getUTCFullYear();
+  if (tickMarkType === undefined || tickMarkType === null) return full;
+  if (tickMarkType === 0) return String(d.getUTCFullYear());
+  if (tickMarkType === 1) return mon + (chartStepSec >= 86400 ? ' ' + d.getUTCFullYear() : '');
+  if (tickMarkType === 2) return chartStepSec >= 86400 ? p2(d.getUTCDate()) + ' ' + mon : p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1);
+  return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes());
+}
+function applyChartTimeAxis() {
+  if (!chartInstance || !chartInstance.applyOptions) return;
+  try {
+    chartInstance.applyOptions({
+      localization: {
+        locale: 'id-ID',
+        timeFormatter: function (t) { return chartTimeLabel(t); }
+      },
+      timeScale: {
+        tickMarkFormatter: function (t, type) { return chartTimeLabel(t, type); }
+      }
+    });
+  } catch (e) {}
+}
 function sanitizeSeriesPoints(points) {
   if (!Array.isArray(points) || !points.length) return [];
   var out = [];
@@ -2621,7 +2727,7 @@ function fitChartIfDatasetChanged() {
   try { chartInstance.timeScale().fitContent(); } catch (e) {}
 }
 function mainSeriesPayload(candles) {
-  var clean = sanitizeChartBars(candles);
+  var clean = buildChartSeries(sanitizeChartBars(candles), state.tf);
   if (state.chartType === 'line' || state.chartType === 'area') {
     var out = [];
     for (var q = 0; q < clean.length; q++) out.push({ time: clean[q].time, value: clean[q].close });
@@ -2631,7 +2737,10 @@ function mainSeriesPayload(candles) {
 }
 function updateMainSeries(bar) {
   if (!candleSeries || !bar) return;
-  var p = (state.chartType === 'line' || state.chartType === 'area') ? { time: bar.time, value: bar.close } : bar;
+  // Tick live memakai waktu nyata; seri grafik memakai waktu tampilan (rapat).
+  var dTime = chartDisplayTimeFor(bar.time);
+  var dBar = (dTime === bar.time) ? bar : { time: dTime, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume };
+  var p = (state.chartType === 'line' || state.chartType === 'area') ? { time: dBar.time, value: dBar.close } : dBar;
   try { candleSeries.update(p); } catch (e) {
     /* update mundur/dobel ditolak library. Dulu error ini ditelan diam-diam dan
        chart membeku; sekarang seri dibangun ulang dari data bersih. */
@@ -2747,8 +2856,8 @@ function initChart() {
       grid: { vertLines: { color: 'rgba(30, 41, 59, 0.55)' }, horzLines: { color: 'rgba(30, 41, 59, 0.55)' } },
       crosshair: { mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Normal : 0 },
       rightPriceScale: { borderColor: '#1e293b', scaleMargins: { top: 0.12, bottom: 0.10 } },
-      timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing: 9 },
-      localization: { locale: 'id-ID' }
+      timeScale: { borderColor: '#1e293b', timeVisible: true, secondsVisible: false, rightOffset: 6, barSpacing: 9, tickMarkFormatter: function (t, type) { return chartTimeLabel(t, type); } },
+      localization: { locale: 'id-ID', timeFormatter: function (t) { return chartTimeLabel(t); } }
     });
     if (typeof ResizeObserver !== 'undefined') {
       if (!chartResizeRo) {
@@ -2919,15 +3028,28 @@ function drawChartLevels(analysis) {
     }
   }
 }
+/* Garis indikator memakai waktu nyata, candle memakai waktu tampilan. Tanpa
+   pemetaan ini EMA/VWAP bergeser dan terlihat "lepas" dari candle forex. */
+function chartPoints(points) {
+  var clean = sanitizeSeriesPoints(points);
+  if (!chartRealToDisp) return clean;
+  var out = [];
+  for (var i = 0; i < clean.length; i++) {
+    var d = chartRealToDisp[clean[i].time];
+    if (d === undefined) continue;
+    out.push({ time: d, value: clean[i].value });
+  }
+  return out;
+}
 function syncIndicatorOverlays(analysis) {
   if (!analysis || !analysis.series) return;
   var showEMA = $id('chkEMA') ? $id('chkEMA').checked : true;
   var showVWAP = $id('chkVWAP') ? $id('chkVWAP').checked : true;
   try {
-    if (ema20Line) ema20Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema20) : []);
-    if (ema50Line) ema50Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema50) : []);
-    if (ma200Line) ma200Line.setData(showEMA ? sanitizeSeriesPoints(analysis.series.ema200) : []);
-    if (vwapLine) vwapLine.setData(showVWAP ? sanitizeSeriesPoints(analysis.series.vwap) : []);
+    if (ema20Line) ema20Line.setData(showEMA ? chartPoints(analysis.series.ema20) : []);
+    if (ema50Line) ema50Line.setData(showEMA ? chartPoints(analysis.series.ema50) : []);
+    if (ma200Line) ma200Line.setData(showEMA ? chartPoints(analysis.series.ema200) : []);
+    if (vwapLine) vwapLine.setData(showVWAP ? chartPoints(analysis.series.vwap) : []);
   } catch (e) {}
 }
 
