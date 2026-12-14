@@ -1256,6 +1256,35 @@ function cell(text, className, label) {
   return td;
 }
 
+/* Pemisah kelompok di dalam tabel: RUNNING (posisi berjalan) dan BARU
+   (pantau entry). Dulu dua keadaan ini bercampur dan diurutkan hanya lewat
+   skor, sehingga pair yang sudah berjalan menyelinap di antara pair baru yang
+   masih menunggu entry. */
+const GROUP_COLSPAN = 10;
+function isRunningRow(row) {
+  const m5 = row && row.m5;
+  return !!(m5 && m5.ready && m5.entryPassed && !m5.tp1Passed);
+}
+function groupHeaderRow(body, text, color) {
+  const tr = document.createElement('tr');
+  tr.className = 'group-row';
+  const td = document.createElement('td');
+  td.colSpan = GROUP_COLSPAN;
+  td.style.cssText = 'padding:8px 10px;font-size:11.5px;font-weight:700;letter-spacing:.3px;color:' + color +
+    ';background:rgba(148,163,184,.08);border-top:1px solid rgba(148,163,184,.18);';
+  td.textContent = text;
+  tr.appendChild(td);
+  body.appendChild(tr);
+  return tr;
+}
+function groupHeaderText(kind, count) {
+  if (kind === 'running') {
+    return '▶ ' + tf('RUNNING — posisi berjalan, jangan entry lagi', 'RUNNING — position in progress, do not enter again', {}) +
+      ' (' + count + ')';
+  }
+  return '🆕 ' + tf('BARU — pantau level entry', 'NEW — watch the entry level', {}) + ' (' + count + ')';
+}
+
 function scoreCell(row) {
   const td = document.createElement('td');
   td.setAttribute('data-l', colLabel('Skor', 'Score'));
@@ -1291,6 +1320,19 @@ function scoreCell(row) {
   } else {
     tag.className = 'tag ' + (TIER_CLASS[row.tier] || '');
     tag.textContent = row.tier || '';
+  }
+  /* Skor di bawah gate ditulis apa adanya. Baris alarm yang levelnya dibekukan
+     tetap tampil walau skornya turun, jadi tanpa label ini angka 55–59 terbaca
+     seperti lolos gate padahal bukan. */
+  if (row.scoreKind !== 'LIQ' && isFinite(row.score) && row.score < CFG.minScore) {
+    const low = document.createElement('span');
+    low.className = 'tag tier-bias';
+    low.style.marginLeft = '4px';
+    low.textContent = 'GATE ' + CFG.minScore;
+    low.title = tf('Skor {score} di bawah ambang {min} — baris ini bukan izin entry',
+      'Score {score} is below the {min} gate — this row is not an entry permit',
+      { score: row.score, min: CFG.minScore });
+    td.appendChild(low);
   }
   td.appendChild(tag);
   return td;
@@ -2002,7 +2044,7 @@ function renderCex() {
      body.innerHTML = '' sehingga tinggi halaman berubah dan layar HP
      "ikut bergerak" saat CEX/DEX memindai. */
   const sig = 'cex|' + rows.map(r => [r.symbol, r._cand ? 'C' : 'P', r.score, r.direction, r.action,
-    r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score : '-',
+    r.m5 ? (r.m5.ready ? 'R' : 'W') + r.m5.score + (isRunningRow(r) ? 'RUN' : 'NEW') : '-',
     r.levels && r.levels.entry, r.levels && r.levels.tp1, r.levels && r.levels.sl,
     r.price, r.changePct, isNew(r) ? 1 : 0].join('|')).join('~')
     + '|gone:' + gone.map(g => [g.symbol, g.score, g.ts, g.reason || '', g.entry || '', g.touchedAt || 0, g.outcome || ''].join(':')).join(',');
@@ -2031,7 +2073,15 @@ function renderCex() {
       '24-hour history — {n} levels left the list (click to open)', { n: gone.length })
     : '';
 
-  rows.forEach((row, i) => {
+  /* Dua kelompok: RUNNING di atas (posisi sudah jalan), BARU di bawah (pantau
+     level entry). Pair yang harga sudah melewati entry tidak dicampur lagi
+     dengan pair yang masih menunggu. */
+  const cexRunningRows = rows.filter(isRunningRow);
+  const cexNewRows = rows.filter(r => !isRunningRow(r));
+  const cexOrdered = cexRunningRows.concat(cexNewRows);
+  cexOrdered.forEach((row, i) => {
+    if (i === 0 && cexRunningRows.length) groupHeaderRow(body, groupHeaderText('running', cexRunningRows.length), '#fbbf24');
+    if (i === cexRunningRows.length && cexNewRows.length) groupHeaderRow(body, groupHeaderText('new', cexNewRows.length), '#38bdf8');
     const tr = document.createElement('tr');
     tr.appendChild(cell(String(i + 1), 'num rank', '#'));
 
@@ -2354,7 +2404,14 @@ function renderTradFi() {
       + tf(' {n} instrumen lama ada di riwayat 24 jam di bawah.', ' {n} older instruments are in the 24-hour history below.', { n: gone.length });
   }
 
-  (screenerVip() ? rows : rows.slice(0, FREE_SCREENER_ROWS)).forEach((row, i) => {
+  /* Dua kelompok, sama seperti CEX: pair yang sudah RUNNING dipisah dari pair
+     baru yang masih pantau level entry. */
+  const tradfiShown = screenerVip() ? rows : rows.slice(0, FREE_SCREENER_ROWS);
+  const tradfiRun = tradfiShown.filter(isRunningRow);
+  const tradfiNew = tradfiShown.filter(r => !isRunningRow(r));
+  (tradfiRun.concat(tradfiNew)).forEach((row, i) => {
+    if (i === 0 && tradfiRun.length) groupHeaderRow(body, groupHeaderText('running', tradfiRun.length), '#fbbf24');
+    if (i === tradfiRun.length && tradfiNew.length) groupHeaderRow(body, groupHeaderText('new', tradfiNew.length), '#38bdf8');
     const tr = document.createElement('tr');
     tr.appendChild(cell(String(i + 1), 'num rank', '#'));
 
@@ -2392,8 +2449,13 @@ function renderTradFi() {
      XAU/USD saat H4 melawan tren, atau indeks AS saat volatilitas tinggi).
      Baris ini tidak menawarkan entry — hanya bias + skor + tautan terminal,
      supaya pembaca tahu alat ini memang menganalisis instrumen favoritnya. */
-  (snap.watchlist || []).slice(0, screenerVip() ? 20 : FREE_SCREENER_ROWS).forEach(w => {
-    if (!w || !w.symbol || w.biasOnly !== true) return;
+  const watchRows = (snap.watchlist || []).slice(0, screenerVip() ? 20 : FREE_SCREENER_ROWS).filter(w => w && w.symbol && w.biasOnly === true);
+  /* Baris PANTAU punya skor di bawah gate (mis. 55) dan TIDAK punya level
+     entry. Diberi judul sendiri supaya tidak terbaca sebagai pair yang lolos. */
+  if (watchRows.length) {
+    groupHeaderRow(body, '👁 ' + tf('PANTAU — bias saja, belum ada level entry', 'WATCH — bias only, no entry level yet', {}) + ' (' + watchRows.length + ')', '#94a3b8');
+  }
+  watchRows.forEach(w => {
     const tr = document.createElement('tr');
     tr.style.opacity = '0.85';
     tr.appendChild(cell('—', 'num rank', '#'));
@@ -2764,7 +2826,10 @@ function scalpRows() {
     const dir = String(r.m5.direction || '').toUpperCase();
     if (dir !== 'LONG' && dir !== 'SHORT') return;
     const score = Number(r.m5.quality) || Number(r.m5.score);
-    if (!Number.isFinite(score) || score < 45) return;
+    /* Ambang papan scalping = ambang gate screener (62), bukan 45. Dulu skor 55
+       bisa masuk papan padahal gate sniper menolaknya, sehingga angka skor tidak
+       lagi berarti "lolos". Sekarang satu ambang untuk kedua papan. */
+    if (!Number.isFinite(score) || score < CFG.minScore) return;
     raw.push({
       symbol: r.symbol, asset: r.assetClass || assetDefault, dir, score,
       quality: Number(r.m5.quality) || score,
@@ -2955,7 +3020,16 @@ function renderScalpBoard() {
     if (empty) empty.hidden = true;
   }
   const price = (v) => (Number(v) > 0 ? fmtPrice(Number(v)) : '—');
-  rows.forEach(r => {
+  /* Dua kelompok di papan scalping: RUNNING (harga sudah lewat entry) lalu
+     BARU (menunggu harga menyentuh entry). Sebelumnya keduanya satu daftar,
+     jadi pair yang sudah berjalan muncul di tengah pair baru dan pembaca
+     mengejar entry yang sudah lewat. */
+  const scalpRun = rows.filter(r => r.state === 'RUNNING');
+  const scalpNew = rows.filter(r => r.state !== 'RUNNING');
+  const scalpOrdered = scalpRun.concat(scalpNew);
+  scalpOrdered.forEach((r, idx) => {
+    if (idx === 0 && scalpRun.length) groupHeaderRow(body, groupHeaderText('running', scalpRun.length), '#34d399');
+    if (idx === scalpRun.length && scalpNew.length) groupHeaderRow(body, groupHeaderText('new', scalpNew.length), '#38bdf8');
     const lv = r.lv || {};
     const ladder = scalpLadder(r.dir, lv);
     const entry = ladder.entry;
@@ -2993,14 +3067,26 @@ function renderScalpBoard() {
 
     const tdTrig = document.createElement('td');
     tdTrig.setAttribute('data-l', 'Status');
+    /* Level entry di papan ini adalah harga LIMIT (BUY LIMIT / SELL LIMIT),
+       bukan stop order. Yang dipasang di terminal = ALARM HARGA di level itu.
+       Teks ini menjawab pertanyaan "limit atau stop?" langsung di sel status. */
+    const limitNote = (r.dir === 'LONG' ? 'BUY LIMIT ' : 'SELL LIMIT ') + price(entry);
+    const alarmNote = tx('pakai alarm harga di level ini; order hanya bila terminal M5 siap',
+      'use a price alarm at this level; order only when the terminal M5 is ready');
     if (r.state === 'RUNNING') {
       tdTrig.innerHTML = '<span class="trig" style="color:#34d399;">RUNNING · SL+ ' + price(entry) + '</span>';
+      tdTrig.title = tx('Harga sudah melewati entry: posisi berjalan. Jangan entry lagi di harga ini.',
+        'Price already passed the entry: the position is running. Do not enter again at this price.');
     } else if (r.state === 'WAITING') {
       tdTrig.innerHTML = '<span class="trig wait" style="color:#fbbf24;">' +
-        tx('MENUNGGU HARGA SENTUH ENTRY', 'WAITING FOR ENTRY') + '</span>';
+        tx('MENUNGGU HARGA SENTUH ENTRY', 'WAITING FOR ENTRY') + '</span>' +
+        '<span class="sub">' + escAttr(limitNote) + '</span>';
+      tdTrig.title = alarmNote;
     } else if (r.state === 'WAIT_PRICE') {
       tdTrig.innerHTML = '<span class="trig wait" style="color:#94a3b8;">' +
-        tx('MENUNGGU HARGA BARU', 'WAITING FOR NEW PRICE') + '</span>';
+        tx('MENUNGGU HARGA BARU', 'WAITING FOR NEW PRICE') + '</span>' +
+        '<span class="sub">' + escAttr(limitNote) + '</span>';
+      tdTrig.title = alarmNote;
     } else {
       tdTrig.innerHTML = '<span class="trig wait">' + escAttr(r.state) + '</span>';
     }

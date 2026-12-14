@@ -8176,11 +8176,18 @@ function paAdd(symbol, price, refPrice) {
     return a.status === 'ACTIVE' && String(a.symbol).toUpperCase() === sym && Math.abs(num(a.price) - lvl) / lvl < 0.000001;
   });
   if (dup) return null;
+  var ref = num(refPrice, 0);
+  /* Sisi acuan disimpan sejak alarm dibuat: alarm yang dipasang tepat di harga
+     sekarang tidak boleh langsung berbunyi hanya karena tick berikutnya
+     berbeda 0,00001. */
+  var tolAdd = lvl * 0.0002;
+  var side = ref > lvl + tolAdd ? 'above' : (ref > 0 && ref < lvl - tolAdd ? 'below' : '');
   var alarm = {
     id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
     symbol: sym, price: lvl, tf: state.tf || 'H1',
-    refPrice: num(refPrice, 0) || null,
-    lastPriceAt: num(refPrice, 0) ? Date.now() : null,
+    refPrice: ref || null,
+    side: side,
+    lastPriceAt: ref > 0 ? Date.now() : null,
     status: 'ACTIVE', createdAt: Date.now(), triggeredAt: null, triggeredPrice: null
   };
   priceAlarms.push(alarm);
@@ -8240,12 +8247,26 @@ function paCheck(symbol, price) {
     a.lastPriceAt = Date.now();
     if (!(num(a.refPrice, 0) > 0)) { a.refPrice = p; changed = true; return; }
     var ref = num(a.refPrice);
-    var crossed = (ref > lvl && p <= lvl) || (ref < lvl && p >= lvl) || (ref === lvl && p !== lvl);
+    /* Alarm hanya berbunyi bila harga BENAR-BENAR menyeberang level.
+       Dulu ada aturan `ref === lvl && p !== lvl`, jadi alarm yang dipasang
+       tepat di harga sekarang langsung berbunyi pada tick pertama (selisih
+       0,00001) padahal chart belum menyentuh level itu. Sekarang sisi acuan
+       (atas/bawah) disimpan dan dipakai, dengan toleransi kecil 0,02% supaya
+       getaran harga di sekitar level tidak dihitung penyeberangan. */
+    var tol = Math.abs(lvl) * 0.0002;
+    var side = a.side || (ref > lvl + tol ? 'above' : (ref < lvl - tol ? 'below' : ''));
+    if (!side) { a.refPrice = p; changed = true; return; }
+    var crossed = (side === 'above' && p < lvl - tol) || (side === 'below' && p > lvl + tol);
     a.refPrice = p;
+    if (!crossed) {
+      if (p > lvl + tol) a.side = 'above';
+      else if (p < lvl - tol) a.side = 'below';
+    }
     /* Referensi harga ikut disimpan: kalau tidak, setelah halaman dimuat ulang
        alarm membandingkan level dengan harga lama dan bisa berbunyi palsu. */
     changed = true;
     if (!crossed) return;
+    a.side = side === 'above' ? 'below' : 'above';
     a.status = 'TRIGGERED';
     a.triggeredAt = Date.now();
     a.triggeredPrice = p;

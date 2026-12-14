@@ -693,7 +693,10 @@ chk('baris snapshot TradFi menyuruh PASANG ALARM + cek terminal, bukan langsung 
 chk('alarm harga level (gaya TradingView) ada di terminal: input level, lintasan, kuis kuotasi, dan bukan perintah order',
   app.includes("var PA_KEY = 'xs_price_alarms_v1';") &&
   app.includes('function paCheck(symbol, price)') &&
-  app.includes('(ref > lvl && p <= lvl) || (ref < lvl && p >= lvl)') &&
+  app.includes("(side === 'above' && p < lvl - tol) || (side === 'below' && p > lvl + tol)") &&
+  app.includes('var tol = Math.abs(lvl) * 0.0002;') &&
+  app.includes('if (!side) { a.refPrice = p; changed = true; return; }') &&
+  app.includes('side: side,') &&
   app.includes("fetch('/api/market/quotes'") &&
   app.includes('initPriceAlarmUi()') &&
   app.includes('paAdd(state.symbol, v, ref)') &&
