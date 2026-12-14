@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Tiếp tục với Tài khoản Google",
     "gateGuestBtn": "👁️ Xem Trước Ngay (Chế độ Khách — Chỉ Xem)",
     "noteGuest": "<strong>• Chế độ Khách:</strong> chỉ xem bản xem trước ban đầu (chọn tài sản khác cần Đăng nhập).",
-    "noteFree": "<strong>• Tài khoản Google Miễn phí:</strong> tự do phân tích tối đa <strong>2 tài sản</strong> tùy chọn.",
+    "noteFree": "<strong>• Tài khoản Google Miễn phí:</strong> tự do phân tích tối đa <strong>5 tài sản</strong> tùy chọn.",
     "noteVip": "<strong>• Thành viên VIP ($29 USDT / 30 Ngày):</strong> truy cập không giới hạn toàn bộ {total} tài sản & 10 khung thời gian.",
     "btnBackHome": "← Quay lại Trang Chủ",
     "modeTrader": "⚡ CHẾ ĐỘ TRADER",

@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Mit Google-Konto fortfahren",
     "gateGuestBtn": "👁️ Sofort-Vorschau (Gastmodus — Nur Ansicht)",
     "noteGuest": "<strong>• Gastmodus:</strong> nur die erste Vorschau (andere Instrumente erfordern Anmeldung).",
-    "noteFree": "<strong>• Kostenloses Google-Konto:</strong> analysieren Sie frei bis zu <strong>2 Instrumente</strong> Ihrer Wahl.",
+    "noteFree": "<strong>• Kostenloses Google-Konto:</strong> analysieren Sie frei bis zu <strong>5 Instrumente</strong> Ihrer Wahl.",
     "noteVip": "<strong>• VIP-Mitglied ($29 USDT / 30 Tage):</strong> unbegrenzter Zugang zu allen {total} Instrumenten & 10 Zeitrahmen.",
     "btnBackHome": "← Zurück zur Startseite",
     "modeTrader": "⚡ TRADER-MODUS",

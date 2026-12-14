@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Doorgaan met Google-account",
     "gateGuestBtn": "👁️ Direct voorbeeld (gastmodus — alleen kijken)",
     "noteGuest": "<strong>• Gastmodus:</strong> alleen het eerste voorbeeld bekijken (andere instrumenten vereisen login).",
-    "noteFree": "<strong>• Gratis Google-account:</strong> analyseer vrij tot <strong>2 instrumenten</strong> naar keuze.",
+    "noteFree": "<strong>• Gratis Google-account:</strong> analyseer vrij tot <strong>5 instrumenten</strong> naar keuze.",
     "noteVip": "<strong>• VIP-lid ($29 USDT / 30 dagen):</strong> onbeperkte toegang tot alle {total} instrumenten & 10 tij.frames.",
     "btnBackHome": "← Terug naar de homepage",
     "modeTrader": "⚡ TRADERMODUS",

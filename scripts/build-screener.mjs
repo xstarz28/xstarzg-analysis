@@ -242,6 +242,29 @@ async function main() {
   });
   const m5Ready = qualified.filter(r => r.m5 && r.m5.ready).length;
 
+  /* Daftar PANTAU: instrumen yang dianalisis tapi belum lolos gate (mis. XAU/USD
+     saat H4 melawan tren). Dulu instrumen seperti ini hilang sama sekali dari
+     papan sehingga terlihat seolah alat ini tidak bisa menganalisis emas atau
+     indeks. Barisnya sekarang ikut dikirim sebagai bias saja — tanpa level
+     entry, tanpa trigger — supaya pembaca bisa membuka terminalnya. */
+  const FEATURED = ['XAU/USD','XAG/USD','XPT/USD','QQQ','DIA','IWM','SPY','WTI','NATGAS'];
+  const qualifiedSyms = new Set(qualified.map(r => r.symbol));
+  const watchlist = rows
+    .filter(r => !r.staleFeed && !qualifiedSyms.has(r.symbol))
+    .filter(r => Number.isFinite(Number(r.score)))
+    .sort((a, b) => {
+      const fa = FEATURED.indexOf(a.symbol), fb = FEATURED.indexOf(b.symbol);
+      const pa = fa === -1 ? 99 : fa, pb = fb === -1 ? 99 : fb;
+      return (pa - pb) || (b.score - a.score) || a.symbol.localeCompare(b.symbol);
+    })
+    .slice(0, 20)
+    .map(r => ({
+      symbol: r.symbol, name: r.name, assetClass: r.assetClass, timeframe: r.timeframe || TIMEFRAME,
+      score: r.score, tier: r.tier, direction: r.direction, biasOnly: true,
+      winRate: Number.isFinite(Number(r.winRate)) ? r.winRate : null,
+      vetoes: r.vetoes || [], entryPassed: false, m5: null
+    }));
+
   const snapshot = {
     ok: true,
     product: 'XSTARZG Instrument Screener — TradFi snapshot',
@@ -269,7 +292,8 @@ async function main() {
       feed: 'functions/lib/quant-core.js#fetchMarketCandles'
     },
     buildMs: Date.now() - startedAt,
-    instruments: qualified.map((r, i) => ({ rank: i + 1, ...r }))
+    instruments: qualified.map((r, i) => ({ rank: i + 1, ...r })),
+    watchlist
   };
 
   await writeFile(OUT_SCREENER, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');

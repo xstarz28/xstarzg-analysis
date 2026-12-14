@@ -129,7 +129,7 @@ export class AuthBillingModal {
     if (!body) return;
     await this.refreshSession();
     const u = this.session?.user;
-    const q = this.session?.quota || { used: 0, limit: 2, remaining: 2, tier: 'GUEST' };
+    const q = this.session?.quota || { used: 0, limit: 5, remaining: 5, tier: 'GUEST' };
     const clientId = this.getEffectiveClientId();
     const authSectionHtml = u
       ? `

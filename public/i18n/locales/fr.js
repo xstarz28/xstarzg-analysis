@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Continuer avec Google",
     "gateGuestBtn": "👁️ Aperçu Instantané (Mode Invité — Lecture Seule)",
     "noteGuest": "<strong>• Mode Invité :</strong> aperçu initial uniquement (choisir d’autres instruments nécessite une connexion).",
-    "noteFree": "<strong>• Compte Google Gratuit :</strong> analysez librement jusqu’à <strong>2 instruments</strong> de votre choix.",
+    "noteFree": "<strong>• Compte Google Gratuit :</strong> analysez librement jusqu’à <strong>5 instruments</strong> de votre choix.",
     "noteVip": "<strong>• Membre VIP (29 $ USDT / 30 Jours) :</strong> accès illimité aux {total} instruments et 10 unités de temps.",
     "btnBackHome": "← Retour à l’Accueil",
     "modeTrader": "⚡ MODE TRADER",

@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Continua con Google",
     "gateGuestBtn": "👁️ Anteprima Istantanea (Modalità Ospite — Solo Visualizzazione)",
     "noteGuest": "<strong>• Modalità Ospite:</strong> vedi solo l’anteprima iniziale (selezionare altri strumenti richiede l’accesso).",
-    "noteFree": "<strong>• Account Google Gratuito:</strong> analizza liberamente fino a <strong>2 strumenti</strong> a tua scelta.",
+    "noteFree": "<strong>• Account Google Gratuito:</strong> analizza liberamente fino a <strong>5 strumenti</strong> a tua scelta.",
     "noteVip": "<strong>• Membro VIP ($29 USDT / 30 Giorni):</strong> accesso illimitato a tutti i {total} strumenti e 10 timeframe.",
     "btnBackHome": "← Torna alla Home",
     "modeTrader": "⚡ MODALITÀ TRADER",

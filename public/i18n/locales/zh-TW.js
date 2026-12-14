@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "使用 Google 帳戶繼續",
     "gateGuestBtn": "👁️ 即時預覽（訪客模式 — 僅檢視）",
     "noteGuest": "<strong>• 訪客模式：</strong>僅可檢視初始預覽（點擊其他品種需登入）。",
-    "noteFree": "<strong>• 免費 Google 帳戶：</strong>可自由分析最多 <strong>2 個品種</strong>。",
+    "noteFree": "<strong>• 免費 Google 帳戶：</strong>可自由分析最多 <strong>5 個品種</strong>。",
     "noteVip": "<strong>• VIP 會員（29 USDT / 30 天）：</strong> 無限制訪問全部 {total} 資產和 10 個時間週期。",
     "btnBackHome": "← 返回主頁",
     "modeTrader": "⚡ 交易員模式",

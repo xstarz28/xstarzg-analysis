@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "ดำเนินการต่อด้วยบัญชี Google",
     "gateGuestBtn": "👁️ ดูตัวอย่างทันที (โหมดผู้เยี่ยมชม — ดูอย่างเดียว)",
     "noteGuest": "<strong>• โหมดผู้เยี่ยมชม:</strong> ดูตัวอย่างเริ่มต้นเท่านั้น (เลือกตราสารอื่นต้องเข้าสู่ระบบ)",
-    "noteFree": "<strong>• บัญชี Google ฟรี:</strong> วิเคราะห์ได้อิสระสูงสุด <strong>2 ตราสาร</strong> ที่เลือก",
+    "noteFree": "<strong>• บัญชี Google ฟรี:</strong> วิเคราะห์ได้อิสระสูงสุด <strong>5 ตราสาร</strong> ที่เลือก",
     "noteVip": "<strong>• สมาชิก VIP ($29 USDT / 30 วัน):</strong> เข้าถึงไม่จำกัดทั้ง {total} ตราสารและ 10 กรอบเวลา",
     "btnBackHome": "← กลับสู่หน้าหลัก",
     "modeTrader": "⚡ โหมดเทรดเดอร์",

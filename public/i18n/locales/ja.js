@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Googleで続行",
     "gateGuestBtn": "👁️ インスタント・プレビュー（ゲストモード — 閲覧のみ）",
     "noteGuest": "<strong>• ゲストモード：</strong>初期プレビューのみ閲覧可能（他の商品を開くにはログインが必要）。",
-    "noteFree": "<strong>• 無料Googleアカウント：</strong>最大<strong>2商品</strong>まで自由に分析できます。",
+    "noteFree": "<strong>• 無料Googleアカウント：</strong>最大<strong>5商品</strong>まで自由に分析できます。",
     "noteVip": "<strong>• VIPメンバー（229 USDT / 30日）：</strong> 全{total}銘柄＆10時間枠への無制限アクセス。",
     "btnBackHome": "← ホームに戻る",
     "modeTrader": "⚡ トレーダーモード",

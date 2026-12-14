@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Continue with Google",
     "gateGuestBtn": "👁️ Instant Preview (Guest Mode — View Only)",
     "noteGuest": "<strong>• Guest Mode:</strong> View the initial preview only (clicking other instruments requires login).",
-    "noteFree": "<strong>• Free Google Account:</strong> Freely analyze up to <strong>2 instruments</strong> of your choice.",
+    "noteFree": "<strong>• Free Google Account:</strong> Freely analyze up to <strong>5 instruments</strong> of your choice.",
     "noteVip": "<strong>• VIP Member (29 USDT / 30 Days):</strong> Unlimited access to all {total} instruments & 10 timeframes.",
     "btnBackHome": "← Back to Home",
     "modeTrader": "⚡ TRADER MODE",

@@ -250,6 +250,33 @@ const CLASS_LABEL = {
 /* Label kelas aset dari katalog, bukan dari default tabel. Dulu baris scalping
    GBP/USD ditulis CRYPTO karena baris tanpa assetClass mewarisi default tabel
    crypto — pembaca mengira itu pair kripto. */
+/* Batas baris untuk akun FREE: 5 pair per tabel (sniper CEX, meme DEX, TradFi,
+   dan papan scalping). VIP/OWNER_VIP melihat semua. Sesi dibaca dari kunci yang
+   sama dengan terminal, jadi tidak perlu request tambahan. */
+const FREE_SCREENER_ROWS = 5;
+function screenerVip() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('xstarzg_user_v3') || 'null');
+    const u = raw && (raw.user || raw);
+    const tier = String((u && u.tier) || '').toUpperCase();
+    if (tier === 'OWNER_VIP') return true;
+    if (tier !== 'VIP') return false;
+    const until = Number(u.vipUntil) || 0;
+    return !(until > 0 && until <= Date.now());
+  } catch (e) { return false; }
+}
+
+/* Potong daftar untuk FREE. Baris yang memegang alarm pengguna tidak pernah
+   dipotong: rencana yang sudah dipasang tidak boleh hilang karena kuota. */
+function freeCap(rows) {
+  if (screenerVip()) return { shown: rows, hidden: 0 };
+  const alarms = rows.filter(r => r._alarm);
+  const rest = rows.filter(r => !r._alarm);
+  const room = Math.max(0, FREE_SCREENER_ROWS - alarms.length);
+  const shown = alarms.concat(rest.slice(0, room));
+  return { shown, hidden: rows.length - shown.length };
+}
+
 function assetLabelOf(sym, fallback) {
   const s = String(sym || '').toUpperCase();
   try {
@@ -1862,10 +1889,13 @@ function renderCex() {
   const passSet = new Set(passRows.map(r => r.symbol));
   const alarmRows = all.filter(r => r.m5 && r.m5.ready && !passSet.has(r.symbol));
   alarmRows.forEach(r => { r._alarm = true; });
-  const rows = passRows.concat(alarmRows).concat(candRows).sort((a, b) =>
+  const allRows = passRows.concat(alarmRows).concat(candRows).sort((a, b) =>
     (a._cand ? 1 : 0) - (b._cand ? 1 : 0) ||
     ((b.m5 && b.m5.ready) ? 1 : 0) - ((a.m5 && a.m5.ready) ? 1 : 0) ||
     (b.score - a.score) || (b.agreement || 0) - (a.agreement || 0));
+  const cap = freeCap(allRows);
+  const rows = cap.shown;
+  const hiddenPairs = cap.hidden;
   const readyCount = passRows.filter(r => r.m5 && r.m5.ready).length;
   passRows.forEach(markSeen);
 
@@ -1980,6 +2010,15 @@ function renderCex() {
   state.lastSig.cex = sig;
   const scrollY = window.scrollY;
   body.textContent = '';
+  /* Akun FREE melihat 5 pair; sisanya ditutup dengan satu baris ajakan VIP. */
+  if (hiddenPairs > 0) {
+    const trCap = document.createElement('tr');
+    trCap.innerHTML = '<td colspan="10" style="padding:8px 10px;font-size:12px;color:#94a3b8;">' +
+      tf('{shown} dari {total} pair ditampilkan (akun FREE). ', '{shown} of {total} pairs shown (FREE tier). ', { shown: rows.length, total: allRows.length }) +
+      '<a class="cta" style="display:inline-block;margin-left:6px;padding:3px 9px;font-size:11px;" href="/?gate=instrument">' +
+      tx('VIP: semua pair ↗', 'VIP: all pairs ↗') + '</a></td>';
+    body.appendChild(trCap);
+  }
   /* Baris yang keluar daftar pindah ke bagian lipat sendiri di bawah tabel:
      level yang sudah berlalu tidak boleh memperpanjang daftar live. */
   const histBody = el('rowsCexHist');
@@ -2084,7 +2123,8 @@ function renderDex() {
   const all = [...state.dexRows.values()];
   const ranked = all.filter(r => r.pass)
     .sort((a, b) => (b.score - a.score) || (b.gate.vol24 - a.gate.vol24));
-  const rows = ranked.slice(0, 8);
+    const dexCap = screenerVip() ? ranked.slice(0, 8) : ranked.slice(0, FREE_SCREENER_ROWS);
+  const rows = dexCap;
 
   const body = el('rowsDex');
   el('dexMeta').textContent = all.length
@@ -2314,7 +2354,7 @@ function renderTradFi() {
       + tf(' {n} instrumen lama ada di riwayat 24 jam di bawah.', ' {n} older instruments are in the 24-hour history below.', { n: gone.length });
   }
 
-  rows.forEach((row, i) => {
+  (screenerVip() ? rows : rows.slice(0, FREE_SCREENER_ROWS)).forEach((row, i) => {
     const tr = document.createElement('tr');
     tr.appendChild(cell(String(i + 1), 'num rank', '#'));
 
@@ -2345,6 +2385,39 @@ function renderTradFi() {
        jadi kolom ini menyebut PASANG LIMIT atau BELUM ADA ORDER — bukan "bias saja". */
     tr.appendChild(planCell(row));
 
+    body.appendChild(tr);
+  });
+
+  /* PANTAU: instrumen yang DIANALISIS snapshot tapi belum lolos gate (mis.
+     XAU/USD saat H4 melawan tren, atau indeks AS saat volatilitas tinggi).
+     Baris ini tidak menawarkan entry — hanya bias + skor + tautan terminal,
+     supaya pembaca tahu alat ini memang menganalisis instrumen favoritnya. */
+  (snap.watchlist || []).slice(0, screenerVip() ? 20 : FREE_SCREENER_ROWS).forEach(w => {
+    if (!w || !w.symbol || w.biasOnly !== true) return;
+    const tr = document.createElement('tr');
+    tr.style.opacity = '0.85';
+    tr.appendChild(cell('—', 'num rank', '#'));
+    const tdSymW = document.createElement('td');
+    tdSymW.className = 'sym-cell';
+    tdSymW.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
+    tdSymW.innerHTML = '<span class="sym">' + escAttr(w.symbol) + '</span><span class="sub">' +
+      escAttr(w.name || '') + ' • ' + (CLASS_LABEL[w.assetClass] || escAttr(w.assetClass || '')) + ' • ' +
+      tx('pantau', 'watch') + '</span>';
+    tr.appendChild(tdSymW);
+    tr.appendChild(dirCell({ direction: String(w.direction || 'NEUTRAL').toUpperCase() }));
+    tr.appendChild(scoreCell({ score: w.score, tier: w.tier, assetClass: w.assetClass, timeframe: w.timeframe || snap.timeframe || 'H4' }));
+    tr.appendChild(cell('—', 'num', colLabel('Harga', 'Price')));
+    tr.appendChild(cell('—', 'num', 'Δ'));
+    const tdPlanW = document.createElement('td');
+    tdPlanW.className = 'plan';
+    tdPlanW.setAttribute('data-l', colLabel('Rencana', 'Plan'));
+    tdPlanW.innerHTML = '<strong style="color:#fbbf24;">' +
+      tx('BIAS SAJA — BELUM SETUP', 'BIAS ONLY — NOT A SETUP YET') + '</strong>' +
+      '<span class="sub">' + tf('skor {score}/100, gate {min} — belum lolos, jadi belum ada level entry',
+        'score {score}/100, gate {min} — not passed, so there is no entry level yet', { score: w.score, min: snap.thresholds && snap.thresholds.applied }) + '</span>' +
+      '<span class="sub">' + tx('periksa M5 di terminal sebelum ambil keputusan', 'check M5 in the terminal before deciding') + '</span>';
+    tdPlanW.appendChild(detailLink(w.symbol));
+    tr.appendChild(tdPlanW);
     body.appendChild(tr);
   });
 
@@ -2815,7 +2888,9 @@ function scalpRows() {
 function renderScalpBoard() {
   const body = el('rowsScalp');
   if (!body) return;
-  const rows = scalpRows();
+  const allScalp = scalpRows();
+  const rows = screenerVip() ? allScalp : allScalp.slice(0, FREE_SCREENER_ROWS);
+  const hiddenScalp = allScalp.length - rows.length;
   const hist = scalpLoad(SCALP_HIST_KEY, []);
   const meta = el('scalpMeta');
   if (meta) {
@@ -2826,6 +2901,7 @@ function renderScalpBoard() {
       part.push(tf('{n} setup dipantau · {run} RUNNING · {wait} menunggu harga', '{n} setups tracked · {run} RUNNING · {wait} waiting for price',
         { n: rows.length, run: running, wait: waiting }));
       part.push(tf('{h} TP nyata di riwayat', '{h} real TPs in history', { h: hist.filter(h => h.tp).length }));
+      if (hiddenScalp > 0) part.push(tf('{n} pair lagi untuk VIP', '{n} more pairs for VIP', { n: hiddenScalp }));
     }
     meta.textContent = part.length ? part.join(' · ') : '—';
   }

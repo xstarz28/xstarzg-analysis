@@ -1,7 +1,7 @@
 {
   "ok": true,
   "source": "functions/lib/quant-core.js#INSTRUMENTS",
-  "count": 65,
+  "count": 68,
   "instruments": [
     {
       "symbol": "BTC/USDT",
@@ -652,6 +652,36 @@
       "yahooSymbol": "SPY",
       "decimals": 2,
       "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Nasdaq 100 ETF (US100)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "QQQ",
+      "decimals": 2,
+      "investorCategory": "GROWTH"
+    },
+    {
+      "symbol": "DIA",
+      "name": "Dow Jones 30 ETF (US30)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "DIA",
+      "decimals": 2,
+      "investorCategory": "BLUECHIP"
+    },
+    {
+      "symbol": "IWM",
+      "name": "Russell 2000 ETF (US2000)",
+      "assetClass": "STOCKS",
+      "subGroup": "US",
+      "binanceSymbol": null,
+      "yahooSymbol": "IWM",
+      "decimals": 2,
+      "investorCategory": "VALUE"
     }
   ]
 }

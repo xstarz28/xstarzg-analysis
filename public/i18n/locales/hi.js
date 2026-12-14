@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Google खाते से जारी रखें",
     "gateGuestBtn": "👁️ तुरंत पूर्वावलोकन (गेस्ट मोड — केवल देखें)",
     "noteGuest": "<strong>• गेस्ट मोड:</strong> केवल शुरुआती पूर्वावलोकन देखें (अन्य इंस्ट्रूमेंट चुनने के लिए लॉगिन आवश्यक)।",
-    "noteFree": "<strong>• मुफ़्त Google खाता:</strong> अपनी पसंद के <strong>2 इंस्ट्रूमेंट</strong> तक स्वतंत्र रूप से विश्लेषण करें।",
+    "noteFree": "<strong>• मुफ़्त Google खाता:</strong> अपनी पसंद के <strong>5 इंस्ट्रूमेंट</strong> तक स्वतंत्र रूप से विश्लेषण करें।",
     "noteVip": "<strong>• VIP सदस्य ($29 USDT / 30 दिन):</strong> सभी {total} इंस्ट्रूमेंट और 10 टाइमफ़्रेम तक असीमित पहुँच।",
     "btnBackHome": "← होम पेज पर वापस जाएँ",
     "modeTrader": "⚡ ट्रेडर मोड",

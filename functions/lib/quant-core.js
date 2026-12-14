@@ -82,7 +82,12 @@ export const INSTRUMENTS = [
   { symbol: 'AMZN', name: 'Amazon.com Inc. (NASDAQ)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'AMZN', basePrice: 198.20, decimals: 2, spotEligible: true, investorCategory: 'GROWTH' },
   { symbol: 'META', name: 'Meta Platforms Inc. (NASDAQ)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'META', basePrice: 605.00, decimals: 2, spotEligible: true, investorCategory: 'GROWTH' },
   { symbol: 'TSLA', name: 'Tesla Inc. (NASDAQ)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'TSLA', basePrice: 245.50, decimals: 2, spotEligible: true, investorCategory: 'GROWTH' },
-  { symbol: 'SPY', name: 'S&P 500 ETF Trust (US Index)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'SPY', basePrice: 564.00, decimals: 2, spotEligible: true, investorCategory: 'BLUECHIP' }
+  { symbol: 'SPY', name: 'S&P 500 ETF Trust (US Index)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'SPY', basePrice: 564.00, decimals: 2, spotEligible: true, investorCategory: 'BLUECHIP' },
+  /* Indeks AS yang paling dicari trader volatil. Kodenya sudah ada di peta
+     feed (TradingView & Yahoo), jadi tinggal masuk katalog screener/terminal. */
+  { symbol: 'QQQ', name: 'Nasdaq 100 ETF (US100)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'QQQ', basePrice: 528.20, decimals: 2, spotEligible: true, investorCategory: 'GROWTH' },
+  { symbol: 'DIA', name: 'Dow Jones 30 ETF (US30)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'DIA', basePrice: 442.80, decimals: 2, spotEligible: true, investorCategory: 'BLUECHIP' },
+  { symbol: 'IWM', name: 'Russell 2000 ETF (US2000)', assetClass: 'STOCKS', subGroup: 'US', yahooSymbol: 'IWM', basePrice: 224.60, decimals: 2, spotEligible: true, investorCategory: 'VALUE' }
 ];
 export const INSTRUMENT_CATALOG = INSTRUMENTS;
 export function resolveInstrument(symbolInput) {

@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Lanjutkan dengan Akun Google",
     "gateGuestBtn": "👁️ Pratinjau Instan (Mode Tamu — Hanya Lihat)",
     "noteGuest": "<strong>• Mode Tamu:</strong> Hanya melihat pratinjau awal (klik instrumen lain memerlukan Login).",
-    "noteFree": "<strong>• Akun Google Gratis:</strong> Bebas menganalisis hingga <strong>2 instrumen</strong> pilihan penuh.",
+    "noteFree": "<strong>• Akun Google Gratis:</strong> Bebas menganalisis hingga <strong>5 instrumen</strong> pilihan penuh.",
     "noteVip": "<strong>• Member VIP (29 USDT / 30 Hari):</strong> Akses tanpa batas ke seluruh {total} instrumen & 10 timeframe.",
     "btnBackHome": "← Kembali ke Beranda Utama",
     "modeTrader": "⚡ TRADER MODE",

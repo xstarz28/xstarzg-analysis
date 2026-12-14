@@ -9534,12 +9534,13 @@ function quotaLimit() {
       state.user.vipUntil = null;
       saveSession();
       updateUserUi();
-      return 2;
+      return 5;
     }
     return Infinity;
   }
   if (state.user.tier === 'OWNER_VIP') return Infinity;
-  if (state.user.tier === 'FREE') return 2;
+  /* FREE: 5 analisa manual (search pair). Fitur lain tetap VIP. */
+  if (state.user.tier === 'FREE') return 5;
   return 0; // GUEST: hanya melihat instrumen default, ganti instrumen wajib login
 }
 function tierBadge(u) {

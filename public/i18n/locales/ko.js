@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Google 계정으로 계속",
     "gateGuestBtn": "👁️ 즉시 미리보기 (게스트 모드 — 보기 전용)",
     "noteGuest": "<strong>• 게스트 모드:</strong> 초기 미리보기만 볼 수 있습니다(다른 상품 클릭 시 로그인 필요).",
-    "noteFree": "<strong>• 무료 Google 계정:</strong> 최대 <strong>2개 상품</strong>까지 자유롭게 분석하세요.",
+    "noteFree": "<strong>• 무료 Google 계정:</strong> 최대 <strong>5개 상품</strong>까지 자유롭게 분석하세요.",
     "noteVip": "<strong>• VIP 멤버 (229 USDT / 30일):</strong> 전체 {total} 자산 및 10개 타임프레임 무제한 이용.",
     "btnBackHome": "← 홈으로 돌아가기",
     "modeTrader": "⚡ 트레이더 모드",

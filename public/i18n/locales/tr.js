@@ -110,7 +110,7 @@ export default {
     "gateGoogleBtn": "Google Hesabıyla Devam Et",
     "gateGuestBtn": "👁️ Anında Önizleme (Misafir Modu — Sadece İzleme)",
     "noteGuest": "<strong>• Misafir Modu:</strong> yalnızca ilk önizlemeyi görür (başka enstrüman seçmek giriş gerektirir).",
-    "noteFree": "<strong>• Ücretsiz Google Hesabı:</strong> seçtiğiniz <strong>2 enstrümana</strong> kadar serbestçe analiz yapın.",
+    "noteFree": "<strong>• Ücretsiz Google Hesabı:</strong> seçtiğiniz <strong>5 enstrümana</strong> kadar serbestçe analiz yapın.",
     "noteVip": "<strong>• VIP Üye ($29 USDT / 30 Gün):</strong> {total} enstrümanın tamamına ve 10 zaman dilimine sınırsız erişim.",
     "btnBackHome": "← Ana Sayfaya Dön",
     "modeTrader": "⚡ TRADER MODU",
