@@ -2445,43 +2445,11 @@ function renderTradFi() {
     body.appendChild(tr);
   });
 
-  /* PANTAU: instrumen yang DIANALISIS snapshot tapi belum lolos gate (mis.
-     XAU/USD saat H4 melawan tren, atau indeks AS saat volatilitas tinggi).
-     Baris ini tidak menawarkan entry — hanya bias + skor + tautan terminal,
-     supaya pembaca tahu alat ini memang menganalisis instrumen favoritnya. */
-  const watchRows = (snap.watchlist || []).slice(0, screenerVip() ? 20 : FREE_SCREENER_ROWS).filter(w => w && w.symbol && w.biasOnly === true);
-  /* Baris PANTAU punya skor di bawah gate (mis. 55) dan TIDAK punya level
-     entry. Diberi judul sendiri supaya tidak terbaca sebagai pair yang lolos. */
-  if (watchRows.length) {
-    groupHeaderRow(body, '👁 ' + tf('PANTAU — bias saja, belum ada level entry', 'WATCH — bias only, no entry level yet', {}) + ' (' + watchRows.length + ')', '#94a3b8');
-  }
-  watchRows.forEach(w => {
-    const tr = document.createElement('tr');
-    tr.style.opacity = '0.85';
-    tr.appendChild(cell('—', 'num rank', '#'));
-    const tdSymW = document.createElement('td');
-    tdSymW.className = 'sym-cell';
-    tdSymW.setAttribute('data-l', colLabel('Instrumen', 'Instrument'));
-    tdSymW.innerHTML = '<span class="sym">' + escAttr(w.symbol) + '</span><span class="sub">' +
-      escAttr(w.name || '') + ' • ' + (CLASS_LABEL[w.assetClass] || escAttr(w.assetClass || '')) + ' • ' +
-      tx('pantau', 'watch') + '</span>';
-    tr.appendChild(tdSymW);
-    tr.appendChild(dirCell({ direction: String(w.direction || 'NEUTRAL').toUpperCase() }));
-    tr.appendChild(scoreCell({ score: w.score, tier: w.tier, assetClass: w.assetClass, timeframe: w.timeframe || snap.timeframe || 'H4' }));
-    tr.appendChild(cell('—', 'num', colLabel('Harga', 'Price')));
-    tr.appendChild(cell('—', 'num', 'Δ'));
-    const tdPlanW = document.createElement('td');
-    tdPlanW.className = 'plan';
-    tdPlanW.setAttribute('data-l', colLabel('Rencana', 'Plan'));
-    tdPlanW.innerHTML = '<strong style="color:#fbbf24;">' +
-      tx('BIAS SAJA — BELUM SETUP', 'BIAS ONLY — NOT A SETUP YET') + '</strong>' +
-      '<span class="sub">' + tf('skor {score}/100, gate {min} — belum lolos, jadi belum ada level entry',
-        'score {score}/100, gate {min} — not passed, so there is no entry level yet', { score: w.score, min: snap.thresholds && snap.thresholds.applied }) + '</span>' +
-      '<span class="sub">' + tx('periksa M5 di terminal sebelum ambil keputusan', 'check M5 in the terminal before deciding') + '</span>';
-    tdPlanW.appendChild(detailLink(w.symbol));
-    tr.appendChild(tdPlanW);
-    body.appendChild(tr);
-  });
+  /* Instrumen di bawah gate TIDAK dibawa ke papan sama sekali. Dulu baris
+     PANTAU (skor 55–59) tetap ditampilkan dengan label bias saja; pembaca
+     membacanya sebagai kandidat sinyal karena angkanya ada di papan. Papan
+     hanya memuat baris yang LOLOS gate; sisanya tetap bisa dibuka lewat
+     terminal secara manual. */
 
   gone.slice(0, 20).forEach(h => {
     const tr = document.createElement('tr');

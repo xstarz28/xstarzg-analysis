@@ -3100,6 +3100,32 @@ function drawChartLevels(analysis) {
     }
   }
 }
+/* MA-200 penuh untuk overlay chart. Engine memakai SMA/EMA-200 strict yang
+   butuh 200 bar pemanasan; pada data 220 bar deretnya hanya 20 titik terakhir
+   sehingga garis ungu tampak sebagai potongan pendek yang "lepas" dari candle
+   (dikira chart rusak). Sebelum bar ke-200, nilainya diisi EMA-200 yang di-seed
+   dari close pertama, lalu seluruh deret diskalakan agar titik terakhirnya sama
+   dengan MA-200 strict — garis mulus penuh tanpa sambungan patah. */
+function ema200DisplaySeries(analysis) {
+  var pts = (analysis && analysis.series && Array.isArray(analysis.series.ema200)) ? analysis.series.ema200 : [];
+  if (!pts.length) return pts;
+  var lastT = Number(pts[pts.length - 1].time);
+  var src = (state.candles || []).filter(function (c) {
+    return c && Number.isFinite(Number(c.close)) && Number(c.close) > 0 && Number(c.time) <= lastT;
+  });
+  if (src.length < 30 || pts.length >= src.length - 2) return pts;
+  var k = 2 / 201, seed = 0, out = [];
+  for (var i = 0; i < src.length; i++) {
+    var cl = Number(src[i].close);
+    seed = i === 0 ? cl : cl * k + seed * (1 - k);
+    out.push({ time: src[i].time, value: seed });
+  }
+  var strictLast = Number(pts[pts.length - 1].value);
+  var seededLast = out[out.length - 1].value;
+  var scale = (seededLast && isFinite(strictLast)) ? strictLast / seededLast : 1;
+  for (var j = 0; j < out.length; j++) out[j].value *= scale;
+  return out;
+}
 /* v2026.126: waktu tampilan = waktu nyata, jadi pemetaan ini kini identitas.
    Tetap dipakai agar titik di luar grid candle (cap waktu nyasar dari feed)
    DIBUANG, bukan disisipkan sebagai slot kosong di antara candle. */
@@ -3121,7 +3147,7 @@ function syncIndicatorOverlays(analysis) {
   try {
     if (ema20Line) ema20Line.setData(showEMA ? chartPoints(analysis.series.ema20) : []);
     if (ema50Line) ema50Line.setData(showEMA ? chartPoints(analysis.series.ema50) : []);
-    if (ma200Line) ma200Line.setData(showEMA ? chartPoints(analysis.series.ema200) : []);
+    if (ma200Line) ma200Line.setData(showEMA ? chartPoints(ema200DisplaySeries(analysis)) : []);
     if (vwapLine) vwapLine.setData(showVWAP ? chartPoints(analysis.series.vwap) : []);
   } catch (e) {}
 }
